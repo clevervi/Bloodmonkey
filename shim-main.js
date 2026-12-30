@@ -16,6 +16,15 @@
     runAt: 'document_start'
   };
   const g = globalThis;
+  const GRANTS = new Set(
+    (Array.isArray(META.grants) ? META.grants : []).map((name) =>
+      String(name || '').toLowerCase().replace(/[._]/g, '')
+    )
+  );
+
+  function hasGrant(name) {
+    return GRANTS.has(String(name || '').toLowerCase().replace(/[._]/g, ''));
+  }
 
   function reportError(scope, err) {
     try {
@@ -108,12 +117,12 @@
     });
   }
 
-  g.GM_getValue = function (key, defaultValue) {
+  if (hasGrant('GM_getValue')) g.GM_getValue = function (key, defaultValue) {
     const raw = rawGet(String(key));
     return raw === null ? defaultValue : decode(raw);
   };
 
-  g.GM_setValue = function (key, value) {
+  if (hasGrant('GM_setValue')) g.GM_setValue = function (key, value) {
     key = String(key);
     const oldRaw = rawGet(key);
     const newRaw = encode(value);
@@ -122,7 +131,7 @@
     return value;
   };
 
-  g.GM_deleteValue = function (key) {
+  if (hasGrant('GM_deleteValue')) g.GM_deleteValue = function (key) {
     key = String(key);
     const oldRaw = rawGet(key);
     if (oldRaw === null) return;
@@ -130,7 +139,7 @@
     notifyLocal(key, oldRaw, null);
   };
 
-  g.GM_listValues = function () {
+  if (hasGrant('GM_listValues')) g.GM_listValues = function () {
     const out = [];
     if (LS_OK) {
       try {
@@ -148,7 +157,7 @@
     return out;
   };
 
-  g.GM_addValueChangeListener = function (key, fn) {
+  if (hasGrant('GM_addValueChangeListener')) g.GM_addValueChangeListener = function (key, fn) {
     key = String(key);
     const id = nextListenerId++;
     if (!listeners.has(key)) listeners.set(key, new Map());
@@ -156,7 +165,7 @@
     return id;
   };
 
-  g.GM_removeValueChangeListener = function (id) {
+  if (hasGrant('GM_removeValueChangeListener')) g.GM_removeValueChangeListener = function (id) {
     for (const map of listeners.values()) {
       if (map.delete(id)) return;
     }
@@ -181,7 +190,7 @@
   // ---------------------------------------------------------------------------
   // Utilidades DOM / portapapeles
   // ---------------------------------------------------------------------------
-  g.GM_addStyle = function (css) {
+  if (hasGrant('GM_addStyle')) g.GM_addStyle = function (css) {
     const style = document.createElement('style');
     style.textContent = String(css);
     (document.head || document.documentElement).appendChild(style);
@@ -204,7 +213,7 @@
     }
   }
 
-  g.GM_setClipboard = function (data) {
+  if (hasGrant('GM_setClipboard')) g.GM_setClipboard = function (data) {
     const text = String(data);
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -375,7 +384,7 @@
   // ---------------------------------------------------------------------------
   // APIs asíncronas
   // ---------------------------------------------------------------------------
-  g.GM_openInTab = function (url, options) {
+  if (hasGrant('GM_openInTab')) g.GM_openInTab = function (url, options) {
     let active = true;
     if (typeof options === 'boolean') active = options;
     else if (options && typeof options === 'object') active = options.active !== false;
@@ -389,7 +398,7 @@
     };
   };
 
-  g.GM_download = function (detailsOrUrl, nameOrOptions) {
+  if (hasGrant('GM_download')) g.GM_download = function (detailsOrUrl, nameOrOptions) {
     let details;
     if (typeof detailsOrUrl === 'string') {
       details = { url: detailsOrUrl, name: typeof nameOrOptions === 'string' ? nameOrOptions : undefined };
@@ -414,7 +423,7 @@
     };
   };
 
-  g.GM_xmlhttpRequest = function (details) {
+  if (hasGrant('GM_xmlhttpRequest')) g.GM_xmlhttpRequest = function (details) {
     details = details || {};
     const id = makeId('xhr');
     pendingXhr.set(id, details);
@@ -447,14 +456,14 @@
   // unsafeWindow + GM_info
   // ---------------------------------------------------------------------------
   try {
-    g.unsafeWindow = window;
+    if (hasGrant('unsafeWindow')) g.unsafeWindow = window;
   } catch (_) {
     /* noop */
   }
 
   try {
     const handlerVersion = META.handlerVersion || '1.0.0';
-    g.GM_info = {
+    if (hasGrant('GM_info')) g.GM_info = {
       scriptHandler: 'ScriptDeck',
       scriptHandlerVersion: handlerVersion,
       version: handlerVersion,

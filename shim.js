@@ -15,6 +15,15 @@
     runAt: 'document_start'
   };
   const g = globalThis;
+  const GRANTS = new Set(
+    (Array.isArray(META.grants) ? META.grants : []).map((name) =>
+      String(name || '').toLowerCase().replace(/[._]/g, '')
+    )
+  );
+
+  function hasGrant(name) {
+    return GRANTS.has(String(name || '').toLowerCase().replace(/[._]/g, ''));
+  }
 
   function reportError(scope, err) {
     try {
@@ -107,12 +116,12 @@
     });
   }
 
-  g.GM_getValue = function (key, defaultValue) {
+  if (hasGrant('GM_getValue')) g.GM_getValue = function (key, defaultValue) {
     const raw = rawGet(String(key));
     return raw === null ? defaultValue : decode(raw);
   };
 
-  g.GM_setValue = function (key, value) {
+  if (hasGrant('GM_setValue')) g.GM_setValue = function (key, value) {
     key = String(key);
     const oldRaw = rawGet(key);
     const newRaw = encode(value);
@@ -121,7 +130,7 @@
     return value;
   };
 
-  g.GM_deleteValue = function (key) {
+  if (hasGrant('GM_deleteValue')) g.GM_deleteValue = function (key) {
     key = String(key);
     const oldRaw = rawGet(key);
     if (oldRaw === null) return;
@@ -129,7 +138,7 @@
     notifyLocal(key, oldRaw, null);
   };
 
-  g.GM_listValues = function () {
+  if (hasGrant('GM_listValues')) g.GM_listValues = function () {
     const out = [];
     if (LS_OK) {
       try {
@@ -147,7 +156,7 @@
     return out;
   };
 
-  g.GM_addValueChangeListener = function (key, fn) {
+  if (hasGrant('GM_addValueChangeListener')) g.GM_addValueChangeListener = function (key, fn) {
     key = String(key);
     const id = nextListenerId++;
     if (!listeners.has(key)) listeners.set(key, new Map());
@@ -155,7 +164,7 @@
     return id;
   };
 
-  g.GM_removeValueChangeListener = function (id) {
+  if (hasGrant('GM_removeValueChangeListener')) g.GM_removeValueChangeListener = function (id) {
     for (const map of listeners.values()) {
       if (map.delete(id)) return;
     }
@@ -180,7 +189,7 @@
   // ---------------------------------------------------------------------------
   // Utilidades DOM / portapapeles
   // ---------------------------------------------------------------------------
-  g.GM_addStyle = function (css) {
+  if (hasGrant('GM_addStyle')) g.GM_addStyle = function (css) {
     const style = document.createElement('style');
     style.textContent = String(css);
     (document.head || document.documentElement).appendChild(style);
@@ -203,7 +212,7 @@
     }
   }
 
-  g.GM_setClipboard = function (data) {
+  if (hasGrant('GM_setClipboard')) g.GM_setClipboard = function (data) {
     const text = String(data);
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -227,22 +236,85 @@
     return prefix + ':' + META.id + ':' + Date.now().toString(36) + ':' + ++seq;
   }
 
-  function send(message) {
+  function callSw(message) {
     try {
       const p = chrome.runtime.sendMessage(message);
-      if (p && typeof p.catch === 'function') p.catch((e) => reportError('sendMessage', e));
-      return true;
+      return p && typeof p.then === 'function' ? p : Promise.resolve(p);
     } catch (e) {
-      reportError('sendMessage', e);
-      return false;
+      return Promise.reject(e);
     }
   }
 
-  g.GM_openInTab = function (url, options) {
+  function send(message) {
+    callSw(message).catch((e) => reportError('sendMessage', e));
+  }
+
+  function finishDownload(id, msg) {
+    const details = pendingDownload.get(id);
+    if (!details) return;
+    pendingDownload.delete(id);
+    try {
+      if (msg.ok) {
+        if (typeof details.onload === 'function') details.onload({ id: msg.downloadId });
+      } else if (typeof details.onerror === 'function') {
+        details.onerror({ error: msg.error || 'download_failed' });
+      }
+    } catch (e) {
+      reportError('GM_download callback', e);
+    }
+  }
+
+  function finishXhr(id, msg) {
+    const details = pendingXhr.get(id);
+    if (!details) return;
+    pendingXhr.delete(id);
+    msg = msg && typeof msg === 'object' ? msg : { ok: false, error: 'no_response' };
+
+    if (msg.ok) {
+      try {
+        const resp = {
+          status: msg.status,
+          statusText: msg.statusText || '',
+          responseHeaders: msg.responseHeaders || '',
+          responseText: msg.responseText || '',
+          finalUrl: msg.finalUrl || details.url,
+          readyState: 4,
+          context: details.context
+        };
+        if (details.responseType === 'json') {
+          try {
+            resp.response = JSON.parse(resp.responseText);
+          } catch (_) {
+            resp.response = null;
+          }
+        } else {
+          resp.response = resp.responseText;
+        }
+        if (typeof details.onload === 'function') details.onload(resp);
+        if (typeof details.onreadystatechange === 'function') details.onreadystatechange(resp);
+      } catch (e) {
+        reportError('GM_xmlhttpRequest onload', e);
+      }
+    } else if (msg.error === 'timeout') {
+      try {
+        if (typeof details.ontimeout === 'function') details.ontimeout({});
+      } catch (_) {
+        /* noop */
+      }
+    } else if (msg.error !== 'abort') {
+      try {
+        if (typeof details.onerror === 'function') details.onerror({ error: msg.error || 'network_error', status: 0 });
+      } catch (_) {
+        /* noop */
+      }
+    }
+  }
+
+  if (hasGrant('GM_openInTab')) g.GM_openInTab = function (url, options) {
     let active = true;
     if (typeof options === 'boolean') active = options;
     else if (options && typeof options === 'object') active = options.active !== false;
-    send({ type: 'SD_OPEN_TAB', url: String(url), active });
+    send({ type: 'SD_OPEN_TAB', scriptId: META.id, url: String(url), active });
     return {
       closed: false,
       close() {
@@ -252,7 +324,7 @@
     };
   };
 
-  g.GM_download = function (detailsOrUrl, nameOrOptions) {
+  if (hasGrant('GM_download')) g.GM_download = function (detailsOrUrl, nameOrOptions) {
     let details;
     if (typeof detailsOrUrl === 'string') {
       details = { url: detailsOrUrl, name: typeof nameOrOptions === 'string' ? nameOrOptions : undefined };
@@ -261,34 +333,36 @@
     }
     const id = makeId('dl');
     pendingDownload.set(id, details);
-    const ok = send({
+    callSw({
       type: 'SD_DOWNLOAD',
+      scriptId: META.id,
       id,
       url: details.url,
       name: details.name || details.file || null,
       saveAs: !!details.saveAs
-    });
-    if (!ok) {
-      pendingDownload.delete(id);
-      try {
-        if (typeof details.onerror === 'function') details.onerror({ error: 'not_connected' });
-      } catch (_) {
-        /* noop */
-      }
-    }
+    }).then(
+      (res) => {
+        if (res && res.ok) return;
+        finishDownload(id, res && typeof res === 'object' ? res : { ok: false, error: 'download_failed' });
+      },
+      (err) => finishDownload(id, { ok: false, error: String((err && err.message) || err) })
+    );
     return {
       abort() {
+        if (!pendingDownload.has(id)) return;
         pendingDownload.delete(id);
+        send({ type: 'SD_DOWNLOAD_ABORT', scriptId: META.id, id });
       }
     };
   };
 
-  g.GM_xmlhttpRequest = function (details) {
+  if (hasGrant('GM_xmlhttpRequest')) g.GM_xmlhttpRequest = function (details) {
     details = details || {};
     const id = makeId('xhr');
     pendingXhr.set(id, details);
     const payload = {
       type: 'SD_XHR',
+      scriptId: META.id,
       id,
       url: details.url,
       method: (details.method || 'GET').toUpperCase(),
@@ -298,19 +372,15 @@
       responseType: details.responseType || 'text',
       anonymous: !!details.anonymous
     };
-    if (!send(payload)) {
-      pendingXhr.delete(id);
-      try {
-        if (typeof details.onerror === 'function') details.onerror({ error: 'not_connected' });
-      } catch (_) {
-        /* noop */
-      }
-    }
+    callSw(payload).then(
+      (res) => finishXhr(id, res),
+      (err) => finishXhr(id, { ok: false, error: String((err && err.message) || err) })
+    );
     return {
       abort() {
         if (!pendingXhr.has(id)) return;
         pendingXhr.delete(id);
-        send({ type: 'SD_XHR_ABORT', id });
+        send({ type: 'SD_XHR_ABORT', scriptId: META.id, id });
         try {
           if (typeof details.onabort === 'function') details.onabort({});
         } catch (_) {
@@ -322,81 +392,21 @@
 
   chrome.runtime.onMessage.addListener((msg) => {
     if (!msg || typeof msg !== 'object') return;
-
-    if (msg.type === 'SD_XHR_RESULT') {
-      const details = pendingXhr.get(msg.id);
-      if (!details) return;
-      pendingXhr.delete(msg.id);
-
-      if (msg.ok) {
-        try {
-          const resp = {
-            status: msg.status,
-            statusText: msg.statusText || '',
-            responseHeaders: msg.responseHeaders || '',
-            responseText: msg.responseText || '',
-            finalUrl: msg.finalUrl || details.url,
-            readyState: 4,
-            context: details.context
-          };
-          if (details.responseType === 'json') {
-            try {
-              resp.response = JSON.parse(resp.responseText);
-            } catch (_) {
-              resp.response = null;
-            }
-          } else {
-            resp.response = resp.responseText;
-          }
-          if (typeof details.onload === 'function') details.onload(resp);
-          if (typeof details.onreadystatechange === 'function') details.onreadystatechange(resp);
-        } catch (e) {
-          reportError('GM_xmlhttpRequest onload', e);
-        }
-      } else if (msg.error === 'timeout') {
-        try {
-          if (typeof details.ontimeout === 'function') details.ontimeout({});
-        } catch (_) {
-          /* noop */
-        }
-      } else if (msg.error !== 'abort') {
-        try {
-          if (typeof details.onerror === 'function') details.onerror({ error: msg.error || 'network_error', status: 0 });
-        } catch (_) {
-          /* noop */
-        }
-      }
-      return;
-    }
-
-    if (msg.type === 'SD_DOWNLOAD_DONE') {
-      const details = pendingDownload.get(msg.id);
-      if (!details) return;
-      pendingDownload.delete(msg.id);
-      try {
-        if (msg.ok) {
-          if (typeof details.onload === 'function') details.onload({ id: msg.downloadId });
-        } else if (typeof details.onerror === 'function') {
-          details.onerror({ error: msg.error || 'download_failed' });
-        }
-      } catch (e) {
-        reportError('GM_download callback', e);
-      }
-    }
+    if (msg.type === 'SD_DOWNLOAD_DONE') finishDownload(msg.id, msg);
   });
 
   // ---------------------------------------------------------------------------
   // unsafeWindow + GM_info
   // ---------------------------------------------------------------------------
   try {
-    g.unsafeWindow = window;
+    if (hasGrant('unsafeWindow')) g.unsafeWindow = window;
   } catch (_) {
     /* noop */
   }
 
   try {
     const manifest = chrome.runtime.getManifest();
-    g.GM_info = {
+    if (hasGrant('GM_info')) g.GM_info = {
       scriptHandler: 'ScriptDeck',
       scriptHandlerVersion: manifest.version,
       version: manifest.version,
