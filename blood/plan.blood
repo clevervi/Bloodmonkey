@@ -2,7 +2,7 @@ namespace scriptdeck;
 
 // Planificador de registros para `chrome.scripting.registerContentScripts`.
 
-@derive(std.Json)
+@derive(std.Show, std.Json)
 pub struct PlanScript {
     pub id: str
     pub world: str
@@ -65,25 +65,25 @@ pub fn plan_json(scripts: [PlanScript]) -> str {
         let all_frames: bool = if s.noframes { false } else { s.allFrames }
         let w = if s.world == "MAIN" { "MAIN" } else { "ISOLATED" }
         if w == "MAIN" {
-            let meta_main: str = if s.mainMeta != "" { s.mainMeta } else { s.meta }
+            let meta_main: str = if s.mainMeta != "" { s.mainMeta.clone() } else { s.meta.clone() }
             if !first {
                 b.push_byte(',')
             }
             first = false
             // 1) Puente aislado con acceso a chrome.runtime (mismo patrón que Tampermonkey).
-            let bridge_js: [str; 2] = [s.meta, BRIDGE_FILE]
-            push_reg(mut b, "sd-$s.id", bridge_js, s.matches, s.excludeMatches, run_at, all_frames, "ISOLATED")
+            let bridge_js: [str; 2] = [s.meta.clone(), BRIDGE_FILE.clone()]
+            push_reg(mut b, "sd-${s.id}", bridge_js, s.matches, s.excludeMatches, run_at, all_frames, "ISOLATED")
             b.push_byte(',')
             // 2) Script real en el mundo de la página, con su propia copia de metadatos.
-            let main_js: [str; 3] = [meta_main, SHIM_MAIN_FILE, s.file]
+            let main_js: [str; 3] = [meta_main, SHIM_MAIN_FILE.clone(), s.file.clone()]
             push_reg(mut b, "sd-${s.id}-main", main_js, s.matches, s.excludeMatches, run_at, all_frames, "MAIN")
         } else {
             if !first {
                 b.push_byte(',')
             }
             first = false
-            let iso_js: [str; 3] = [s.meta, SHIM_FILE, s.file]
-            push_reg(mut b, "sd-$s.id", iso_js, s.matches, s.excludeMatches, run_at, all_frames, "ISOLATED")
+            let iso_js: [str; 3] = [s.meta.clone(), SHIM_FILE.clone(), s.file.clone()]
+            push_reg(mut b, "sd-${s.id}", iso_js, s.matches, s.excludeMatches, run_at, all_frames, "ISOLATED")
         }
     }
     b.push_byte(']')

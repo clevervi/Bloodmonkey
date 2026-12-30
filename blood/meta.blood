@@ -70,83 +70,83 @@ pub fn empty_meta() -> Meta {
 
 fn directive(mut m: Meta, key: str, val: str) {
     if key == "name" {
-        m.name = val.to_owned()
+        m.name = val.clone()
     } else if key == "namespace" {
-        m.ns = val.to_owned()
+        m.ns = val.clone()
     } else if key == "version" {
-        m.version = val.to_owned()
+        m.version = val.clone()
     } else if key == "description" {
-        m.description = val.to_owned()
+        m.description = val.clone()
     } else if key == "author" {
-        m.author = val.to_owned()
+        m.author = val.clone()
     } else if key == "license" {
-        m.license = val.to_owned()
+        m.license = val.clone()
     } else if key == "homepageurl" || key == "homepage" {
-        m.homepage = val.to_owned()
+        m.homepage = val.clone()
     } else if key == "supporturl" || key == "support" {
-        m.support = val.to_owned()
+        m.support = val.clone()
     } else if key == "downloadurl" || key == "download" {
-        m.download = val.to_owned()
+        m.download = val.clone()
     } else if key == "updateurl" || key == "update" {
-        m.update = val.to_owned()
+        m.update = val.clone()
     } else if key == "icon" || key == "iconurl" || key == "defaulticon" {
         if m.icon == "" {
-            m.icon = val.to_owned()
+            m.icon = val.clone()
         }
     } else if key == "match" {
         if val != "" {
-            m.matches.push(val.to_owned())
+            m.matches.push(val.clone())
         }
     } else if key == "include" {
         if val != "" {
-            m.includes.push(val.to_owned())
+            m.includes.push(val.clone())
         }
     } else if key == "exclude" {
         if val != "" {
-            m.excludes.push(val.to_owned())
+            m.excludes.push(val.clone())
         }
     } else if key == "exclude-match" || key == "excludematch" {
         if val != "" {
-            m.exclude_matches.push(val.to_owned())
+            m.exclude_matches.push(val.clone())
         }
     } else if key == "grant" {
         if val != "" {
-            m.grants.push(val.to_owned())
+            m.grants.push(val.clone())
         }
     } else if key == "connect" {
         if val != "" {
-            m.connects.push(val.to_owned())
+            m.connects.push(val.clone())
         }
     } else if key == "require" {
         if val != "" {
-            m.reqs.push(val.to_owned())
+            m.reqs.push(val.clone())
         }
     } else if key == "resource" {
         if val != "" {
-            m.resources.push(val.to_owned())
+            m.resources.push(val.clone())
         }
     } else if key == "run-at" || key == "runat" {
-        m.run_at_raw = val.to_owned()
+        m.run_at_raw = val.clone()
     } else if key == "noframes" {
         m.noframes = true
     } else if key == "all-frames" || key == "allframes" {
         m.all_frames = true
     } else if key == "world" {
-        m.world_raw = val.to_owned()
+        m.world_raw = val.clone()
     } else if key == "inject-into" || key == "injectinto" {
         let v = lower_ascii(val)
         if v == "page" {
-            m.world_raw = "main".to_owned()
+            m.world_raw = "main".clone()
         } else if v == "content" {
-            m.world_raw = "isolated".to_owned()
+            m.world_raw = "isolated".clone()
         } else if v == "auto" {
-            m.world_raw = "auto".to_owned()
+            m.world_raw = "auto".clone()
         }
     } else if key == "language" || key == "scriptdeck-lang" || key == "scriptdeck-language" {
         m.language = lower_ascii(val)
     } else if key == "style" || key == "scriptdeck-style" {
         if val != "" {
-            m.styles.push(val.to_owned())
+            m.styles.push(val.clone())
         }
     }
 }
@@ -188,40 +188,53 @@ pub fn parse_meta(src: str) -> Meta {
                 k_end += 1
             }
             let key = lower_ascii(body[1..k_end])
-            let val: str = if k_end < body.len() { trim_str(body[k_end..body.len()]) } else { "" }
+            let val: str = if k_end < body.len() { own(trim_str(body[k_end..body.len()])) } else { "" }
             directive(mut m, key, val)
         }
     }
     m.raw_header = header.to_str() ?? ""
     if !m.has_header {
-        m.errors.push("No se encontró el bloque // ==UserScript== ... // ==/UserScript==.".to_owned())
+        m.errors.push("No se encontró el bloque // ==UserScript== ... // ==/UserScript==.".clone())
     }
     if m.name == "" {
-        m.errors.push("Falta @name.".to_owned())
+        m.errors.push("Falta @name.".clone())
     }
     if m.version == "" {
-        m.warnings.push("Falta @version; se usará 0.0.0.".to_owned())
+        m.warnings.push("Falta @version; se usará 0.0.0.".clone())
     }
-    if m.matches.len() == 0 && m.includes.len() == 0 {
-        m.errors.push("Falta @match o @include.".to_owned())
+    if m.has_header && m.matches.len() == 0 && m.includes.len() == 0 {
+        m.errors.push("Falta @match o @include.".clone())
+    }
+    let grant_none: bool = false
+    let grant_other: bool = false
+    for g in m.grants {
+        let gl = lower_ascii(trim_str(g))
+        if gl == "none" {
+            grant_none = true
+        } else if gl != "" {
+            grant_other = true
+        }
+    }
+    if grant_none && grant_other {
+        m.warnings.push("No combines @grant none con otras APIs GM.".clone())
     }
     if m.styles.len() > 0 && m.grants.len() == 0 {
-        m.warnings.push("Usas @style pero no declaras @grant GM_addStyle; el build lo añadirá.".to_owned())
+        m.warnings.push("Usas @style pero no declaras @grant GM_addStyle; el build lo añadirá.".clone())
     }
     // Validar @run-at
     let ra = lower_ascii(trim_str(m.run_at_raw))
     if ra != "" && ra != "document-start" && ra != "document_start" && ra != "document-end" && ra != "document_end" && ra != "document-idle" && ra != "document_idle" {
-        m.warnings.push("Valor @run-at desconocido; se usará document_start.".to_owned())
+        m.warnings.push("Valor @run-at desconocido; se usará document_start.".clone())
     }
     // Validar @world
     let wr = lower_ascii(trim_str(m.world_raw))
     if wr != "" && wr != "main" && wr != "isolated" && wr != "auto" && wr != "page" && wr != "content" {
-        m.warnings.push("Valor @world desconocido; se usará el modo automático.".to_owned())
+        m.warnings.push("Valor @world desconocido; se usará el modo automático.".clone())
     }
     // Aviso sobre @include con regex (no soportado por el planificador)
     for inc in m.includes {
         if inc.len() >= 2 && inc.byte(0) == '/' && inc.byte(inc.len() - 1) == '/' {
-            m.warnings.push("Los @include con regex no se evalúan; usa patrones glob o @match.".to_owned())
+            m.warnings.push("Los @include con regex no se evalúan; usa patrones glob o @match.".clone())
         }
     }
     m
@@ -339,7 +352,7 @@ pub fn meta_json(m: Meta, id: str, language: str, source_file: str) -> str {
     b.push_byte(',')
     push_kv_str(mut b, "author", m.author)
     b.push_byte(',')
-    push_kv_str(mut b, "namespace", m.namespace)
+    push_kv_str(mut b, "namespace", m.ns)
     b.push_byte(',')
     push_kv_str(mut b, "license", m.license)
     b.push_byte(',')

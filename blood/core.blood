@@ -13,6 +13,7 @@ pub const OP_VERSION: u32 = 1
 pub const OP_PARSE_META: u32 = 2
 pub const OP_PLAN: u32 = 3
 pub const OP_MATCH: u32 = 4
+pub const OP_LANGUAGES: u32 = 5
 pub const OP_TRANSPILE_TS: u32 = 20
 pub const OP_TRANSPILE_SCSS: u32 = 21
 pub const OP_PASSTHROUGH: u32 = 22
@@ -21,7 +22,7 @@ pub const OP_VALIDATE: u32 = 30
 fn dispatch(op: u32, input: [u8]) -> str {
     let text = std.text.from_utf8_slice(input) ?? ""
     if op == OP_VERSION {
-        return CORE_VERSION.to_owned()
+        return CORE_VERSION.clone()
     }
     if op == OP_PARSE_META {
         let m = parse_meta(text)
@@ -36,7 +37,7 @@ fn dispatch(op: u32, input: [u8]) -> str {
         let .Some(pos) = nl else { return "0" }
         let pattern = text[0..pos]
         let url = text[pos + 1..text.len()]
-        return if match_pattern(pattern, url) { "1".to_owned() } else { "0".to_owned() }
+        return if match_pattern(pattern, url) { "1".clone() } else { "0".clone() }
     }
     if op == OP_TRANSPILE_TS {
         return ts_to_js(text)
@@ -46,6 +47,13 @@ fn dispatch(op: u32, input: [u8]) -> str {
     }
     if op == OP_PASSTHROUGH {
         return passthrough_json(text)
+    }
+    if op == OP_LANGUAGES {
+        return languages_json()
+    }
+    if op == OP_VALIDATE {
+        let m = parse_meta(text)
+        return meta_json(m, "", "", "")
     }
     json_error("operacion desconocida")
 }

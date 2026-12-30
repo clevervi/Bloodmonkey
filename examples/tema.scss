@@ -1,0 +1,35 @@
+// Ejemplo de hoja SCSS que se compila a CSS con el núcleo Blood.
+// node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
+
+$primary: #7c3aed;
+$accent: #0ea5e9;
+$radius: 10px;
+$gap: 8px;
+
+@mixin tarjeta($padding: 12px, $color: $primary) {
+  padding: $padding;
+  border-radius: $radius;
+  border: 1px solid $color;
+  &:hover {
+    border-color: $accent;
+  }
+}
+
+.panel {
+  display: grid;
+  gap: $gap;
+  .titulo {
+    font-weight: 700;
+    color: $primary;
+  }
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  @include tarjeta(16px);
+  &--compacta {
+    @include tarjeta(8px, $accent);
+  }
+}

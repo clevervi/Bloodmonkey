@@ -2,12 +2,15 @@
   'use strict';
 
   const CATALOG = globalThis.SCRIPTDECK_CATALOG || [];
+  const Core = globalThis.ScriptDeckCore || null;
+  let coreOn = false;
 
   const listEl = document.getElementById('list');
   const tabInfoEl = document.getElementById('tabInfo');
   const footerStatusEl = document.getElementById('footerStatus');
   const footerHintEl = document.getElementById('footerHint');
   const reloadBtn = document.getElementById('reloadTab');
+  const subtitleEl = document.getElementById('subtitle');
 
   function patternToRegex(pattern) {
     if (pattern === '<all_urls>') return /^(https?|file|ftp):\/\//i;
@@ -36,6 +39,10 @@
 
   function matches(s, url) {
     if (!url) return false;
+    const patterns = s.matches || [];
+    if (coreOn && Core && Core.available()) {
+      return patterns.some((p) => Core.match(p, url));
+    }
     const list = MATCHERS.get(s.id) || [];
     return list.some((re) => re.test(url));
   }
@@ -194,6 +201,14 @@
   });
 
   (async () => {
+    if (Core) {
+      try {
+        await Core.ready;
+        coreOn = !!Core.available();
+      } catch (_) {
+        coreOn = false;
+      }
+    }
     try {
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       const tab = tabs && tabs[0];
@@ -217,6 +232,9 @@
     for (const s of CATALOG) defaults[s.id] = false;
     if (state && state.ok && state.enabled) {
       enabled = state.enabled;
+      if (subtitleEl && state.core && state.core.version) {
+        subtitleEl.textContent = 'Userscripts nativos · MV3 · Blood ' + state.core.version;
+      }
       renderTabInfo();
       renderList();
       renderFooter();

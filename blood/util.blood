@@ -172,6 +172,13 @@ pub fn has_word(text: str, word: str) -> bool {
     false
 }
 
+/// Copia `s` a un `str` propio (independiente de la fuente original).
+pub fn own(s: str) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str(s)
+    b.to_str() ?? ""
+}
+
 pub fn join_strs(xs: [str], sep: str) -> str {
     let b = std.bytes.Bytes.new()
     let i: u64 = 0

@@ -60,7 +60,7 @@ pub fn parse_url(url: str) -> Option<UrlParts> {
         }
     }
     let path: str = if slash < rest.len() { rest[slash..] } else { "/" }
-    Option.Some(UrlParts { scheme, host, port, path })
+    Option.Some(UrlParts { scheme: own(scheme), host: own(host), port: own(port), path: own(path) })
 }
 
 fn is_all_urls_scheme(scheme: str) -> bool {

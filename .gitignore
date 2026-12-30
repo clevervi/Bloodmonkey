@@ -1,0 +1,10 @@
+# Dependencias y artefactos locales
+node_modules/
+*.log
+Thumbs.db
+.DS_Store
+
+# Salidas de compilación de Blood (no versionadas)
+blood/out/
+blood/target/
+*.tmp

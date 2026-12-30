@@ -1,5 +1,5 @@
 // ScriptDeck — service worker: registra los content scripts nativos y da soporte a las APIs GM_*.
-importScripts('catalog.js');
+importScripts('catalog.js', 'core.js');
 
 const CATALOG = globalThis.SCRIPTDECK_CATALOG || [];
 const STORE_KEY = 'enabled';
@@ -106,6 +106,7 @@ function normalizeRunAt(value) {
   return v === 'document_end' || v === 'document_idle' || v === 'document_start' ? v : 'document_start';
 }
 
+// Respaldo JS del planificador (solo si el WASM de Blood no estuviera disponible).
 function registrationsFor(s) {
   const common = {
     matches: s.matches,
@@ -114,18 +115,57 @@ function registrationsFor(s) {
     persistAcrossSessions: true
   };
   if (s.excludeMatches && s.excludeMatches.length) common.excludeMatches = s.excludeMatches;
+  const mainMeta = s.mainMeta || ('main/' + s.id + '.meta.js');
 
   if (s.world === 'MAIN') {
     return [
       Object.assign({ id: ID_PREFIX + s.id, js: [s.meta, 'bridge.js'], world: 'ISOLATED' }, common),
-      Object.assign({ id: ID_PREFIX + s.id + '-main', js: [s.meta, 'shim-main.js', s.file], world: 'MAIN' }, common)
+      Object.assign({ id: ID_PREFIX + s.id + '-main', js: [mainMeta, 'shim-main.js', s.file], world: 'MAIN' }, common)
     ];
   }
   return [Object.assign({ id: ID_PREFIX + s.id, js: [s.meta, 'shim.js', s.file], world: 'ISOLATED' }, common)];
 }
 
+function planScript(s, enabled) {
+  return {
+    id: s.id,
+    world: s.world || 'ISOLATED',
+    runAt: s.runAt || 'document_start',
+    file: s.file,
+    meta: s.meta,
+    mainMeta: s.mainMeta || ('main/' + s.id + '.meta.js'),
+    matches: s.matches || [],
+    excludeMatches: s.excludeMatches || [],
+    noframes: !!s.noframes,
+    allFrames: !!s.allFrames,
+    enabled: !!enabled
+  };
+}
+
+// Plan de registros generado por el núcleo Blood (wasm/core.wasm).
+async function planFor(scripts, enabled) {
+  try {
+    await ScriptDeckCore.ready;
+  } catch (_) {
+    /* noop */
+  }
+  if (ScriptDeckCore.available()) {
+    const regs = ScriptDeckCore.plan(
+      scripts.map((s) => planScript(s, !!(enabled && enabled[s.id]))),
+      null
+    );
+    if (Array.isArray(regs)) return regs;
+    console.warn('[ScriptDeck] El núcleo Blood no pudo generar el plan; usando respaldo JS');
+  }
+  const out = [];
+  for (const s of scripts) {
+    if (enabled && enabled[s.id]) out.push(...registrationsFor(s));
+  }
+  return out;
+}
+
 async function registerScript(s) {
-  const regs = registrationsFor(s);
+  const regs = await planFor([s], { [s.id]: true });
   let ok = true;
   for (const reg of regs) {
     try {
@@ -155,7 +195,12 @@ async function registerScript(s) {
 }
 
 async function unregisterScript(s) {
-  const ids = s.world === 'MAIN' ? [ID_PREFIX + s.id, ID_PREFIX + s.id + '-main'] : [ID_PREFIX + s.id];
+  const regs = await planFor([s], { [s.id]: true });
+  const ids = regs.map((r) => r.id);
+  if (!ids.length) {
+    ids.push(ID_PREFIX + s.id);
+    if (s.world === 'MAIN') ids.push(ID_PREFIX + s.id + '-main');
+  }
   for (const id of ids) {
     try {
       await chrome.scripting.unregisterContentScripts({ ids: [id] });
@@ -185,52 +230,38 @@ async function doSyncAll() {
     console.error('[ScriptDeck] getRegisteredContentScripts', e);
   }
   const existingIds = new Set((existing || []).map((r) => r.id));
-  const wantedIds = new Set();
 
-  for (const s of CATALOG) {
-    const regs = registrationsFor(s);
-    for (const reg of regs) wantedIds.add(reg.id);
+  // El plan (qué registros y con qué ficheros) lo calcula el núcleo Blood.
+  const desired = await planFor(CATALOG, enabled);
+  const wantedIds = new Set(desired.map((r) => r.id));
 
-    if (enabled[s.id]) {
-      for (const reg of regs) {
-        if (existingIds.has(reg.id)) {
-          try {
-            await chrome.scripting.updateContentScripts([reg]);
-          } catch (e) {
-            console.error('[ScriptDeck] update falló, reintentando registro', reg.id, e);
-            try {
-              await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
-            } catch (_) {
-              /* noop */
-            }
-            try {
-              await chrome.scripting.registerContentScripts([reg]);
-            } catch (e2) {
-              console.error('[ScriptDeck] No se pudo registrar', reg.id, e2);
-            }
-          }
-        } else {
-          try {
-            await chrome.scripting.registerContentScripts([reg]);
-          } catch (e) {
-            console.error('[ScriptDeck] No se pudo registrar', reg.id, e);
-          }
+  for (const reg of desired) {
+    if (existingIds.has(reg.id)) {
+      try {
+        await chrome.scripting.updateContentScripts([reg]);
+      } catch (e) {
+        console.error('[ScriptDeck] update falló, reintentando registro', reg.id, e);
+        try {
+          await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
+        } catch (_) {
+          /* noop */
+        }
+        try {
+          await chrome.scripting.registerContentScripts([reg]);
+        } catch (e2) {
+          console.error('[ScriptDeck] No se pudo registrar', reg.id, e2);
         }
       }
     } else {
-      for (const reg of regs) {
-        if (existingIds.has(reg.id)) {
-          try {
-            await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
-          } catch (_) {
-            /* noop */
-          }
-        }
+      try {
+        await chrome.scripting.registerContentScripts([reg]);
+      } catch (e) {
+        console.error('[ScriptDeck] No se pudo registrar', reg.id, e);
       }
     }
   }
 
-  // Limpiar registros huérfanos de versiones anteriores (mismo prefijo sd-)
+  // Limpiar registros huérfanos o de scripts desactivados (mismo prefijo sd-)
   for (const r of existing || []) {
     if (r.id.indexOf(ID_PREFIX) === 0 && !wantedIds.has(r.id)) {
       try {
@@ -405,7 +436,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       try {
         const enabled = await getEnabled();
         const regs = await chrome.scripting.getRegisteredContentScripts();
-        sendResponse({ ok: true, enabled, registered: (regs || []).map((r) => r.id) });
+        await ScriptDeckCore.ready;
+        sendResponse({
+          ok: true,
+          enabled,
+          registered: (regs || []).map((r) => r.id),
+          core: {
+            available: ScriptDeckCore.available(),
+            version: ScriptDeckCore.version(),
+            languages: ScriptDeckCore.languages()
+          }
+        });
       } catch (e) {
         sendResponse({ ok: false, error: String((e && e.message) || e) });
       }

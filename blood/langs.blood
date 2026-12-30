@@ -10,7 +10,19 @@ pub fn passthrough_json(text: str) -> str {
     b.to_str() ?? json_error("passthrough")
 }
 
-// Stubs temporales: se sustituyen por los transpiladores reales.
+// Lenguajes reconocidos por el núcleo: los que se transpilan (TypeScript, SCSS)
+// y los que se conservan tal cual (JS, CSS, HTML, JSON...).
+pub fn languages_json() -> str {
+    "[{\"id\":\"javascript\",\"label\":\"JavaScript\",\"ext\":[\"js\",\"mjs\",\"cjs\"],\"transpile\":false},{\"id\":\"typescript\",\"label\":\"TypeScript\",\"ext\":[\"ts\",\"mts\",\"cts\"],\"transpile\":true},{\"id\":\"css\",\"label\":\"CSS\",\"ext\":[\"css\"],\"transpile\":false},{\"id\":\"scss\",\"label\":\"SCSS\",\"ext\":[\"scss\",\"sass\"],\"transpile\":true},{\"id\":\"html\",\"label\":\"HTML\",\"ext\":[\"html\",\"htm\"],\"transpile\":false},{\"id\":\"json\",\"label\":\"JSON\",\"ext\":[\"json\"],\"transpile\":false},{\"id\":\"userscript\",\"label\":\"UserScript\",\"ext\":[\"user.js\"],\"transpile\":false}]"
+}
+
 test "passthrough" {
     assert passthrough_json("x = 1") == "{\"ok\":true,\"code\":\"x = 1\"}"
+}
+
+test "languages_json lista los lenguajes" {
+    let js = languages_json()
+    assert contains_str(js, "\"id\":\"typescript\"")
+    assert contains_str(js, "\"id\":\"scss\"")
+    assert contains_str(js, "\"transpile\":true")
 }

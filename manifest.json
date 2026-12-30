@@ -2,9 +2,12 @@
   "manifest_version": 3,
   "name": "ScriptDeck \u2014 Userscripts nativos",
   "short_name": "ScriptDeck",
-  "version": "1.0.0",
-  "description": "Gestor de userscripts ligero para Brave/Chromium: inyección nativa a document_start con APIs GM_* compatibles. Sin Tampermonkey.",
+  "version": "2.0.0",
+  "description": "Gestor de userscripts ligero para Brave/Chromium: inyección nativa a document_start con APIs GM_*, núcleo en Blood (WASM) y transpilación TypeScript/SCSS. Sin Tampermonkey.",
   "minimum_chrome_version": "111",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "permissions": [
     "scripting",
     "storage",

@@ -1,0 +1,1916 @@
+namespace scriptdeck;
+
+// Transpilador TypeScript -> JavaScript (elimina tipos, interfaces, type aliases y convierte enums).
+// Cubre el subconjunto habitual en userscripts: anotaciones en variables/parámetros/retornos,
+// genéricos, aserciones `as`/`satisfies`, `!` no-nulo, clases, interfaces, type aliases, enums,
+// import/export y funciones flecha. No transforma sintaxis de etapa 3+ (decoradores, etc.).
+
+const TT_VAR: u64 = 0
+const TT_RET: u64 = 1
+const TT_AS: u64 = 2
+const TT_FIELD: u64 = 3
+
+fn push_slice(mut out: std.bytes.Bytes, src: str, a: u64, b: u64) {
+    let k: u64 = a
+    while k < b && k < src.len() {
+        out.push_byte(src.byte(k))
+        k += 1
+    }
+}
+
+fn bytes_append(mut out: std.bytes.Bytes, part: str) {
+    out.push_str(part)
+}
+
+fn starts_at(src: str, i: u64, s: str) -> bool {
+    if i + s.len() > src.len() {
+        return false
+    }
+    let k: u64 = 0
+    while k < s.len() {
+        if src.byte(i + k) != s.byte(k) {
+            return false
+        }
+        k += 1
+    }
+    true
+}
+
+fn word_at(src: str, i: u64) -> str {
+    let e: u64 = i
+    while e < src.len() && is_ident_part(src.byte(e)) {
+        e += 1
+    }
+    src[i..e]
+}
+
+fn skip_ws(src: str, i: u64) -> u64 {
+    let j: u64 = i
+    while j < src.len() {
+        let c: u8 = src.byte(j)
+        if c == ' ' || c == '\t' || c == '\r' {
+            j += 1
+        } else {
+            break
+        }
+    }
+    j
+}
+
+fn skip_ws_nl(src: str, i: u64) -> u64 {
+    let j: u64 = i
+    while j < src.len() {
+        let c: u8 = src.byte(j)
+        if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
+            j += 1
+        } else {
+            break
+        }
+    }
+    j
+}
+
+fn skip_comment(src: str, i: u64) -> u64 {
+    let n: u64 = src.len()
+    if i + 1 >= n {
+        return i + 1
+    }
+    let d: u8 = src.byte(i + 1)
+    if d == '/' {
+        let j: u64 = i + 2
+        while j < n && src.byte(j) != '\n' {
+            j += 1
+        }
+        return j
+    }
+    if d == '*' {
+        let j: u64 = i + 2
+        while j + 1 < n {
+            if src.byte(j) == '*' && src.byte(j + 1) == '/' {
+                return j + 2
+            }
+            j += 1
+        }
+        return n
+    }
+    i + 1
+}
+
+/// Salta espacios, saltos de línea y comentarios.
+fn skip_trivia(src: str, i: u64) -> u64 {
+    let j: u64 = i
+    while j < src.len() {
+        let c: u8 = src.byte(j)
+        if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
+            j += 1
+        } else if c == '/' && j + 1 < src.len() && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+            j = skip_comment(src, j)
+        } else {
+            break
+        }
+    }
+    j
+}
+
+/// Salta una cadena, plantilla o regex-literal simple; devuelve el índice tras cerrarla.
+fn skip_string(src: str, i: u64) -> u64 {
+    let n: u64 = src.len()
+    let q: u8 = src.byte(i)
+    let j: u64 = i + 1
+    if q == '`' {
+        let depth: u64 = 0
+        while j < n {
+            let c: u8 = src.byte(j)
+            if c == '\\' {
+                j += 2
+            } else if c == '`' && depth == 0 {
+                return j + 1
+            } else if c == '$' && j + 1 < n && src.byte(j + 1) == '{' {
+                depth += 1
+                j += 2
+            } else if c == '}' && depth > 0 {
+                depth -= 1
+                j += 1
+            } else {
+                j += 1
+            }
+        }
+        return n
+    }
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == '\\' {
+            j += 2
+        } else if c == q {
+            return j + 1
+        } else if c == '\n' {
+            return j
+        } else {
+            j += 1
+        }
+    }
+    n
+}
+
+fn emit_string_raw(src: str, i: u64, mut out: std.bytes.Bytes) -> u64 {
+    let e = skip_string(src, i)
+    push_slice(mut out, src, i, e)
+    e
+}
+
+/// Copia un literal de plantilla completo (con ${...}) sin procesar su interior.
+fn emit_template_raw(src: str, i: u64, mut out: std.bytes.Bytes) -> u64 {
+    let n: u64 = src.len()
+    out.push_byte('`')
+    let j: u64 = i + 1
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == '\\' {
+            if j + 1 < n {
+                out.push_byte(c)
+                out.push_byte(src.byte(j + 1))
+                j += 2
+            } else {
+                out.push_byte(c)
+                j += 1
+            }
+        } else if c == '`' {
+            out.push_byte('`')
+            return j + 1
+        } else if c == '$' && j + 1 < n && src.byte(j + 1) == '{' {
+            out.push_str("$${")
+            let depth: u64 = 1
+            j += 2
+            while j < n && depth > 0 {
+                let d: u8 = src.byte(j)
+                if d == '{' {
+                    depth += 1
+                    out.push_byte(d)
+                    j += 1
+                } else if d == '}' {
+                    depth -= 1
+                    out.push_byte(d)
+                    j += 1
+                } else if d == 34 || d == 39 || d == '`' {
+                    j = emit_string_raw(src, j, mut out)
+                } else if d == '/' && j + 1 < n && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+                    let e = skip_comment(src, j)
+                    push_slice(mut out, src, j, e)
+                    j = e
+                } else {
+                    out.push_byte(d)
+                    j += 1
+                }
+            }
+        } else {
+            out.push_byte(c)
+            j += 1
+        }
+    }
+    n
+}
+
+fn read_number_end(src: str, i: u64) -> u64 {
+    let n: u64 = src.len()
+    let j: u64 = i
+    while j < n {
+        let c: u8 = src.byte(j)
+        if is_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '.' {
+            j += 1
+        } else if (c == '+' || c == '-') && j > i {
+            let p: u8 = src.byte(j - 1)
+            if p == 'e' || p == 'E' {
+                j += 1
+            } else {
+                break
+            }
+        } else {
+            break
+        }
+    }
+    j
+}
+
+/// Dado `i` en `(`, `{` o `[`, devuelve el índice del cierre correspondiente (o src.len()).
+fn find_matching_bracket(src: str, i: u64) -> u64 {
+    let n: u64 = src.len()
+    let open: u8 = src.byte(i)
+    let close: u8 = if open == '(' { ')' } else if open == '{' { '}' } else if open == '[' { ']' } else { return 0 }
+    let depth: u64 = 0
+    let j: u64 = i
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == 34 || c == 39 || c == '`' {
+            j = skip_string(src, j)
+        } else if c == '/' && j + 1 < n && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+            j = skip_comment(src, j)
+        } else if c == open {
+            depth += 1
+            j += 1
+        } else if c == close {
+            depth -= 1
+            j += 1
+            if depth == 0 {
+                return j - 1
+            }
+        } else {
+            j += 1
+        }
+    }
+    n
+}
+
+/// Dado `i` en `<`, devuelve el índice tras el `>` que cierra (0 si no es un genérico plausible).
+fn find_matching_angle(src: str, i: u64) -> u64 {
+    let n: u64 = src.len()
+    if i >= n || src.byte(i) != '<' {
+        return 0
+    }
+    let depth: u64 = 0
+    let pdepth: u64 = 0
+    let bdepth: u64 = 0
+    let sdepth: u64 = 0
+    let j: u64 = i
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == 34 || c == 39 || c == '`' {
+            j = skip_string(src, j)
+        } else if c == '/' && j + 1 < n && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+            j = skip_comment(src, j)
+        } else if c == '(' {
+            pdepth += 1
+            j += 1
+        } else if c == ')' {
+            if pdepth == 0 {
+                return 0
+            }
+            pdepth -= 1
+            j += 1
+        } else if c == '{' {
+            bdepth += 1
+            j += 1
+        } else if c == '}' {
+            if bdepth == 0 {
+                return 0
+            }
+            bdepth -= 1
+            j += 1
+        } else if c == '[' {
+            sdepth += 1
+            j += 1
+        } else if c == ']' {
+            if sdepth == 0 {
+                return 0
+            }
+            sdepth -= 1
+            j += 1
+        } else if c == '<' {
+            depth += 1
+            j += 1
+        } else if c == '>' {
+            if j > 0 && src.byte(j - 1) == '=' {
+                j += 1
+            } else {
+                depth -= 1
+                j += 1
+                if depth == 0 {
+                    if pdepth == 0 && bdepth == 0 && sdepth == 0 {
+                        return j
+                    }
+                    return 0
+                }
+            }
+        } else if c == ';' || c == '\n' {
+            return 0
+        } else {
+            j += 1
+        }
+    }
+    0
+}
+
+fn contains_byte(s: str, b: u8) -> bool {
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) == b {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+/// ¿Es un fin de sentencia válido por ASI tras un salto de línea?
+fn asi_ok(src: str, nl: u64) -> bool {
+    let j = skip_trivia(src, nl + 1)
+    if j >= src.len() {
+        return true
+    }
+    let c: u8 = src.byte(j)
+    // continuación típica
+    if c == '.' || c == '?' || c == ':' || c == '+' || c == '-' || c == '*' || c == '/' || c == '%' || c == '&' || c == '|' || c == '^' || c == ',' || c == ')' || c == ']' || c == '}' || c == '=' || c == '<' || c == '>' {
+        return false
+    }
+    if is_ident_start(c) {
+        let w = word_at(src, j)
+        if w == "as" || w == "satisfies" || w == "instanceof" || w == "in" {
+            return false
+        }
+    }
+    true
+}
+
+/// Avanza sobre una anotación de tipo desde `i`. Devuelve el índice donde termina (sin consumir el terminador).
+fn skip_type(src: str, i: u64, mode: u64) -> u64 {
+    let n: u64 = src.len()
+    let j: u64 = i
+    let depth: u64 = 0
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == 34 || c == 39 || c == '`' {
+            j = skip_string(src, j)
+            continue
+        }
+        if c == '/' && j + 1 < n && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+            j = skip_comment(src, j)
+            continue
+        }
+        if depth == 0 && c == '\n' {
+            let k = skip_ws_nl(src, j)
+            let cont: bool = false
+            if k < n {
+                let d: u8 = src.byte(k)
+                if d == '|' || d == '&' || d == '.' || d == '[' {
+                    cont = true
+                }
+                if d == '=' && k + 1 < n && src.byte(k + 1) == '>' {
+                    if mode == TT_RET || mode == TT_AS {
+                        cont = true
+                    }
+                }
+                if mode == TT_AS && is_ident_start(d) {
+                    let w = word_at(src, k)
+                    if w == "as" || w == "satisfies" {
+                        cont = true
+                    }
+                }
+            }
+            if !cont {
+                return j
+            }
+        }
+        if depth == 0 {
+            if mode == TT_RET {
+                if c == '{' || c == ';' {
+                    return j
+                }
+                if c == '=' && j + 1 < n && src.byte(j + 1) == '>' {
+                    return j
+                }
+            } else if mode == TT_FIELD {
+                if c == '=' || c == ';' || c == '\n' {
+                    return j
+                }
+            } else if mode == TT_AS {
+                if c == ',' || c == ';' || c == ')' || c == ']' || c == '}' || c == '=' || c == '?' || c == ':' || c == '+' || c == '-' || c == '*' || c == '/' || c == '%' || c == '!' || c == '~' || c == '^' {
+                    return j
+                }
+                if c == '&' && j + 1 < n && src.byte(j + 1) == '&' {
+                    return j
+                }
+                if c == '|' && j + 1 < n && src.byte(j + 1) == '|' {
+                    return j
+                }
+                if c == '<' && !(j > 0 && is_ident_part(src.byte(j - 1))) {
+                    return j
+                }
+                if c == '>' {
+                    return j
+                }
+            } else {
+                if c == ',' || c == ';' || c == ')' || c == ']' || c == '}' {
+                    return j
+                }
+                if c == '=' && !(j + 1 < n && src.byte(j + 1) == '>') {
+                    return j
+                }
+            }
+        }
+        if c == '=' && j + 1 < n && src.byte(j + 1) == '>' {
+            j += 2
+            continue
+        }
+        if c == '(' || c == '[' || c == '{' {
+            depth += 1
+            j += 1
+        } else if c == ')' || c == ']' || c == '}' {
+            if depth == 0 {
+                return j
+            }
+            depth -= 1
+            j += 1
+        } else if c == '<' {
+            if mode == TT_AS && !(j > 0 && is_ident_part(src.byte(j - 1))) {
+                return j
+            }
+            depth += 1
+            j += 1
+        } else if c == '>' {
+            if depth == 0 {
+                return j
+            }
+            depth -= 1
+            j += 1
+        } else {
+            j += 1
+        }
+    }
+    j
+}
+
+/// Emite la lista de parámetros `( ... )` desde `i`, quitando tipos, `?` y modificadores TS.
+/// Si `collect` es true, guarda en `props` los nombres de parámetros-propiedad del constructor.
+fn emit_params(src: str, i: u64, mut out: std.bytes.Bytes, mut props: Vec<str>, collect: bool) -> u64 {
+    let n: u64 = src.len()
+    out.push_byte('(')
+    let j: u64 = i + 1
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
+            out.push_byte(c)
+            j += 1
+            continue
+        }
+        if c == ')' {
+            out.push_byte(')')
+            return j + 1
+        }
+        if c == ',' {
+            out.push_byte(',')
+            j += 1
+            continue
+        }
+        // comentarios
+        if c == '/' && j + 1 < n && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+            let e = skip_comment(src, j)
+            push_slice(mut out, src, j, e)
+            j = e
+            continue
+        }
+        // parámetro rest
+        if c == '.' && j + 2 < n && src.byte(j + 1) == '.' && src.byte(j + 2) == '.' {
+            out.push_str("...")
+            j += 3
+            continue
+        }
+        // modificadores TS
+        let saw_prop: bool = false
+        let skipping: bool = true
+        while skipping && j < n && is_ident_start(src.byte(j)) {
+            let we: u64 = j
+            while we < n && is_ident_part(src.byte(we)) {
+                we += 1
+            }
+            let w = src[j..we]
+            if w == "public" || w == "private" || w == "protected" || w == "readonly" || w == "override" {
+                if w != "readonly" && w != "override" {
+                    saw_prop = true
+                }
+
+                j = skip_ws(src, we)
+                if j < n && (src.byte(j) == ',' || src.byte(j) == ')') {
+                    skipping = false
+                }
+            } else {
+                skipping = false
+            }
+        }
+        if j >= n {
+            break
+        }
+        if src.byte(j) == ')' || src.byte(j) == ',' {
+            continue
+        }
+        // patrón de desestructuración o identificador
+        let name: str = ""
+        let c2: u8 = src.byte(j)
+        if c2 == '{' || c2 == '[' {
+            let end = find_matching_bracket(src, j)
+            if end >= n {
+                push_slice(mut out, src, j, n)
+                return n
+            }
+            push_slice(mut out, src, j, end + 1)
+            j = end + 1
+        } else if is_ident_start(c2) {
+            let we: u64 = j
+            while we < n && is_ident_part(src.byte(we)) {
+                we += 1
+            }
+            name = src[j..we]
+            if name != "this" {
+                out.push_str(name)
+            }
+            j = we
+        } else {
+            // token inesperado: cópialo y sigue
+            out.push_byte(c2)
+            j += 1
+            continue
+        }
+        // ? opcional
+        if j < n && (src.byte(j) == '?' || src.byte(j) == '!') {
+            j += 1
+        }
+        // : tipo
+        let k = skip_ws(src, j)
+        if k < n && src.byte(k) == ':' {
+            j = skip_type(src, k + 1, TT_VAR)
+            // espacios hasta el siguiente terminador
+            let tw = j
+            while tw > k + 1 && (src.byte(tw - 1) == ' ' || src.byte(tw - 1) == '\t') {
+                tw -= 1
+            }
+            let w2 = skip_ws(src, j)
+            if w2 < n && (src.byte(w2) == ',' || src.byte(w2) == ')' || src.byte(w2) == '=') {
+                push_slice(mut out, src, tw, w2)
+                j = w2
+            }
+        } else if k < n && src.byte(k) == '=' {
+            push_slice(mut out, src, j, k)
+            j = k
+        }
+        // valor por defecto
+        if j < n && src.byte(j) == '=' {
+            out.push_byte('=')
+            j += 1
+            let ks = skip_ws(src, j)
+            push_slice(mut out, src, j, ks)
+            j = ks
+            let depth: u64 = 0
+            while j < n {
+                let d: u8 = src.byte(j)
+                if d == 34 || d == 39 || d == '`' {
+                    j = emit_string_raw(src, j, mut out)
+                    continue
+                }
+                if d == '/' && j + 1 < n && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+                    let e = skip_comment(src, j)
+                    push_slice(mut out, src, j, e)
+                    j = e
+                    continue
+                }
+                if d == '(' || d == '[' || d == '{' {
+                    depth += 1
+                } else if d == ')' || d == ']' || d == '}' {
+                    if depth == 0 {
+                        break
+                    }
+                    depth -= 1
+                } else if d == ',' && depth == 0 {
+                    break
+                }
+                out.push_byte(d)
+                j += 1
+            }
+        }
+        if saw_prop && name != "" {
+            props.push(own(name))
+        }
+    }
+    j
+}
+
+/// Comprueba si en `i` hay `(params)[: Tipo] =>` o `(params)[: Tipo] {` (método).
+/// Devuelve el índice a continuar (el `{` o `=>` no se consumen) o 0 si no aplica.
+fn try_paren(src: str, i: u64, mut out: std.bytes.Bytes, prev_word: str, prev_kind: u64) -> u64 {
+    let n: u64 = src.len()
+    let close = find_matching_bracket(src, i)
+    if close >= n {
+        return 0
+    }
+    let k = skip_ws(src, close + 1)
+    if k >= n {
+        return 0
+    }
+    let c: u8 = src.byte(k)
+    if c == '{' && prev_kind == 1 {
+        if prev_word != "if" && prev_word != "while" && prev_word != "for" && prev_word != "switch" && prev_word != "with" && prev_word != "function" && prev_word != "catch" {
+            let dummy = Vec.new<str>()
+            let after = emit_params(src, i, mut out, mut dummy, false)
+            let k2 = skip_ws(src, after)
+            push_slice(mut out, src, after, k2)
+            return k2
+        }
+        return 0
+    }
+    let after_colon: u64 = 0
+    let type_end: u64 = 0
+    if c == ':' {
+        let t = skip_type(src, k + 1, TT_RET)
+        let t2 = skip_ws(src, t)
+        if t2 >= n {
+            return 0
+        }
+        let d: u8 = src.byte(t2)
+        if d == '{' {
+            // método con tipo de retorno: solo si antes hay un nombre de método
+            if !(prev_kind == 1 && prev_word != "if" && prev_word != "while" && prev_word != "for" && prev_word != "switch" && prev_word != "with" && prev_word != "function" && prev_word != "catch") {
+                return 0
+            }
+        } else if !(d == '=' && t2 + 1 < n && src.byte(t2 + 1) == '>') {
+            return 0
+        }
+        after_colon = t2
+        type_end = t
+    } else if c == '=' && k + 1 < n && src.byte(k + 1) == '>' {
+        after_colon = k
+        type_end = k
+    } else {
+        return 0
+    }
+    let dummy = Vec.new<str>()
+    let after = emit_params(src, i, mut out, mut dummy, false)
+    // espacios entre ')' y el tipo / =>
+    push_slice(mut out, src, after, k)
+    if c == ':' {
+        // omitir ':' y el tipo; conservar espacios tras el tipo
+        let tw = type_end
+        while tw > k + 1 && (src.byte(tw - 1) == ' ' || src.byte(tw - 1) == '\t') {
+            tw -= 1
+        }
+        push_slice(mut out, src, tw, after_colon)
+        return after_colon
+    }
+    return after
+}
+
+/// Emite `function ...` desde `start` (justo tras la palabra `function`) hasta antes del `{`.
+fn emit_function(src: str, start: u64, mut out: std.bytes.Bytes) -> u64 {
+    let n: u64 = src.len()
+    let i = start
+    if i < n && src.byte(i) == '*' {
+        out.push_byte('*')
+        i += 1
+    }
+    let k = skip_ws(src, i)
+    push_slice(mut out, src, i, k)
+    i = k
+    if i < n && is_ident_start(src.byte(i)) {
+        let e: u64 = i
+        while e < n && is_ident_part(src.byte(e)) {
+            e += 1
+        }
+        push_slice(mut out, src, i, e)
+        i = e
+    }
+    k = skip_ws(src, i)
+    if k < n && src.byte(k) == '<' {
+        let m = find_matching_angle(src, k)
+        if m > 0 {
+            i = m
+            k = skip_ws(src, i)
+        }
+    }
+    push_slice(mut out, src, i, k)
+    i = k
+    if i < n && src.byte(i) == '(' {
+        let dummy = Vec.new<str>()
+        i = emit_params(src, i, mut out, mut dummy, false)
+    } else {
+        return i
+    }
+    k = skip_ws(src, i)
+    if k < n && src.byte(k) == ':' {
+        // espacios antes de ':'
+        push_slice(mut out, src, i, k)
+        let t = skip_type(src, k + 1, TT_RET)
+        let tw = t
+        while tw > k + 1 && (src.byte(tw - 1) == ' ' || src.byte(tw - 1) == '\t') {
+            tw -= 1
+        }
+        let t2 = skip_ws(src, t)
+        push_slice(mut out, src, tw, t2)
+        i = t2
+    }
+    i
+}
+
+/// Emite una declaración `const/let/var ...` desde `start` (justo tras la palabra clave).
+fn emit_var_decl(src: str, start: u64, mut out: std.bytes.Bytes) -> u64 {
+    let n: u64 = src.len()
+    let i = skip_ws(src, start)
+    push_slice(mut out, src, start, i)
+    if i >= n {
+        return n
+    }
+    // const enum / enum
+    if is_ident_start(src.byte(i)) {
+        let we: u64 = i
+        while we < n && is_ident_part(src.byte(we)) {
+            we += 1
+        }
+        if src[i..we] == "enum" {
+            return emit_enum(src, i, mut out)
+        }
+    }
+    while i < n {
+        let c: u8 = src.byte(i)
+        if c == '{' || c == '[' {
+            let end = find_matching_bracket(src, i)
+            if end >= n {
+                push_slice(mut out, src, i, n)
+                return n
+            }
+            push_slice(mut out, src, i, end + 1)
+            i = end + 1
+        } else if is_ident_start(c) {
+            let e: u64 = i
+            while e < n && is_ident_part(src.byte(e)) {
+                e += 1
+            }
+            push_slice(mut out, src, i, e)
+            i = e
+        } else {
+            return i
+        }
+        if i < n && (src.byte(i) == '?' || src.byte(i) == '!') {
+            i += 1
+        }
+        let k = skip_ws(src, i)
+        if k < n && src.byte(k) == ':' {
+            push_slice(mut out, src, i, k)
+            let t = skip_type(src, k + 1, TT_VAR)
+            let tw = t
+            while tw > k + 1 && (src.byte(tw - 1) == ' ' || src.byte(tw - 1) == '\t') {
+                tw -= 1
+            }
+            let t2 = skip_ws(src, t)
+            push_slice(mut out, src, tw, t2)
+            i = t2
+        } else {
+            push_slice(mut out, src, i, k)
+            i = k
+        }
+        if i < n && src.byte(i) == '=' && !(i + 1 < n && src.byte(i + 1) == '>') {
+            out.push_byte('=')
+            i += 1
+            let k2 = skip_ws_nl(src, i)
+            push_slice(mut out, src, i, k2)
+            i = emit_code(src, k2, mut out, ",;\n")
+        }
+        if i < n && src.byte(i) == ',' {
+            out.push_byte(',')
+            i += 1
+            let k3 = skip_ws_nl(src, i)
+            push_slice(mut out, src, i, k3)
+            i = k3
+            continue
+        }
+        return i
+    }
+    i
+}
+
+/// Convierte `enum Name { A, B = 3, C }` en un objeto JS con mapeo inverso numérico.
+fn emit_enum(src: str, start: u64, mut out: std.bytes.Bytes) -> u64 {
+    let n: u64 = src.len()
+    let i = skip_ws(src, start + 4)
+    if i >= n || !is_ident_start(src.byte(i)) {
+        return start + 4
+    }
+    let ne: u64 = i
+    while ne < n && is_ident_part(src.byte(ne)) {
+        ne += 1
+    }
+    let name = src[i..ne]
+    out.push_str("var ")
+    out.push_str(name)
+    out.push_str(" = {")
+    i = skip_ws(src, ne)
+    if i >= n || src.byte(i) != '{' {
+        out.push_byte('}')
+        return i
+    }
+    i += 1
+    let counter: u64 = 0
+    let first: bool = true
+    while i < n {
+        i = skip_trivia(src, i)
+        if i >= n {
+            break
+        }
+        let c: u8 = src.byte(i)
+        if c == '}' {
+            i += 1
+            break
+        }
+        if c == ',' {
+            i += 1
+            continue
+        }
+        // nombre del miembro
+        let mname: str = ""
+        if c == 34 || c == 39 {
+            let e = skip_string(src, i)
+            mname = src[i..e]
+            i = e
+        } else if is_ident_start(c) {
+            let e: u64 = i
+            while e < n && is_ident_part(src.byte(e)) {
+                e += 1
+            }
+            mname = src[i..e]
+            i = e
+        } else {
+            i += 1
+            continue
+        }
+        let k = skip_ws(src, i)
+        if k < n && src.byte(k) == '=' {
+            let v0 = skip_ws(src, k + 1)
+            // leer inicializador hasta ',' o '}' a profundidad 0
+            let j: u64 = v0
+            let depth: u64 = 0
+            while j < n {
+                let d: u8 = src.byte(j)
+                if d == 34 || d == 39 || d == '`' {
+                    j = skip_string(src, j)
+                    continue
+                }
+                if d == '(' || d == '[' || d == '{' {
+                    depth += 1
+                } else if d == ')' || d == ']' || d == '}' {
+                    if depth == 0 {
+                        break
+                    }
+                    depth -= 1
+                } else if d == ',' && depth == 0 {
+                    break
+                }
+                j += 1
+            }
+            let val = trim_str(src[v0..j])
+            if !first {
+                out.push_byte(',')
+            }
+            first = false
+            out.push_byte(34)
+            out.push_str(mname)
+            out.push_str("\":")
+            out.push_str(val)
+            // mapeo inverso si es entero literal
+            let numeric = is_int_literal(val)
+            if numeric {
+                out.push_str(",\"")
+                out.push_str(val)
+                out.push_str("\":\"")
+                out.push_str(mname)
+                out.push_byte(34)
+                let num = parse_simple_int(val)
+                if num >= 0 {
+                    counter = num.to_u64() + 1
+                }
+            }
+            i = j
+        } else {
+            if !first {
+                out.push_byte(',')
+            }
+            first = false
+            out.push_byte(34)
+            out.push_str(mname)
+            out.push_str("\":")
+            out.push_u64(counter)
+            out.push_str(",\"")
+            out.push_u64(counter)
+            out.push_str("\":\"")
+            out.push_str(mname)
+            out.push_byte(34)
+            counter += 1
+            i = k
+        }
+    }
+    out.push_str("};")
+    i
+}
+
+fn is_int_literal(s: str) -> bool {
+    if s.len() == 0 {
+        return false
+    }
+    let i: u64 = 0
+    if s.byte(0) == '-' {
+        if s.len() == 1 {
+            return false
+        }
+        i = 1
+    }
+    while i < s.len() {
+        if !is_digit(s.byte(i)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn parse_simple_int(s: str) -> i64 {
+    let i: u64 = 0
+    let neg: bool = false
+    if s.len() > 0 && s.byte(0) == '-' {
+        neg = true
+        i = 1
+    }
+    let v: i64 = 0
+    while i < s.len() && is_digit(s.byte(i)) {
+        v = v * 10 + (s.byte(i) - '0').to_i64()
+        i += 1
+    }
+    if neg {
+        return -v
+    }
+    v
+}
+
+/// Salta una declaración `interface` y devuelve el índice tras `}`.
+fn skip_interface(src: str, start: u64) -> u64 {
+    let n: u64 = src.len()
+    let i = start + 9
+    while i < n {
+        let c: u8 = src.byte(i)
+        if c == 34 || c == 39 || c == '`' {
+            i = skip_string(src, i)
+        } else if c == '/' && i + 1 < n && (src.byte(i + 1) == '/' || src.byte(i + 1) == '*') {
+            i = skip_comment(src, i)
+        } else if c == '{' {
+            let end = find_matching_bracket(src, i)
+            return if end < n { end + 1 } else { n }
+        } else {
+            i += 1
+        }
+    }
+    n
+}
+
+/// Salta un `type X = ...;` y devuelve el índice tras el statement.
+fn skip_type_alias(src: str, start: u64) -> u64 {
+    let n: u64 = src.len()
+    let i = skip_ws(src, start + 4)
+    if i >= n || !is_ident_start(src.byte(i)) {
+        return start + 4
+    }
+    while i < n && is_ident_part(src.byte(i)) {
+        i += 1
+    }
+    let k = skip_ws(src, i)
+    if k < n && src.byte(k) == '<' {
+        let m = find_matching_angle(src, k)
+        if m == 0 {
+            return start + 4
+        }
+        i = m
+    }
+    let k2 = skip_ws(src, i)
+    if k2 >= n || src.byte(k2) != '=' {
+        return start + 4
+    }
+    // consumir hasta ';' o fin de línea con profundidad de llaves/paréntesis/corchetes
+    let j: u64 = k2 + 1
+    let depth: u64 = 0
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == 34 || c == 39 || c == '`' {
+            j = skip_string(src, j)
+            continue
+        }
+        if c == '/' && j + 1 < n && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+            j = skip_comment(src, j)
+            continue
+        }
+        if c == '(' || c == '[' || c == '{' {
+            depth += 1
+        } else if c == ')' || c == ']' || c == '}' {
+            if depth > 0 {
+                depth -= 1
+            }
+        } else if depth == 0 && c == ';' {
+            return j + 1
+        } else if depth == 0 && c == '\n' {
+            let nx = skip_trivia(src, j + 1)
+            if nx >= n {
+                return nx
+            }
+            let d: u8 = src.byte(nx)
+            if d != '|' && d != '&' && d != '=' && d != '>' && d != ',' {
+                return j + 1
+            }
+        }
+        j += 1
+    }
+    n
+}
+
+/// Salta una declaración `declare ...` hasta `;` o fin de línea con bloques equilibrados.
+fn skip_declare(src: str, start: u64) -> u64 {
+    let n: u64 = src.len()
+    let j: u64 = start + 7
+    let depth: u64 = 0
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == 34 || c == 39 || c == '`' {
+            j = skip_string(src, j)
+            continue
+        }
+        if c == '/' && j + 1 < n && (src.byte(j + 1) == '/' || src.byte(j + 1) == '*') {
+            j = skip_comment(src, j)
+            continue
+        }
+        if c == '{' {
+            depth += 1
+        } else if c == '}' {
+            if depth > 0 {
+                depth -= 1
+                if depth == 0 {
+                    return j + 1
+                }
+            }
+        } else if depth == 0 && c == ';' {
+            return j + 1
+        } else if depth == 0 && c == '\n' {
+            return j + 1
+        }
+        j += 1
+    }
+    n
+}
+
+/// Salta una sentencia de import/export (p. ej. `import type { X } from 'y'`) hasta `;` o fin de línea.
+fn skip_statement_line(src: str, start: u64) -> u64 {
+    let n: u64 = src.len()
+    let j: u64 = start
+    let depth: u64 = 0
+    while j < n {
+        let c: u8 = src.byte(j)
+        if c == 34 || c == 39 || c == '`' {
+            j = skip_string(src, j)
+            continue
+        }
+        if c == '{' || c == '(' || c == '[' {
+            depth += 1
+        } else if c == '}' || c == ')' || c == ']' {
+            if depth > 0 {
+                depth -= 1
+            }
+        } else if depth == 0 && (c == ';' || c == '\n') {
+            return j + 1
+        }
+        j += 1
+    }
+    n
+}
+
+/// Emite el cuerpo de una clase (desde `{` hasta `}`) y devuelve el índice tras `}`.
+fn emit_class_body(src: str, start: u64, mut out: std.bytes.Bytes) -> u64 {
+    let n: u64 = src.len()
+    let i = start
+    while i < n {
+        // trivia
+        let t = skip_trivia(src, i)
+        push_slice(mut out, src, i, t)
+        i = t
+        if i >= n {
+            return n
+        }
+        let c: u8 = src.byte(i)
+        if c == '}' {
+            out.push_byte('}')
+            return i + 1
+        }
+        if c == ';' || c == ',' {
+            i += 1
+            continue
+        }
+        let buf = std.bytes.Bytes.new()
+        let is_ctor: bool = false
+        // modificadores
+        let looping: bool = true
+        while looping && i < n && is_ident_start(src.byte(i)) {
+            let we: u64 = i
+            while we < n && is_ident_part(src.byte(we)) {
+                we += 1
+            }
+            let w = src[i..we]
+            if w == "public" || w == "private" || w == "protected" || w == "readonly" || w == "abstract" || w == "override" || w == "declare" || w == "accessor" {
+                i = skip_ws(src, we)
+                continue
+            }
+            if w == "static" || w == "async" || w == "get" || w == "set" {
+                buf.push_str(w)
+                buf.push_byte(' ')
+                i = skip_ws(src, we)
+                // bloque estático: static { ... }
+                if w == "static" && i < n && src.byte(i) == '{' {
+                    buf.push_byte('{')
+                    bytes_append(mut out, buf.to_str() ?? "")
+                    i = emit_code(src, i + 1, mut out, "}")
+                    if i < n && src.byte(i) == '}' {
+                        out.push_byte('}')
+                        i += 1
+                    }
+                    looping = false
+                    break
+                }
+                continue
+            }
+            // nombre del miembro
+            break
+        }
+        if looping {
+            if i >= n {
+                return n
+            }
+            let c2: u8 = src.byte(i)
+            if c2 == '}' {
+                if buf.len() > 0 {
+                    // modificador colgante: descartar
+                }
+                out.push_byte('}')
+                return i + 1
+            }
+            if c2 == '[' {
+                // nombre calculado o firma de índice
+                let end = find_matching_bracket(src, i)
+                if end >= n {
+                    return n
+                }
+                // firma de índice: [key: string]: any;  -> descartar
+                let inside = src[i + 1..end]
+                if contains_str(inside, ":") && !contains_str(inside, "=>") && !contains_str(inside, "(") {
+                    let k = skip_ws(src, end + 1)
+                    if k < n && src.byte(k) == ':' {
+                        let t2 = skip_type(src, k + 1, TT_FIELD)
+                        let z = t2
+                        while z < n && src.byte(z) != ';' && src.byte(z) != '\n' && src.byte(z) != '}' {
+                            z += 1
+                        }
+                        if z < n && src.byte(z) == ';' {
+                            z += 1
+                        }
+                        i = z
+                        continue
+                    }
+                }
+                push_slice(mut buf, src, i, end + 1)
+                i = end + 1
+            } else if c2 == 34 || c2 == 39 {
+                let e = skip_string(src, i)
+                push_slice(mut buf, src, i, e)
+                i = e
+            } else if is_digit(c2) {
+                let e = read_number_end(src, i)
+                push_slice(mut buf, src, i, e)
+                i = e
+            } else if is_ident_start(c2) {
+                let we: u64 = i
+                while we < n && is_ident_part(src.byte(we)) {
+                    we += 1
+                }
+                let w = src[i..we]
+                if w == "constructor" {
+                    is_ctor = true
+                }
+                buf.push_str(w)
+                i = we
+            } else {
+                // token raro: saltar
+                i += 1
+                continue
+            }
+            // ? / ! opcional del miembro
+            if i < n && (src.byte(i) == '?' || src.byte(i) == '!') {
+                i += 1
+            }
+            // genéricos del método
+            let k = skip_ws(src, i)
+            if k < n && src.byte(k) == '<' {
+                let m = find_matching_angle(src, k)
+                if m > 0 {
+                    i = m
+                    k = skip_ws(src, i)
+                }
+            }
+            i = k
+            if i < n && src.byte(i) == '(' {
+                // método o constructor
+                let props = Vec.new<str>()
+                let params_buf = std.bytes.Bytes.new()
+                let after_params = emit_params(src, i, mut params_buf, mut props, is_ctor)
+                let kk = skip_ws(src, after_params)
+                let end = kk
+                let type_done = kk
+                if end < n && src.byte(end) == ':' {
+                    type_done = skip_type(src, end + 1, TT_RET)
+                    end = skip_ws(src, type_done)
+                }
+                if end < n && src.byte(end) == '{' {
+                    bytes_append(mut out, buf.to_str() ?? "")
+                    let ps = params_buf.to_str() ?? ""
+                    out.push_str(ps)
+                    // espacios antes de ':' o '{'
+                    push_slice(mut out, src, after_params, kk)
+                    if kk < n && src.byte(kk) == ':' {
+                        // espacios tras el tipo de retorno
+                        let tw = type_done
+                        while tw > kk + 1 && (src.byte(tw - 1) == ' ' || src.byte(tw - 1) == '\t') {
+                            tw -= 1
+                        }
+                        push_slice(mut out, src, tw, end)
+                    }
+                    out.push_byte('{')
+                    if is_ctor {
+                        let pi: u64 = 0
+                        while pi < props.len() {
+                            let pn = props[pi]
+                            out.push_str("this.")
+                            out.push_str(pn)
+                            out.push_str(" = ")
+                            out.push_str(pn)
+                            out.push_byte(';')
+                            pi += 1
+                        }
+                    }
+                    i = emit_code(src, end + 1, mut out, "}")
+                    if i < n && src.byte(i) == '}' {
+                        out.push_byte('}')
+                        i += 1
+                    }
+                    continue
+                }
+                // firma sin cuerpo (abstract/overload): descartar y saltar al final de línea
+                let z = type_done
+                while z < n && src.byte(z) != ';' && src.byte(z) != '\n' {
+                    z += 1
+                }
+                if z < n && src.byte(z) == ';' {
+                    z += 1
+                }
+                i = z
+                continue
+            }
+            // campo de clase
+            // saltar anotación de tipo opcional
+            if i < n && src.byte(i) == ':' {
+                let tf = skip_type(src, i + 1, TT_FIELD)
+                let twf = tf
+                while twf > i + 1 && (src.byte(twf - 1) == ' ' || src.byte(twf - 1) == '\t') {
+                    twf -= 1
+                }
+                i = twf
+            }
+            let kf = skip_ws(src, i)
+            if kf < n && src.byte(kf) == '=' {
+                bytes_append(mut out, buf.to_str() ?? "")
+                push_slice(mut out, src, i, kf)
+                out.push_byte('=')
+                i = kf + 1
+                let k2 = skip_ws_nl(src, i)
+                push_slice(mut out, src, i, k2)
+                i = emit_code(src, k2, mut out, ";\n")
+                if i < n && src.byte(i) == ';' {
+                    out.push_byte(';')
+                    i += 1
+                }
+                continue
+            }
+            // campo sin inicializador: descartar y avanzar hasta ; o nueva línea
+            let z = i
+            while z < n && src.byte(z) != ';' && src.byte(z) != '\n' && src.byte(z) != '}' {
+                z += 1
+            }
+            if z < n && src.byte(z) == ';' {
+                z += 1
+            }
+            i = z
+        }
+    }
+    n
+}
+
+/// Emite `class ...` desde `start` (justo tras la palabra `class`).
+fn emit_class(src: str, start: u64, mut out: std.bytes.Bytes) -> u64 {
+    let n: u64 = src.len()
+    let i = skip_ws(src, start)
+    push_slice(mut out, src, start, i)
+    if i >= n {
+        return n
+    }
+    // nombre opcional (no si es extends/implements/{)
+    if is_ident_start(src.byte(i)) {
+        let we: u64 = i
+        while we < n && is_ident_part(src.byte(we)) {
+            we += 1
+        }
+        let w = src[i..we]
+        if w != "extends" && w != "implements" {
+            push_slice(mut out, src, i, we)
+            i = we
+            let k = skip_ws(src, i)
+            if k < n && src.byte(k) == '<' {
+                let m = find_matching_angle(src, k)
+                if m > 0 {
+                    i = m
+                }
+            }
+        }
+    }
+    // cláusulas extends / implements hasta '{'
+    while i < n {
+        let c = src.byte(i)
+        if c == '{' {
+            out.push_byte('{')
+            return emit_class_body(src, i + 1, mut out)
+        }
+        if is_ident_start(c) {
+            let we: u64 = i
+            while we < n && is_ident_part(src.byte(we)) {
+                we += 1
+            }
+            let w = src[i..we]
+            if w == "implements" {
+                // saltar hasta '{' o hasta 'extends'
+                let z = skip_ws(src, we)
+                while z < n {
+                    let d: u8 = src.byte(z)
+                    if d == 34 || d == 39 || d == '`' {
+                        z = skip_string(src, z)
+                    } else if d == '/' && z + 1 < n && (src.byte(z + 1) == '/' || src.byte(z + 1) == '*') {
+                        z = skip_comment(src, z)
+                    } else if d == '{' {
+                        break
+                    } else {
+                        z += 1
+                    }
+                }
+                i = z
+                continue
+            }
+            if w == "extends" {
+                push_slice(mut out, src, i, we)
+                i = we
+                let k = skip_ws(src, i)
+                push_slice(mut out, src, i, k)
+                i = k
+                // expresión base: identificador (con genéricos) y llamadas simples
+                while i < n {
+                    let d: u8 = src.byte(i)
+                    if is_ident_start(d) {
+                        let xe: u64 = i
+                        while xe < n && is_ident_part(src.byte(xe)) {
+                            xe += 1
+                        }
+                        let xw = src[i..xe]
+                        if xw == "implements" {
+                            break
+                        }
+                        push_slice(mut out, src, i, xe)
+                        i = xe
+                        let kk = skip_ws(src, i)
+                        if kk < n && src.byte(kk) == '<' {
+                            let m = find_matching_angle(src, kk)
+                            if m > 0 {
+                                i = m
+                            }
+                        }
+                    } else if d == '.' {
+                        out.push_byte('.')
+                        i += 1
+                    } else if d == '(' {
+                        let end = find_matching_bracket(src, i)
+                        if end >= n {
+                            i = n
+                        } else {
+                            push_slice(mut out, src, i, end + 1)
+                            i = end + 1
+                        }
+                    } else {
+                        break
+                    }
+                }
+                continue
+            }
+            // otro identificador (p. ej. nombre no consumido)
+            push_slice(mut out, src, i, we)
+            i = we
+            continue
+        }
+        if c == '/' && i + 1 < n && (src.byte(i + 1) == '/' || src.byte(i + 1) == '*') {
+            let e = skip_comment(src, i)
+            push_slice(mut out, src, i, e)
+            i = e
+            continue
+        }
+        if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+            out.push_byte(c)
+        } else {
+            out.push_byte(c)
+        }
+        i += 1
+    }
+    i
+}
+
+fn is_stop(stops: str, c: u8) -> bool {
+    contains_byte(stops, c)
+}
+
+fn emit_code(src: str, start: u64, mut out: std.bytes.Bytes, stops: str) -> u64 {
+    let n: u64 = src.len()
+    let i = start
+    let prev_kind: u64 = 0
+    let prev_word: str = ""
+    while i < n {
+        let c: u8 = src.byte(i)
+        // paradas
+        if is_stop(stops, c) {
+            if c == '\n' {
+                if (prev_kind == 1 || prev_kind == 2 || prev_kind == 3) && asi_ok(src, i) {
+                    return i
+                }
+            } else {
+                return i
+            }
+        }
+        // espacios
+        if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
+            let drop_ws: bool = false
+            if (c == ' ' || c == '\t') && prev_kind >= 1 && prev_kind <= 3 {
+                let j = skip_ws(src, i)
+                if j < n && is_ident_start(src.byte(j)) {
+                    let w2 = word_at(src, j)
+                    if w2 == "as" || w2 == "satisfies" {
+                        drop_ws = true
+                    }
+                }
+            }
+            if !drop_ws {
+                out.push_byte(c)
+            }
+            i += 1
+            continue
+        }
+        // comentarios
+        if c == '/' && i + 1 < n {
+            let d: u8 = src.byte(i + 1)
+            if d == '/' || d == '*' {
+                let e = skip_comment(src, i)
+                push_slice(mut out, src, i, e)
+                i = e
+                continue
+            }
+        }
+        // cadenas y plantillas
+        if c == 34 || c == 39 {
+            i = emit_string_raw(src, i, mut out)
+            prev_kind = 3
+            prev_word = ""
+            continue
+        }
+        if c == '`' {
+            i = emit_template_raw(src, i, mut out)
+            prev_kind = 3
+            prev_word = ""
+            continue
+        }
+        // números
+        if is_digit(c) {
+            let e = read_number_end(src, i)
+            push_slice(mut out, src, i, e)
+            i = e
+            prev_kind = 3
+            prev_word = ""
+            continue
+        }
+        // identificadores / palabras clave
+        if is_ident_start(c) {
+            let we: u64 = i
+            while we < n && is_ident_part(src.byte(we)) {
+                we += 1
+            }
+            let w = own(src[i..we])
+            let after_dot: bool = i > 0 && src.byte(i - 1) == '.'
+            if !after_dot {
+                // const / let / var
+                if w == "const" || w == "let" || w == "var" {
+                    out.push_str(w)
+                    i = emit_var_decl(src, we, mut out)
+                    prev_kind = 3
+                    prev_word = ""
+                    continue
+                }
+                if w == "function" {
+                    out.push_str("function")
+                    i = emit_function(src, we, mut out)
+                    prev_kind = 0
+                    prev_word = "function"
+                    continue
+                }
+                if w == "class" {
+                    out.push_str("class")
+                    i = emit_class(src, we, mut out)
+                    prev_kind = 3
+                    prev_word = ""
+                    continue
+                }
+                if w == "abstract" {
+                    let k = skip_ws(src, we)
+                    let ke: u64 = k
+                    while ke < n && is_ident_part(src.byte(ke)) {
+                        ke += 1
+                    }
+                    if k < n && src[k..ke] == "class" {
+                        i = k
+                        continue
+                    }
+                }
+                if w == "interface" {
+                    i = skip_interface(src, i)
+                    prev_kind = 0
+                    prev_word = ""
+                    continue
+                }
+                if w == "type" {
+                    let skipped = skip_type_alias(src, i)
+                    if skipped > i + 4 {
+                        i = skipped
+                        prev_kind = 0
+                        prev_word = ""
+                        continue
+                    }
+                }
+                if w == "declare" {
+                    i = skip_declare(src, i)
+                    prev_kind = 0
+                    prev_word = ""
+                    continue
+                }
+                if w == "enum" {
+                    i = emit_enum(src, i, mut out)
+                    prev_kind = 3
+                    prev_word = ""
+                    continue
+                }
+                if w == "export" {
+                    let k = skip_ws_nl(src, we)
+                    let ke: u64 = k
+                    while ke < n && is_ident_part(src.byte(ke)) {
+                        ke += 1
+                    }
+                    let nw = if k < n { src[k..ke] } else { "" }
+                    if nw == "default" {
+                        i = skip_ws_nl(src, ke)
+                        continue
+                    }
+                    if nw == "type" {
+                        // export type {..} / export type * -> fuera; export type X = ... -> dejar que 'type' lo procese
+                        let k2 = skip_ws_nl(src, ke)
+                        if k2 < n && (src.byte(k2) == '{' || src.byte(k2) == '*') {
+                            i = skip_statement_line(src, k2)
+                            continue
+                        }
+                        i = k
+                        continue
+                    }
+                    if nw == "interface" || nw == "declare" || nw == "enum" || nw == "const" || nw == "let" || nw == "var" || nw == "function" || nw == "class" || nw == "abstract" || nw == "async" {
+                        i = k
+                        continue
+                    }
+                    if k < n && (src.byte(k) == '{' || src.byte(k) == '*') {
+                        i = skip_statement_line(src, k)
+                        continue
+                    }
+                    if k < n && src.byte(k) == '=' {
+                        i = skip_ws_nl(src, k + 1)
+                        continue
+                    }
+                    // otro (p. ej. export default ya visto): saltar
+                    i = k
+                    continue
+                }
+                if w == "import" {
+                    let k = skip_ws_nl(src, we)
+                    let ke: u64 = k
+                    while ke < n && is_ident_part(src.byte(ke)) {
+                        ke += 1
+                    }
+                    let nw = if k < n { src[k..ke] } else { "" }
+                    if nw == "type" {
+                        let k2 = skip_ws_nl(src, ke)
+                        if k2 < n && src.byte(k2) != '(' && src.byte(k2) != '.' {
+                            i = skip_statement_line(src, k2)
+                            prev_kind = 0
+                            prev_word = ""
+                            continue
+                        }
+                    }
+                    out.push_str("import")
+                    i = we
+                    prev_kind = 1
+                    prev_word = "import"
+                    continue
+                }
+                if w == "as" || w == "satisfies" {
+                    if prev_kind == 1 || prev_kind == 2 || prev_kind == 3 {
+                        let k = skip_ws_nl(src, we)
+                        if k < n {
+                            let d: u8 = src.byte(k)
+                            if is_ident_start(d) || d == '{' || d == '[' || d == '(' || d == 34 || d == 39 {
+                                let t = skip_type(src, k, TT_AS)
+                                if t > k {
+                                    i = t
+                                    prev_kind = 3
+                                    prev_word = ""
+                                    continue
+                                }
+                            }
+                        }
+                    }
+                }
+                if w == "catch" {
+                    out.push_str("catch")
+                    let k = skip_ws(src, we)
+                    push_slice(mut out, src, we, k)
+                    i = k
+                    if i < n && src.byte(i) == '(' {
+                        let dummy = Vec.new<str>()
+                        i = emit_params(src, i, mut out, mut dummy, false)
+                        prev_kind = 2
+                    } else {
+                        prev_kind = 1
+                    }
+                    prev_word = "catch"
+                    continue
+                }
+            }
+            // identificador normal
+            push_slice(mut out, src, i, we)
+            // genéricos en llamadas: foo<T>(...) / new Map<K, V>()
+            if we < n && src.byte(we) == '<' {
+                let m = find_matching_angle(src, we)
+                if m > 0 {
+                    let k = skip_ws(src, m)
+                    if k < n {
+                        let d: u8 = src.byte(k)
+                        if d == '(' || d == '`' {
+                            i = m
+                            prev_kind = 1
+                            prev_word = w
+                            continue
+                        }
+                    }
+                }
+            }
+            i = we
+            prev_kind = 1
+            prev_word = w
+            continue
+        }
+        // puntuación
+        if c == '(' {
+            let tmp = std.bytes.Bytes.new()
+            let handled = try_paren(src, i, mut tmp, prev_word, prev_kind)
+            if handled > 0 {
+                bytes_append(mut out, tmp.to_str() ?? "")
+                i = handled
+                prev_kind = 2
+                prev_word = ""
+                continue
+            }
+            out.push_byte('(')
+            i = emit_code(src, i + 1, mut out, ")")
+            if i < n && src.byte(i) == ')' {
+                out.push_byte(')')
+                i += 1
+            }
+            prev_kind = 2
+            prev_word = ""
+            continue
+        }
+        if c == '{' {
+            out.push_byte('{')
+            i = emit_code(src, i + 1, mut out, "}")
+            if i < n && src.byte(i) == '}' {
+                out.push_byte('}')
+                i += 1
+            }
+            prev_kind = 0
+            prev_word = ""
+            continue
+        }
+        if c == '[' {
+            out.push_byte('[')
+            i = emit_code(src, i + 1, mut out, "]")
+            if i < n && src.byte(i) == ']' {
+                out.push_byte(']')
+                i += 1
+            }
+            prev_kind = 2
+            prev_word = ""
+            continue
+        }
+        if c == ')' || c == ']' || c == '}' {
+            // parada no configurada: copiar tal cual
+            out.push_byte(c)
+            i += 1
+            prev_kind = 2
+            prev_word = ""
+            continue
+        }
+        if c == '!' && (prev_kind == 1 || prev_kind == 2 || prev_kind == 3) && !(i + 1 < n && src.byte(i + 1) == '=') {
+            // aserción no-nula: se elimina
+            i += 1
+            continue
+        }
+        if c == '<' && prev_kind == 0 {
+            // flecha genérica: <T>(x: T) => ...
+            let m = find_matching_angle(src, i)
+            if m > 0 {
+                let k = skip_ws(src, m)
+                if k < n && src.byte(k) == '(' {
+                    let tmp = std.bytes.Bytes.new()
+                    let h = try_paren(src, k, mut tmp, "", 0)
+                    if h > 0 {
+                        // tmp ya contiene "(...)" procesados y los espacios hasta '=>' o '{'
+                        bytes_append(mut out, tmp.to_str() ?? "")
+                        i = h
+                        prev_kind = 2
+                        prev_word = ""
+                        continue
+                    }
+                }
+            }
+        }
+        // resto de signos
+        if c == ',' || c == ';' {
+            out.push_byte(c)
+            i += 1
+            prev_kind = 0
+            prev_word = ""
+            continue
+        }
+        if c == '.' {
+            out.push_byte(c)
+            i += 1
+            prev_kind = 0
+            prev_word = ""
+            continue
+        }
+        if c == '=' && i + 1 < n && src.byte(i + 1) == '>' {
+            out.push_str("=>")
+            i += 2
+            prev_kind = 0
+            prev_word = ""
+            continue
+        }
+        if c == ')' || c == ']' {
+            prev_kind = 2
+        } else {
+            prev_kind = 0
+        }
+        out.push_byte(c)
+        i += 1
+        prev_word = ""
+    }
+    i
+}
+
+/// Transpila TypeScript a JavaScript.
+pub fn ts_to_js(src: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let _ = emit_code(src, 0, mut out, "")
+    out.to_str() ?? ""
+}
+
+test "ts_anotaciones_basicas" {
+    let js = ts_to_js("const x: number = 1\nlet nombre: string = 'ana'\nvar ok: boolean = true\n")
+    assert !contains_str(js, ": number")
+    assert !contains_str(js, ": string")
+    assert contains_str(js, "const x = 1")
+    assert contains_str(js, "let nombre = 'ana'")
+    assert contains_str(js, "var ok = true")
+}
+
+test "ts_funciones_y_flechas" {
+    let js = ts_to_js("function suma(a: number, b: number = 2, ...resto: any[]): number { return a + b }\nconst f = (a: string, b?: number): string => a + (b ?? 0)\nconst g = async (x: Foo<Bar>): Promise<void> => { console.log(x as any) }\n")
+    assert contains_str(js, "function suma(a, b = 2, ...resto) { return a + b }")
+    assert contains_str(js, "const f = (a, b) => a + (b ?? 0)")
+    assert contains_str(js, "const g = async (x) => { console.log(x) }")
+    assert !contains_str(js, ": number")
+    assert !contains_str(js, ": string")
+    assert !contains_str(js, "Foo<Bar>")
+    assert !contains_str(js, "as any")
+}
+
+test "ts_as_y_no_nulo" {
+    let js = ts_to_js("const el = document.querySelector('#x') as HTMLDivElement\nconst v = (el! as unknown as HTMLElement).textContent!\nconst ok = a != b && !c\n")
+    assert contains_str(js, "document.querySelector('#x')")
+    assert !contains_str(js, "as HTMLDivElement")
+    assert !contains_str(js, "as unknown")
+    assert !contains_str(js, "el!")
+    assert contains_str(js, "textContent")
+    assert contains_str(js, "a != b && !c")
+}
+
+test "ts_interface_type_enum" {
+    let src = "interface Usuario {\n  nombre: string\n  edad?: number\n}\ntype Par = [number, number]\ntype Fn = (a: number) => void\nexport type { Par }\nenum Color { Rojo, Verde = 5, Azul }\nconst c: Color = Color.Azul\n"
+    let js = ts_to_js(src)
+    assert !contains_str(js, "interface")
+    assert !contains_str(js, "type Par")
+    assert !contains_str(js, "type Fn")
+    assert !contains_str(js, "export type")
+    assert contains_str(js, "var Color = {\"Rojo\":0,\"0\":\"Rojo\",\"Verde\":5,\"5\":\"Verde\",\"Azul\":6,\"6\":\"Azul\"};")
+    assert contains_str(js, "const c = Color.Azul")
+}
+
+test "ts_clases" {
+    let src = "abstract class Base<T> implements IFoo {\n  private readonly x: number = 1\n  static y: string\n  nombre?: string\n  constructor(public id: number, private nombre: string, x: number) {\n    this.x = x\n  }\n  public async saludar(msg: string = 'hola'): Promise<string> {\n    return msg as string\n  }\n  abstract hacer(): void\n  get valor(): number { return this.x }\n}\nclass Hija extends Base<string> {\n  hacer(): void { console.log('ok') }\n}\n"
+    let js = ts_to_js(src)
+    assert contains_str(js, "class Base {")
+    assert contains_str(js, "x = 1")
+    assert !contains_str(js, "private")
+    assert !contains_str(js, "readonly")
+    assert !contains_str(js, "implements IFoo")
+    assert !contains_str(js, "static y")
+    assert !contains_str(js, "nombre?")
+    assert contains_str(js, "constructor(id, nombre, x) {this.id = id;this.nombre = nombre;")
+    assert contains_str(js, "async saludar(msg = 'hola') {")
+    assert contains_str(js, "return msg")
+    assert !contains_str(js, "abstract")
+    assert contains_str(js, "get valor() { return this.x }")
+    assert contains_str(js, "class Hija extends Base {")
+}
+
+test "ts_genericos_llamadas_objetos" {
+    let js = ts_to_js("const m = new Map<string, number>()\nconst r = foo<Bar>(1, 2)\nconst o = { saludar(n: number): string { return String(n) }, x: 1 }\nconst arr: Array<string | null> = []\n")
+    assert contains_str(js, "new Map()")
+    assert contains_str(js, "foo(1, 2)")
+    assert contains_str(js, "saludar(n) { return String(n) }")
+    assert contains_str(js, "const arr = []")
+}
+
+test "ts_import_export_plantillas" {
+    let src = "import type { X } from './x'\nimport { y } from './y'\nexport const z: number = y + 1\nconst t = `hola $${nombre as string} y $${1 + 2}`\n"
+    let js = ts_to_js(src)
+    assert !contains_str(js, "import type")
+    assert contains_str(js, "import { y } from './y'")
+    assert contains_str(js, "const z = y + 1")
+    assert !contains_str(js, "export")
+    assert contains_str(js, "const t = `hola $${nombre as string} y $${1 + 2}`")
+}
+
+test "ts_new_y_default_params" {
+    let js = ts_to_js("class A { constructor(private x: number) {} }\nconst a = new A(3)\nfunction f(a: number, b: { c: number } = { c: 1 }): void {}\n")
+    assert contains_str(js, "constructor(x) {this.x = x;}")
+    assert contains_str(js, "new A(3)")
+    assert contains_str(js, "function f(a, b = { c: 1 }) {}")
+}

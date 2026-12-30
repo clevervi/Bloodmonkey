@@ -4,7 +4,7 @@ Package {
     name: "scriptdeck-core"
     version: "2.0.0"
     src: "."
-    entry: "scriptdeck.core.root"
+    entry: "scriptdeck.root"
     caps: []
     test_caps: []
     ffi: Ffi { symbols: ["sd_*"] }
