@@ -341,10 +341,7 @@
       name: details.name || details.file || null,
       saveAs: !!details.saveAs
     }).then(
-      (res) => {
-        if (res && res.ok) return;
-        finishDownload(id, res && typeof res === 'object' ? res : { ok: false, error: 'download_failed' });
-      },
+      (res) => finishDownload(id, res && typeof res === 'object' ? res : { ok: false, error: 'no_response' }),
       (err) => finishDownload(id, { ok: false, error: String((err && err.message) || err) })
     );
     return {
@@ -390,11 +387,6 @@
     };
   };
 
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'SD_DOWNLOAD_DONE') finishDownload(msg.id, msg);
-  });
-
   // ---------------------------------------------------------------------------
   // unsafeWindow + GM_info
   // ---------------------------------------------------------------------------
@@ -405,11 +397,16 @@
   }
 
   try {
-    const manifest = chrome.runtime.getManifest();
+    let handlerVersion = META.handlerVersion || '0.0.0';
+    try {
+      handlerVersion = chrome.runtime.getManifest().version;
+    } catch (_) {
+      /* sin chrome.runtime (mundo de usuario aislado) */
+    }
     if (hasGrant('GM_info')) g.GM_info = {
       scriptHandler: 'ScriptDeck',
-      scriptHandlerVersion: manifest.version,
-      version: manifest.version,
+      scriptHandlerVersion: handlerVersion,
+      version: handlerVersion,
       script: {
         name: META.name,
         namespace: META.namespace || 'scriptdeck',

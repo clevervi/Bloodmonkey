@@ -4,6 +4,8 @@
   const CATALOG = globalThis.SCRIPTDECK_CATALOG || [];
   const Core = globalThis.ScriptDeckCore || null;
   let coreOn = false;
+  let userScriptsReady = true;
+  let userScriptsHint = '';
 
   const listEl = document.getElementById('list');
   const tabInfoEl = document.getElementById('tabInfo');
@@ -155,6 +157,7 @@
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.checked = !!enabled[s.id];
+      input.disabled = !userScriptsReady;
       input.setAttribute('aria-label', 'Activar ' + s.name);
       const slider = document.createElement('span');
       slider.className = 'slider';
@@ -179,7 +182,11 @@
           renderFooter();
         } else {
           input.checked = !want;
-          setHint('Error: ' + ((res && res.error) || 'no se pudo cambiar'));
+          if (res && res.error === 'user_scripts_unavailable') {
+            setHint((res && res.hint) || userScriptsHint || 'Activa el permiso userScripts y recarga la extensión');
+          } else {
+            setHint('Error: ' + ((res && res.error) || 'no se pudo cambiar'));
+          }
           console.error('[ScriptDeck popup] toggle falló', res);
         }
       });
@@ -232,12 +239,15 @@
     for (const s of CATALOG) defaults[s.id] = false;
     if (state && state.ok && state.enabled) {
       enabled = state.enabled;
+      userScriptsReady = !state.userScripts || state.userScripts.available !== false;
+      userScriptsHint = (state.userScripts && state.userScripts.hint) || '';
       if (subtitleEl && state.core && state.core.version) {
         subtitleEl.textContent = 'Userscripts nativos · MV3 · Blood ' + state.core.version;
       }
       renderTabInfo();
       renderList();
       renderFooter();
+      if (!userScriptsReady) setHint(userScriptsHint || 'Activa la API userScripts y recarga la extensión');
     } else {
       enabled = defaults;
       renderTabInfo();

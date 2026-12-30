@@ -191,132 +191,215 @@ async function updateBadgeForActiveTab() {
 }
 
 // ---------------------------------------------------------------------------
-// Registro de content scripts nativos (document_start)
+// Registro con chrome.userScripts (código de usuario fuera del paquete)
 //
-// - Scripts ISOLATED: un solo content script en mundo aislado
-//   con [meta, shim.js, script]. Tiene acceso directo a chrome.runtime.
-// - Scripts MAIN: dos registros.
-//     1) sd-<id>       → ISOLATED: [meta, bridge.js] (puente con chrome.runtime)
-//     2) sd-<id>-main  → MAIN:     [meta, shim-main.js, script]
-//   Así los scripts que tocan prototypes de la página o unsafeWindow de verdad
-//   afectan el contexto de la página, igual que en Tampermonkey.
+// - Scripts ISOLATED → mundo USER_SCRIPT: un user script con
+//   [meta, shim.js, script] como código. Mensajería vía runtime.sendMessage
+//   (requiere configureWorld({ messaging: true })).
+// - Scripts MAIN → dos registros:
+//     1) sd-<id>-main   → user script en MAIN con [meta, shim-main.js, script].
+//     2) sd-<id>-bridge → content script interno (chrome.scripting, ISOLATED)
+//        con [meta, bridge.js] para hablar con el service worker.
 // ---------------------------------------------------------------------------
+const assetCache = new Map();
+
 function normalizeRunAt(value) {
   // El header de usuarios usa "document-start"/"document-end"/"document-idle";
-  // la API chrome.scripting usa "document_start"/"document_end"/"document_idle".
+  // la API usa "document_start"/"document_end"/"document_idle".
   const v = String(value || 'document_start').replace(/-/g, '_');
   return v === 'document_end' || v === 'document_idle' || v === 'document_start' ? v : 'document_start';
 }
 
-// Respaldo JS del planificador (solo si el WASM de Blood no estuviera disponible).
-function registrationsFor(s) {
-  const allFrames = s.noframes ? false : s.allFrames !== undefined ? !!s.allFrames : true;
-  const common = {
-    matches: s.matches,
+function allFramesFor(s) {
+  return s.noframes ? false : s.allFrames !== undefined ? !!s.allFrames : true;
+}
+
+function hasUserScriptsApi() {
+  return typeof chrome !== 'undefined' && !!chrome.userScripts && typeof chrome.userScripts.register === 'function';
+}
+
+async function userScriptsAvailable() {
+  if (!hasUserScriptsApi()) return false;
+  try {
+    await chrome.userScripts.getScripts();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function userScriptsSetupHint() {
+  let major = 0;
+  try {
+    const m = /(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent || '');
+    major = m ? Number(m[1]) : 0;
+  } catch (_) {
+    major = 0;
+  }
+  if (major >= 138) {
+    return 'Activa "Permitir scripts de usuario" en los detalles de ScriptDeck (chrome://extensions) y recarga la extensión.';
+  }
+  return 'Activa el Modo desarrollador en chrome://extensions y recarga la extensión.';
+}
+
+function userScriptIdFor(s) {
+  return s.world === 'MAIN' ? ID_PREFIX + s.id + '-main' : ID_PREFIX + s.id;
+}
+
+function bridgeIdFor(s) {
+  return ID_PREFIX + s.id + '-bridge';
+}
+
+async function readAsset(relPath) {
+  if (assetCache.has(relPath)) return assetCache.get(relPath);
+  const res = await fetch(chrome.runtime.getURL(relPath));
+  if (!res || !res.ok) throw new Error('no se pudo leer ' + relPath);
+  const text = await res.text();
+  assetCache.set(relPath, text);
+  return text;
+}
+
+function joinCode(parts) {
+  return parts.join('\n;\n');
+}
+
+async function userScriptEntryFor(s) {
+  const id = userScriptIdFor(s);
+  const entry = {
+    id,
+    matches: s.matches || [],
     runAt: normalizeRunAt(s.runAt),
-    allFrames,
-    persistAcrossSessions: true
+    allFrames: allFramesFor(s)
   };
-  if (s.excludeMatches && s.excludeMatches.length) common.excludeMatches = s.excludeMatches;
-  const mainMeta = s.mainMeta || ('main/' + s.id + '.meta.js');
+  if (s.excludeMatches && s.excludeMatches.length) entry.excludeMatches = s.excludeMatches;
 
   if (s.world === 'MAIN') {
-    return [
-      Object.assign({ id: ID_PREFIX + s.id, js: [s.meta, 'bridge.js'], world: 'ISOLATED' }, common),
-      Object.assign({ id: ID_PREFIX + s.id + '-main', js: [mainMeta, 'shim-main.js', s.file], world: 'MAIN' }, common)
-    ];
+    const [meta, shim, body] = await Promise.all([
+      readAsset(s.mainMeta || s.meta),
+      readAsset('shim-main.js'),
+      readAsset(s.file)
+    ]);
+    entry.world = 'MAIN';
+    entry.js = [{ code: joinCode([meta, shim, body]) }];
+    return entry;
   }
-  return [Object.assign({ id: ID_PREFIX + s.id, js: [s.meta, 'shim.js', s.file], world: 'ISOLATED' }, common)];
+
+  const [meta, shim, body] = await Promise.all([
+    readAsset(s.meta),
+    readAsset('shim.js'),
+    readAsset(s.file)
+  ]);
+  entry.world = 'USER_SCRIPT';
+  entry.js = [{ code: joinCode([meta, shim, body]) }];
+  return entry;
 }
 
-function planScript(s, enabled) {
-  return {
-    id: s.id,
-    world: s.world || 'ISOLATED',
-    runAt: s.runAt || 'document_start',
-    file: s.file,
-    meta: s.meta,
-    mainMeta: s.mainMeta || ('main/' + s.id + '.meta.js'),
+function bridgeEntryFor(s) {
+  const reg = {
+    id: bridgeIdFor(s),
+    js: [s.meta, 'bridge.js'],
     matches: s.matches || [],
-    excludeMatches: s.excludeMatches || [],
-    noframes: !!s.noframes,
-    allFrames: s.noframes ? false : s.allFrames !== undefined ? !!s.allFrames : true,
-    enabled: !!enabled
+    runAt: normalizeRunAt(s.runAt),
+    allFrames: allFramesFor(s),
+    world: 'ISOLATED',
+    persistAcrossSessions: true
   };
+  if (s.excludeMatches && s.excludeMatches.length) reg.excludeMatches = s.excludeMatches;
+  return reg;
 }
 
-// Plan de registros generado por el núcleo Blood (wasm/core.wasm).
-async function planFor(scripts, enabled) {
+async function upsertUserScript(entry) {
   try {
-    await ScriptDeckCore.ready;
-  } catch (_) {
-    /* noop */
+    const existing = await chrome.userScripts.getScripts({ ids: [entry.id] });
+    if (existing && existing.length) {
+      try {
+        await chrome.userScripts.update([entry]);
+      } catch (_) {
+        try {
+          await chrome.userScripts.unregister({ ids: [entry.id] });
+        } catch (_) {
+          /* noop */
+        }
+        await chrome.userScripts.register([entry]);
+      }
+    } else {
+      await chrome.userScripts.register([entry]);
+    }
+    return true;
+  } catch (e) {
+    console.error('[ScriptDeck] No se pudo registrar user script', entry.id, e);
+    try {
+      await chrome.userScripts.unregister({ ids: [entry.id] });
+    } catch (_) {
+      /* noop */
+    }
+    return false;
   }
-  if (ScriptDeckCore.available()) {
-    const regs = ScriptDeckCore.plan(
-      scripts.map((s) => planScript(s, !!(enabled && enabled[s.id]))),
-      null
-    );
-    if (Array.isArray(regs)) return regs;
-    console.warn('[ScriptDeck] El núcleo Blood no pudo generar el plan; usando respaldo JS');
+}
+
+async function upsertContentScript(reg) {
+  try {
+    const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [reg.id] });
+    if (existing && existing.length) {
+      try {
+        await chrome.scripting.updateContentScripts([reg]);
+      } catch (_) {
+        try {
+          await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
+        } catch (_) {
+          /* noop */
+        }
+        await chrome.scripting.registerContentScripts([reg]);
+      }
+    } else {
+      await chrome.scripting.registerContentScripts([reg]);
+    }
+    return true;
+  } catch (e) {
+    console.error('[ScriptDeck] No se pudo registrar content script interno', reg.id, e);
+    try {
+      await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
+    } catch (_) {
+      /* noop */
+    }
+    return false;
   }
-  const out = [];
-  for (const s of scripts) {
-    if (enabled && enabled[s.id]) out.push(...registrationsFor(s));
-  }
-  return out;
 }
 
 async function registerScript(s) {
-  const regs = await planFor([s], { [s.id]: true });
-  let ok = true;
-  for (const reg of regs) {
-    try {
-      const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [reg.id] });
-      if (existing && existing.length) {
-        try {
-          await chrome.scripting.updateContentScripts([reg]);
-        } catch (updateErr) {
-          // updateContentScripts no permite cambiar algunas propiedades (p. ej. world):
-          // desregistrar y volver a registrar.
-          try {
-            await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
-          } catch (_) {
-            /* noop */
-          }
-          await chrome.scripting.registerContentScripts([reg]);
-        }
-      } else {
-        await chrome.scripting.registerContentScripts([reg]);
-      }
-    } catch (e) {
-      ok = false;
-      console.error('[ScriptDeck] No se pudo registrar', s.id, '(' + reg.id + ')', e);
-    }
+  if (!(await userScriptsAvailable())) return false;
+  let entry;
+  try {
+    entry = await userScriptEntryFor(s);
+  } catch (e) {
+    console.error('[ScriptDeck] No se pudo preparar el script', s.id, e);
+    return false;
   }
-  if (!ok) {
-    // No dejar registros a medias (p. ej. el puente ISOLATED sin el script MAIN).
-    for (const reg of regs) {
+  const ok = await upsertUserScript(entry);
+  if (!ok) return false;
+  if (s.world === 'MAIN') {
+    const bridgeOk = await upsertContentScript(bridgeEntryFor(s));
+    if (!bridgeOk) {
       try {
-        await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
+        await chrome.userScripts.unregister({ ids: [entry.id] });
       } catch (_) {
         /* noop */
       }
+      return false;
     }
   }
-  return ok;
+  return true;
 }
 
 async function unregisterScript(s) {
-  const regs = await planFor([s], { [s.id]: true });
-  const ids = regs.map((r) => r.id);
-  if (!ids.length) {
-    ids.push(ID_PREFIX + s.id);
-    if (s.world === 'MAIN') ids.push(ID_PREFIX + s.id + '-main');
+  try {
+    await chrome.userScripts.unregister({ ids: [userScriptIdFor(s)] });
+  } catch (_) {
+    /* no estaba registrado o API no disponible */
   }
-  for (const id of ids) {
+  if (s.world === 'MAIN') {
     try {
-      await chrome.scripting.unregisterContentScripts({ ids: [id] });
+      await chrome.scripting.unregisterContentScripts({ ids: [bridgeIdFor(s)] });
     } catch (_) {
       /* ya no estaba registrado */
     }
@@ -336,24 +419,108 @@ function syncAll() {
 
 async function doSyncAll() {
   const enabled = await getEnabled();
-  let existing = [];
+  const available = await userScriptsAvailable();
+  if (!available) {
+    const hint = userScriptsSetupHint();
+    console.warn('[ScriptDeck] chrome.userScripts no disponible. ' + hint);
+    // Limpiar puentes/registros de versiones anteriores para que ningún
+    // userscript viejo siga ejecutándose mientras la API está deshabilitada.
+    try {
+      const oldContent = await chrome.scripting.getRegisteredContentScripts();
+      for (const r of oldContent || []) {
+        if (r.id.indexOf(ID_PREFIX) === 0) {
+          try {
+            await chrome.scripting.unregisterContentScripts({ ids: [r.id] });
+          } catch (_) {
+            /* noop */
+          }
+        }
+      }
+    } catch (_) {
+      /* noop */
+    }
+    await updateBadgeForActiveTab();
+    return { ok: false, error: 'user_scripts_unavailable', hint };
+  }
+
   try {
-    existing = await chrome.scripting.getRegisteredContentScripts();
+    await chrome.userScripts.configureWorld({ messaging: true });
+  } catch (e) {
+    console.error('[ScriptDeck] configureWorld', e);
+  }
+
+  let existingUser = [];
+  try {
+    existingUser = await chrome.userScripts.getScripts();
+  } catch (e) {
+    console.error('[ScriptDeck] getScripts', e);
+    return { ok: false, error: 'user_scripts_unavailable', hint: userScriptsSetupHint() };
+  }
+  const existingUserIds = new Set((existingUser || []).map((r) => r.id));
+
+  const desired = [];
+  const wantedUserIds = new Set();
+  for (const s of CATALOG) {
+    if (!enabled[s.id]) continue;
+    try {
+      const entry = await userScriptEntryFor(s);
+      desired.push(entry);
+      wantedUserIds.add(entry.id);
+    } catch (e) {
+      console.error('[ScriptDeck] No se pudo preparar el script', s.id, e);
+    }
+  }
+
+  for (const entry of desired) {
+    if (existingUserIds.has(entry.id)) {
+      try {
+        await chrome.userScripts.update([entry]);
+      } catch (e) {
+        console.error('[ScriptDeck] update falló, reintentando registro', entry.id, e);
+        try {
+          await chrome.userScripts.unregister({ ids: [entry.id] });
+        } catch (_) {
+          /* noop */
+        }
+        try {
+          await chrome.userScripts.register([entry]);
+        } catch (e2) {
+          console.error('[ScriptDeck] No se pudo registrar', entry.id, e2);
+        }
+      }
+    } else if (!(await upsertUserScript(entry))) {
+      console.error('[ScriptDeck] No se pudo registrar', entry.id);
+    }
+  }
+
+  // Limpiar user scripts huérfanos o de scripts desactivados (prefijo sd-)
+  for (const r of existingUser || []) {
+    if (r.id.indexOf(ID_PREFIX) === 0 && !wantedUserIds.has(r.id)) {
+      try {
+        await chrome.userScripts.unregister({ ids: [r.id] });
+      } catch (_) {
+        /* noop */
+      }
+    }
+  }
+
+  // Puentes ISOLATED para scripts MAIN (content scripts internos del paquete)
+  let existingContent = [];
+  try {
+    existingContent = await chrome.scripting.getRegisteredContentScripts();
   } catch (e) {
     console.error('[ScriptDeck] getRegisteredContentScripts', e);
   }
-  const existingIds = new Set((existing || []).map((r) => r.id));
+  const existingContentIds = new Set((existingContent || []).map((r) => r.id));
+  const desiredBridges = CATALOG.filter((s) => enabled[s.id] && s.world === 'MAIN').map(bridgeEntryFor);
+  const wantedBridgeIds = new Set(desiredBridges.map((r) => r.id));
 
-  // El plan (qué registros y con qué ficheros) lo calcula el núcleo Blood.
-  const desired = await planFor(CATALOG, enabled);
-  const wantedIds = new Set(desired.map((r) => r.id));
-
-  for (const reg of desired) {
-    if (existingIds.has(reg.id)) {
+  for (const reg of desiredBridges) {
+    if (existingContentIds.has(reg.id)) {
       try {
         await chrome.scripting.updateContentScripts([reg]);
       } catch (e) {
-        console.error('[ScriptDeck] update falló, reintentando registro', reg.id, e);
+        console.error('[ScriptDeck] update del puente falló, reintentando registro', reg.id, e);
         try {
           await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
         } catch (_) {
@@ -362,21 +529,17 @@ async function doSyncAll() {
         try {
           await chrome.scripting.registerContentScripts([reg]);
         } catch (e2) {
-          console.error('[ScriptDeck] No se pudo registrar', reg.id, e2);
+          console.error('[ScriptDeck] No se pudo registrar el puente', reg.id, e2);
         }
       }
-    } else {
-      try {
-        await chrome.scripting.registerContentScripts([reg]);
-      } catch (e) {
-        console.error('[ScriptDeck] No se pudo registrar', reg.id, e);
-      }
+    } else if (!(await upsertContentScript(reg))) {
+      console.error('[ScriptDeck] No se pudo registrar el puente', reg.id);
     }
   }
 
-  // Limpiar registros huérfanos o de scripts desactivados (mismo prefijo sd-)
-  for (const r of existing || []) {
-    if (r.id.indexOf(ID_PREFIX) === 0 && !wantedIds.has(r.id)) {
+  // Limpiar registros viejos de chrome.scripting (incluidos sd-<id> y sd-<id>-main de 2.0)
+  for (const r of existingContent || []) {
+    if (r.id.indexOf(ID_PREFIX) === 0 && !wantedBridgeIds.has(r.id)) {
       try {
         await chrome.scripting.unregisterContentScripts({ ids: [r.id] });
       } catch (_) {
@@ -386,6 +549,7 @@ async function doSyncAll() {
   }
 
   await updateBadgeForActiveTab();
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -485,6 +649,17 @@ function sanitizeFilename(name) {
 }
 
 function sendDownloadDone(waiter, payload) {
+  if (waiter.timer) clearTimeout(waiter.timer);
+  if (typeof waiter.respond === 'function') {
+    const respond = waiter.respond;
+    waiter.respond = null;
+    try {
+      respond(payload);
+    } catch (_) {
+      /* canal cerrado */
+    }
+    return;
+  }
   try {
     const p = chrome.tabs.sendMessage(
       waiter.tabId,
@@ -519,7 +694,14 @@ function persistWaiters() {
   waitersPersistChain = waitersPersistChain
     .then(async () => {
       const obj = {};
-      for (const [key, waiter] of downloadWaiters) obj[key] = waiter;
+      for (const [key, waiter] of downloadWaiters) {
+        obj[key] = {
+          id: waiter.id,
+          scriptId: waiter.scriptId,
+          tabId: waiter.tabId,
+          frameId: waiter.frameId
+        };
+      }
       try {
         await chrome.storage.session.set({ [WAITERS_KEY]: obj });
       } catch (_) {
@@ -560,23 +742,38 @@ chrome.downloads.onChanged.addListener((delta) => {
 // ---------------------------------------------------------------------------
 // Mensajes
 // ---------------------------------------------------------------------------
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+
+function handleMessage(msg, sender, sendResponse, isUserScript) {
   if (!msg || typeof msg !== 'object') return;
+  const fromExtensionPage = !isUserScript && isExtensionPageSender(sender);
 
   if (msg.type === 'SD_GET_STATE') {
-    if (!isExtensionPageSender(sender)) {
+    if (!fromExtensionPage) {
       sendResponse({ ok: false, error: 'forbidden' });
       return;
     }
     (async () => {
       try {
         const enabled = await getEnabled();
-        const regs = await chrome.scripting.getRegisteredContentScripts();
+        const available = await userScriptsAvailable();
+        let registered = [];
+        try {
+          const userRegs = available ? await chrome.userScripts.getScripts() : [];
+          const contentRegs = await chrome.scripting.getRegisteredContentScripts();
+          registered = (userRegs || []).map((r) => r.id).concat((contentRegs || []).map((r) => r.id));
+        } catch (_) {
+          registered = [];
+        }
         await ScriptDeckCore.ready;
         sendResponse({
           ok: true,
           enabled,
-          registered: (regs || []).map((r) => r.id),
+          registered,
+          userScripts: {
+            available,
+            hint: available ? '' : userScriptsSetupHint()
+          },
           core: {
             available: ScriptDeckCore.available(),
             version: ScriptDeckCore.version(),
@@ -591,7 +788,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'SD_TOGGLE') {
-    if (!isExtensionPageSender(sender)) {
+    if (!fromExtensionPage) {
       sendResponse({ ok: false, error: 'forbidden' });
       return;
     }
@@ -603,6 +800,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           return;
         }
         const want = !!msg.enabled;
+        if (want && !(await userScriptsAvailable())) {
+          sendResponse({ ok: false, error: 'user_scripts_unavailable', hint: userScriptsSetupHint() });
+          return;
+        }
         const before = (await getEnabled())[s.id];
         await setEnabled(s.id, want);
         let ok = true;
@@ -629,14 +830,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'SD_SYNC') {
-    if (!isExtensionPageSender(sender)) {
+    if (!fromExtensionPage) {
       sendResponse({ ok: false, error: 'forbidden' });
       return;
     }
     (async () => {
       try {
-        await syncAll();
-        sendResponse({ ok: true });
+        const result = await syncAll();
+        if (result && result.ok === false) {
+          sendResponse({ ok: false, error: result.error || 'sync_failed', hint: result.hint || '' });
+        } else {
+          sendResponse({ ok: true });
+        }
       } catch (e) {
         sendResponse({ ok: false, error: String((e && e.message) || e) });
       }
@@ -736,18 +941,40 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const fname = sanitizeFilename(msg.name);
         if (fname) options.filename = fname;
         const downloadId = await chrome.downloads.download(options);
-        downloadWaiters.set(String(downloadId), {
+        const waiter = {
           id: msg.id,
           scriptId: script.id,
           tabId: sender.tab.id,
           frameId: sender.frameId
-        });
+        };
+        if (isUserScript) {
+          // En USER_SCRIPT no hay tabs.sendMessage fiable: la respuesta del
+          // mensaje se queda abierta hasta que la descarga termina.
+          waiter.respond = sendResponse;
+          waiter.timer = setTimeout(async () => {
+            await ensureWaiters();
+            const key = String(downloadId);
+            if (downloadWaiters.get(key) !== waiter) return;
+            downloadWaiters.delete(key);
+            await persistWaiters();
+            try {
+              await chrome.downloads.cancel(downloadId);
+            } catch (_) {
+              /* ya terminó */
+            }
+            sendDownloadDone(waiter, { ok: false, error: 'download_timeout' });
+          }, DOWNLOAD_TIMEOUT_MS);
+        }
+        downloadWaiters.set(String(downloadId), waiter);
         await persistWaiters();
+        if (isUserScript) return null; // respuesta diferida hasta onChanged
         return { ok: true, downloadId };
       } catch (e) {
         return { ok: false, error: String((e && e.message) || e) };
       }
-    })().then(sendResponse);
+    })().then((res) => {
+      if (res !== null && res !== undefined) sendResponse(res);
+    });
     return true;
   }
 
@@ -766,11 +993,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           waiter.frameId === sender.frameId
         ) {
           downloadWaiters.delete(key);
+          if (waiter.timer) clearTimeout(waiter.timer);
           await persistWaiters();
           try {
             await chrome.downloads.cancel(Number(key));
           } catch (_) {
             /* ya terminó */
+          }
+          if (typeof waiter.respond === 'function') {
+            const respond = waiter.respond;
+            waiter.respond = null;
+            try {
+              respond({ ok: false, error: 'abort' });
+            } catch (_) {
+              /* canal cerrado */
+            }
           }
           return { ok: true };
         }
@@ -779,7 +1016,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     })().then(sendResponse);
     return true;
   }
-});
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) =>
+  handleMessage(msg, sender, sendResponse, false)
+);
+
+if (chrome.runtime.onUserScriptMessage) {
+  chrome.runtime.onUserScriptMessage.addListener((msg, sender, sendResponse) =>
+    handleMessage(msg, sender, sendResponse, true)
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Eventos de navegador
@@ -810,6 +1057,16 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     for (const [dlId, waiter] of downloadWaiters) {
       if (waiter.tabId === tabId) {
         downloadWaiters.delete(dlId);
+        if (waiter.timer) clearTimeout(waiter.timer);
+        if (typeof waiter.respond === 'function') {
+          const respond = waiter.respond;
+          waiter.respond = null;
+          try {
+            respond({ ok: false, error: 'tab_closed' });
+          } catch (_) {
+            /* canal cerrado */
+          }
+        }
         changed = true;
       }
     }

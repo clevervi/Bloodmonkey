@@ -65,11 +65,11 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 
 ## Cómo funciona la inyección
 
-- **Registro nativo y persistente.** `background.js` pide el plan al núcleo Blood (`ScriptDeckCore.plan`, op `OP_PLAN`) y registra cada script con `chrome.scripting.registerContentScripts` en `document_start` y `persistAcrossSessions: true`. No usa `chrome.userScripts` ni el interruptor *Allow User Scripts*.
+- **Motor `chrome.userScripts`.** `background.js` registra los userscripts con `chrome.userScripts.register` (`world: USER_SCRIPT` por defecto y `MAIN` solo para scripts que tocan la página) usando `js: [{ code }]` con `[meta, shim, script]` concatenados. `configureWorld({ messaging: true })` habilita `runtime.sendMessage`; el service worker escucha en `onUserScriptMessage`. Los scripts de usuario se borran al actualizar la extensión, así que `onInstalled`/`onStartup`/arranque del SW re-sincronizan. Requiere Chrome 120+ y el interruptor **Allow User Scripts** (Chrome 138+) o **Modo desarrollador**; el popup detecta si la API no está disponible y explica cómo activarla.
+- **Puentes internos.** Los scripts `MAIN` necesitan hablar con el service worker desde el mundo de la página: se registra un content script interno del paquete con `chrome.scripting.registerContentScripts` (`[meta/<id>.meta.js, bridge.js]`, mundo `ISOLATED`, `persistAcrossSessions: true`) y el script real va como user script en mundo `MAIN` con `[meta, shim-main.js, script]` como código inline.
 - **Mundos de ejecución.**
-  - `MAIN` (scripts con `@grant none`/`unsafeWindow`, o `@world main`): dos registros — un puente en `ISOLATED` (`[meta/<id>.meta.js, bridge.js]`) y el script real en `MAIN` (`[main/<id>.meta.js, shim-main.js, script]`).
-  - `ISOLATED` (scripts con APIs `GM_*`): un registro `[meta/<id>.meta.js, shim.js, script]`, con acceso directo a `chrome.runtime`.
-- **Metadatos sin colisión (`meta/` vs `main/`).** Chromium omite ejecutar en `MAIN` un fichero JS que ya cargó otro registro en el mismo frame; por eso los registros `-main` usan una copia del meta en `main/<id>.meta.js` (idéntica a `meta/<id>.meta.js`, pero con otra ruta). El planificador Blood emite `mainMeta` para cada script.
+  - `USER_SCRIPT` (antes `ISOLATED`): un user script con `[meta/<id>.meta.js, shim.js, script]`; APIs GM vía `chrome.runtime.sendMessage` → `runtime.onUserScriptMessage`.
+  - `MAIN`: user script en `MAIN` + puente content script en `ISOLATED`.
 - **APIs `GM_*`** (shims en JS): `GM_info`, `GM_getValue`/`GM_setValue`/`GM_deleteValue`/`GM_listValues`/`GM_addValueChangeListener`, `GM_addStyle`, `GM_setClipboard`, `GM_openInTab`, `GM_download`, `GM_xmlhttpRequest` (con `onload`/`onerror`/`onabort`/`ontimeout`), `unsafeWindow`. En `MAIN` el almacenamiento usa `localStorage` del origen (mismo formato que `ISOLATED`) y las operaciones asíncronas se delegan al puente.
 - **Badge y popup.** El icono muestra cuántos scripts activos coinciden con la URL actual; el popup lista los 5 scripts, permite activarlos/desactivarlos y avisa cuándo recargar la pestaña.
 
@@ -79,9 +79,9 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 | :--- | :--- | :--- | :--- | :--- |
 | **Enfoque** | Ejecutor ligero de catálogo local con núcleo propio en Blood (WASM) | Gestor completo de userscripts | Gestor completo open source | Gestor clásico para Firefox |
 | **Navegadores** | Basados en Chromium: Chrome, Edge, Brave, Opera… | Chrome, Edge, Firefox, Safari y Opera | Chrome, Edge, Firefox, Opera y otros WebExtensions | Firefox (escritorio y Android) |
-| **Motor de inyección** | Content scripts nativos con `chrome.scripting` | API `userScripts` e inyección gestionada por la extensión | API `userScripts` e inyección gestionada por la extensión | API de WebExtensions |
-| **Permiso `userScripts` en Chromium MV3** | No necesario | Sí: interruptor **Allow User Scripts** (Chrome 138+) o modo desarrollador | Sí: interruptor **Allow User Scripts** (Chrome 138+) o modo desarrollador | No aplica |
-| **Inicio de ejecución** | `document_start`, en mundos `ISOLATED` o `MAIN` | Según metadatos del script | Según metadatos del script | Según metadatos del script |
+| **Motor de inyección** | API `userScripts` + `chrome.scripting` para puentes internos | API `userScripts` e inyección gestionada por la extensión | API `userScripts` e inyección gestionada por la extensión | API de WebExtensions |
+| **Permiso `userScripts` en Chromium MV3** | Sí: interruptor **Allow User Scripts** (Chrome 138+) o modo desarrollador | Sí: interruptor **Allow User Scripts** (Chrome 138+) o modo desarrollador | Sí: interruptor **Allow User Scripts** (Chrome 138+) o modo desarrollador | No aplica |
+| **Inicio de ejecución** | `document_start`, en mundos `USER_SCRIPT` o `MAIN` | Según metadatos del script | Según metadatos del script | Según metadatos del script |
 | **Lenguajes** | JavaScript, TypeScript, SCSS, CSS, HTML y JSON (transpiladores propios en Blood) | JavaScript (preprocesadores vía `@require`) | JavaScript (preprocesadores vía `@require`) | JavaScript |
 | **Instalar scripts desde URL o archivo** | No: catálogo local del proyecto | Sí | Sí | Sí |
 | **Editor integrado** | No | Sí | Sí | Sí (básico) |
@@ -98,9 +98,10 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 
 1. Abre `brave://extensions` (o `chrome://extensions`) y activa el **Modo de desarrollador**.
 2. Pulsa **Cargar descomprimida** y elige la carpeta de este repositorio (la que contiene `manifest.json`).
-3. Abre el popup de ScriptDeck y activa los scripts que quieras (en una instalación nueva empiezan desactivados).
-4. Si actualizas los ficheros en disco, pulsa **Recargar** en la tarjeta de la extensión y recarga las pestañas abiertas.
-5. **Desactiva Tampermonkey** (o los scripts equivalentes) para evitar que los usuarios se ejecuten dos veces.
+3. Habilita la API de user scripts: en Chrome 138+ pulsa **Detalles** en ScriptDeck y activa **Allow User Scripts / Permitir scripts de usuario**; en versiones anteriores basta el **Modo de desarrollador**. Si no está activa, el popup lo avisa y desactiva los interruptores.
+4. Recarga la extensión si acabas de activar el interruptor. Abre el popup de ScriptDeck y activa los scripts que quieras (en una instalación nueva empiezan desactivados).
+5. Si actualizas los ficheros en disco, pulsa **Recargar** en la tarjeta de la extensión y recarga las pestañas abiertas (los user scripts se borran al actualizar y se re-registran con `onInstalled`).
+6. **Desactiva Tampermonkey** (o los scripts equivalentes) para evitar que los usuarios se ejecuten dos veces.
 
 ## Desarrollo
 
@@ -154,7 +155,7 @@ docs/             banner del README
 
 ## Notas
 
-- Los scripts se ejecutan en `document_start`; la carga de la extensión no requiere permisos adicionales más allá de `scripting`, `storage`, `downloads`, `tabs`, `clipboardWrite` y `<all_urls>`.
+- Los scripts se ejecutan en `document_start`; la extensión usa los permisos `userScripts`, `scripting`, `storage`, `downloads`, `tabs`, `clipboardWrite` y `<all_urls>` (mínimo Chrome 120).
 - El puente opcional de Streamline hacia el mundo de la página (`window.TwitchPP`, que inyecta un `<script>` inline desde `ISOLATED`) queda bloqueado por la CSP de MV3; el propio script lo tolera por diseño y el panel sigue operativo.
 - El repositorio es privado y no contiene credenciales ni rutas locales; la carpeta de userscripts originales se pasa por parámetro a `tools/build_catalog.py`.
 

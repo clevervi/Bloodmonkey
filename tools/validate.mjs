@@ -25,6 +25,8 @@ function check(cond, label) {
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 check(manifest.manifest_version === 3, 'manifest v3');
 check(manifest.permissions.includes('scripting') && manifest.permissions.includes('storage'), 'permissions scripting/storage');
+check(manifest.permissions.includes('userScripts'), 'permiso userScripts');
+check(Number(manifest.minimum_chrome_version) >= 120, 'minimum_chrome_version >= 120');
 check(manifest.host_permissions.includes('<all_urls>'), 'host_permissions <all_urls>');
 const csp = (manifest.content_security_policy && manifest.content_security_policy.extension_pages) || '';
 check(csp.includes("'wasm-unsafe-eval'") && !csp.includes("'unsafe-eval'") && !csp.includes("'unsafe-inline'"), 'CSP permite WASM sin unsafe-eval/unsafe-inline');
