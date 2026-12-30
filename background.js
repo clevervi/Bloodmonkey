@@ -240,7 +240,7 @@ function planScript(s, enabled) {
     matches: s.matches || [],
     excludeMatches: s.excludeMatches || [],
     noframes: !!s.noframes,
-    allFrames: !!s.allFrames,
+    allFrames: s.noframes ? false : s.allFrames !== undefined ? !!s.allFrames : true,
     enabled: !!enabled
   };
 }
