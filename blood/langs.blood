@@ -1,0 +1,16 @@
+namespace scriptdeck;
+
+// Registro de lenguajes soportados por ScriptDeck (se amplía en ts.blood y scss.blood).
+
+pub fn passthrough_json(text: str) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\"ok\":true,")
+    push_kv_str(mut b, "code", text)
+    b.push_byte('}')
+    b.to_str() ?? json_error("passthrough")
+}
+
+// Stubs temporales: se sustituyen por los transpiladores reales.
+test "passthrough" {
+    assert passthrough_json("x = 1") == "{\"ok\":true,\"code\":\"x = 1\"}"
+}

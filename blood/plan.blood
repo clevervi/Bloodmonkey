@@ -1,0 +1,174 @@
+namespace scriptdeck;
+
+// Planificador de registros para `chrome.scripting.registerContentScripts`.
+
+@derive(std.Json)
+pub struct PlanScript {
+    pub id: str
+    pub world: str
+    pub runAt: str
+    pub file: str
+    pub meta: str
+    pub mainMeta: str
+    pub matches: Vec<str>
+    pub excludeMatches: Vec<str>
+    pub noframes: bool
+    pub allFrames: bool
+    pub enabled: bool
+}
+
+pub const BRIDGE_FILE: str = "bridge.js"
+pub const SHIM_FILE: str = "shim.js"
+pub const SHIM_MAIN_FILE: str = "shim-main.js"
+
+fn push_reg(
+    mut b: std.bytes.Bytes,
+    id: str,
+    js: [str],
+    matches: [str],
+    exclude_matches: [str],
+    run_at: str,
+    all_frames: bool,
+    world: str,
+) {
+    b.push_byte('{')
+    push_kv_str(mut b, "id", id)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "js", js)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "matches", matches)
+    if exclude_matches.len() > 0 {
+        b.push_byte(',')
+        push_kv_string_array(mut b, "excludeMatches", exclude_matches)
+    }
+    b.push_byte(',')
+    push_kv_str(mut b, "runAt", run_at)
+    b.push_byte(',')
+    push_kv_bool(mut b, "allFrames", all_frames)
+    b.push_byte(',')
+    push_kv_bool(mut b, "persistAcrossSessions", true)
+    b.push_byte(',')
+    push_kv_str(mut b, "world", world)
+    b.push_byte('}')
+}
+
+// Plan completo (solo scripts habilitados) como array JSON listo para la API de Chrome.
+pub fn plan_json(scripts: [PlanScript]) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('[')
+    let first: bool = true
+    for s in scripts {
+        if !s.enabled {
+            continue
+        }
+        let run_at = normalize_run_at(s.runAt)
+        let all_frames: bool = if s.noframes { false } else { s.allFrames }
+        let w = if s.world == "MAIN" { "MAIN" } else { "ISOLATED" }
+        if w == "MAIN" {
+            let meta_main: str = if s.mainMeta != "" { s.mainMeta } else { s.meta }
+            if !first {
+                b.push_byte(',')
+            }
+            first = false
+            // 1) Puente aislado con acceso a chrome.runtime (mismo patrón que Tampermonkey).
+            let bridge_js: [str; 2] = [s.meta, BRIDGE_FILE]
+            push_reg(mut b, "sd-$s.id", bridge_js, s.matches, s.excludeMatches, run_at, all_frames, "ISOLATED")
+            b.push_byte(',')
+            // 2) Script real en el mundo de la página, con su propia copia de metadatos.
+            let main_js: [str; 3] = [meta_main, SHIM_MAIN_FILE, s.file]
+            push_reg(mut b, "sd-${s.id}-main", main_js, s.matches, s.excludeMatches, run_at, all_frames, "MAIN")
+        } else {
+            if !first {
+                b.push_byte(',')
+            }
+            first = false
+            let iso_js: [str; 3] = [s.meta, SHIM_FILE, s.file]
+            push_reg(mut b, "sd-$s.id", iso_js, s.matches, s.excludeMatches, run_at, all_frames, "ISOLATED")
+        }
+    }
+    b.push_byte(']')
+    b.to_str() ?? "[]"
+}
+
+// Decodifica el catálogo (array de objetos con los campos de PlanScript) y devuelve el plan.
+pub fn plan_from_json(catalog_json: str) -> str {
+    let parsed: Option<Vec<PlanScript>> = try {
+        Option.Some(std.json.decode<Vec<PlanScript>>(catalog_json)?)
+    } catch {
+        std.json.Bad => Option.None
+    }
+    match parsed {
+        .Some(list) => plan_json(list),
+        .None => json_error("catalogo JSON invalido para el planificador"),
+    }
+}
+
+test "plan MAIN genera puente y mundo de página con metas distintos" {
+    let s = PlanScript {
+        id: "fapello",
+        world: "MAIN",
+        runAt: "document_start",
+        file: "scripts/fapello.user.js",
+        meta: "meta/fapello.meta.js",
+        mainMeta: "main/fapello.meta.js",
+        matches: ["*://*.fapello.com/*"],
+        excludeMatches: [],
+        noframes: false,
+        allFrames: false,
+        enabled: true,
+    }
+    let out = plan_json([s])
+    assert contains_str(out, "\"id\":\"sd-fapello\"")
+    assert contains_str(out, "\"id\":\"sd-fapello-main\"")
+    assert contains_str(out, "[\"meta/fapello.meta.js\",\"bridge.js\"]")
+    assert contains_str(out, "[\"main/fapello.meta.js\",\"shim-main.js\",\"scripts/fapello.user.js\"]")
+    assert contains_str(out, "\"world\":\"MAIN\"")
+    assert contains_str(out, "\"world\":\"ISOLATED\"")
+    assert !contains_str(out, "\"main/fapello.meta.js\",\"shim-main.js\"],\"matches\":[\"*://*.fapello.com/*\"],\"runAt\":\"document_start\",\"allFrames\":false,\"persistAcrossSessions\":true,\"world\":\"ISOLATED\"},{\"id\":\"sd-fapello-bad")
+}
+
+test "plan ISOLATED y deshabilitado" {
+    let s = PlanScript {
+        id: "streamline",
+        world: "ISOLATED",
+        runAt: "document-idle",
+        file: "scripts/streamline.user.js",
+        meta: "meta/streamline.meta.js",
+        mainMeta: "main/streamline.meta.js",
+        matches: ["https://www.twitch.tv/*"],
+        excludeMatches: ["https://www.twitch.tv/privado/*"],
+        noframes: true,
+        allFrames: true,
+        enabled: true,
+    }
+    let out = plan_json([s])
+    assert contains_str(out, "\"id\":\"sd-streamline\"")
+    assert !contains_str(out, "sd-streamline-main")
+    assert contains_str(out, "[\"meta/streamline.meta.js\",\"shim.js\",\"scripts/streamline.user.js\"]")
+    assert contains_str(out, "\"runAt\":\"document_idle\"")
+    assert contains_str(out, "\"allFrames\":false")
+    assert contains_str(out, "\"excludeMatches\":[\"https://www.twitch.tv/privado/*\"]")
+
+    let off = PlanScript {
+        id: "x",
+        world: "MAIN",
+        runAt: "document_start",
+        file: "scripts/x.user.js",
+        meta: "meta/x.meta.js",
+        mainMeta: "main/x.meta.js",
+        matches: ["*://x/*"],
+        excludeMatches: [],
+        noframes: false,
+        allFrames: false,
+        enabled: false,
+    }
+    assert plan_json([off]) == "[]"
+}
+
+test "plan_from_json decodifica el catálogo" {
+    let cat = "[{\"id\":\"a\",\"world\":\"ISOLATED\",\"runAt\":\"document_start\",\"file\":\"scripts/a.user.js\",\"meta\":\"meta/a.meta.js\",\"mainMeta\":\"main/a.meta.js\",\"matches\":[\"*://a/*\"],\"excludeMatches\":[],\"noframes\":false,\"allFrames\":false,\"enabled\":true}]"
+    let out = plan_from_json(cat)
+    assert contains_str(out, "\"id\":\"sd-a\"")
+    assert !contains_str(out, "\"ok\":false")
+    assert contains_str(plan_from_json("no es json"), "\"ok\":false")
+}

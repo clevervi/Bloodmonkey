@@ -1,0 +1,102 @@
+namespace scriptdeck;
+
+// Construcción de JSON (siempre válido, sin dependencias) para la frontera wasm/JS.
+
+fn hex_digit(n: u8) -> u8 {
+    if n < 10 { '0' + n } else { 'a' + (n - 10) }
+}
+
+// Añade `s` escapado como cadena JSON (con comillas) a `b`.
+pub fn push_json_string(mut b: std.bytes.Bytes, s: str) {
+    b.push_byte('"')
+    let i: u64 = 0
+    while i < s.len() {
+        let c: u8 = s.byte(i)
+        if c == '"' {
+            b.push_str("\\\"")
+        } else if c == '\\' {
+            b.push_str("\\\\")
+        } else if c == '\n' {
+            b.push_str("\\n")
+        } else if c == '\r' {
+            b.push_str("\\r")
+        } else if c == '\t' {
+            b.push_str("\\t")
+        } else if c == '\u{08}' {
+            b.push_str("\\b")
+        } else if c == '\u{0c}' {
+            b.push_str("\\f")
+        } else if c < 0x20 {
+            b.push_str("\\u00")
+            b.push_byte(hex_digit(c >> 4))
+            b.push_byte(hex_digit(c & 0x0f))
+        } else {
+            b.push_byte(c)
+        }
+        i += 1
+    }
+    b.push_byte('"')
+}
+
+pub fn push_json_bool(mut b: std.bytes.Bytes, v: bool) {
+    if v { b.push_str("true") } else { b.push_str("false") }
+}
+
+pub fn push_json_string_array(mut b: std.bytes.Bytes, xs: [str]) {
+    b.push_byte('[')
+    let i: u64 = 0
+    while i < xs.len() {
+        if i > 0 {
+            b.push_byte(',')
+        }
+        push_json_string(mut b, xs[i])
+        i += 1
+    }
+    b.push_byte(']')
+}
+
+// `"key":"value"` (sin coma final).
+pub fn push_kv_str(mut b: std.bytes.Bytes, key: str, value: str) {
+    push_json_string(mut b, key)
+    b.push_byte(':')
+    push_json_string(mut b, value)
+}
+
+pub fn push_kv_bool(mut b: std.bytes.Bytes, key: str, value: bool) {
+    push_json_string(mut b, key)
+    b.push_byte(':')
+    push_json_bool(mut b, value)
+}
+
+pub fn push_kv_u64(mut b: std.bytes.Bytes, key: str, value: u64) {
+    push_json_string(mut b, key)
+    b.push_byte(':')
+    b.push_u64(value)
+}
+
+pub fn push_kv_string_array(mut b: std.bytes.Bytes, key: str, xs: [str]) {
+    push_json_string(mut b, key)
+    b.push_byte(':')
+    push_json_string_array(mut b, xs)
+}
+
+// Objeto JSON de error simple: {"ok":false,"error":"..."}
+pub fn json_error(message: str) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\"ok\":false,")
+    push_kv_str(mut b, "error", message)
+    b.push_byte('}')
+    b.to_str() ?? "{\"ok\":false,\"error\":\"json\"}"
+}
+
+test "escape básico" {
+    let b = std.bytes.Bytes.new()
+    push_json_string(mut b, "a\"b\\c\nd\te")
+    assert (b.to_str() ?? "") == "\"a\\\"b\\\\c\\nd\\te\""
+    let c = std.bytes.Bytes.new()
+    push_json_string_array(mut c, ["x", "y"])
+    assert (c.to_str() ?? "") == "[\"x\",\"y\"]"
+    let d = std.bytes.Bytes.new()
+    push_json_string(mut d, "\u{01}")
+    assert (d.to_str() ?? "") == "\"\\u0001\""
+}

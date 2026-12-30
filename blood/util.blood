@@ -1,0 +1,209 @@
+namespace scriptdeck;
+
+// Utilidades de texto compartidas por el núcleo de ScriptDeck.
+
+pub fn lower_ascii(s: str) -> str {
+    let b = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < s.len() {
+        let c: u8 = s.byte(i)
+        if c >= 'A' && c <= 'Z' {
+            b.push_byte(c + 32)
+        } else {
+            b.push_byte(c)
+        }
+        i += 1
+    }
+    b.to_str() ?? ""
+}
+
+pub fn is_space(c: u8) -> bool {
+    c == ' ' || c == '\t' || c == '\r' || c == '\n'
+}
+
+pub fn is_ident_start(c: u8) -> bool {
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '$' || c >= 0x80
+}
+
+pub fn is_ident_part(c: u8) -> bool {
+    is_ident_start(c) || (c >= '0' && c <= '9')
+}
+
+pub fn is_digit(c: u8) -> bool {
+    c >= '0' && c <= '9'
+}
+
+// Busca `needle` en `s` a partir del byte `from`. Devuelve el offset o None.
+pub fn find_sub(s: str, needle: str, from: u64) -> Option<u64> {
+    let nl: u64 = needle.len()
+    if nl == 0 {
+        return if from <= s.len() { Option.Some(from) } else { Option.None }
+    }
+    if from + nl > s.len() {
+        return Option.None
+    }
+    let limit: u64 = s.len() - nl
+    let i: u64 = from
+    while i <= limit {
+        let ok: bool = true
+        let j: u64 = 0
+        while j < nl {
+            if s.byte(i + j) != needle.byte(j) {
+                ok = false
+                break
+            }
+            j += 1
+        }
+        if ok {
+            return Option.Some(i)
+        }
+        i += 1
+    }
+    Option.None
+}
+
+pub fn find_byte(s: str, byte: u8, from: u64) -> Option<u64> {
+    if from >= s.len() {
+        return Option.None
+    }
+    let i: u64 = from
+    while i < s.len() {
+        if s.byte(i) == byte {
+            return Option.Some(i)
+        }
+        i += 1
+    }
+    Option.None
+}
+
+// Índice del último byte `byte` en `s` (o None).
+pub fn rfind_byte(s: str, byte: u8) -> Option<u64> {
+    let i: u64 = s.len()
+    while i > 0 {
+        i -= 1
+        if s.byte(i) == byte {
+            return Option.Some(i)
+        }
+    }
+    Option.None
+}
+
+pub fn contains_str(s: str, needle: str) -> bool {
+    find_sub(s, needle, 0).is_some()
+}
+
+pub fn starts_with_str(s: str, prefix: str) -> bool {
+    if prefix.len() > s.len() {
+        return false
+    }
+    let i: u64 = 0
+    while i < prefix.len() {
+        if s.byte(i) != prefix.byte(i) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+pub fn ends_with_str(s: str, suffix: str) -> bool {
+    if suffix.len() > s.len() {
+        return false
+    }
+    let off: u64 = s.len() - suffix.len()
+    let i: u64 = 0
+    while i < suffix.len() {
+        if s.byte(off + i) != suffix.byte(i) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+// Recorta espacios, tabuladores y CR/LF a ambos lados.
+pub fn trim_str(s: str) -> str {
+    let a: u64 = 0
+    let b: u64 = s.len()
+    while a < b && is_space(s.byte(a)) {
+        a += 1
+    }
+    while b > a && is_space(s.byte(b - 1)) {
+        b -= 1
+    }
+    s[a..b]
+}
+
+// Recorta solo el final.
+pub fn trim_end_str(s: str) -> str {
+    let b: u64 = s.len()
+    while b > 0 && is_space(s.byte(b - 1)) {
+        b -= 1
+    }
+    s[0..b]
+}
+
+// Recorta solo el principio.
+pub fn trim_start_str(s: str) -> str {
+    let a: u64 = 0
+    while a < s.len() && is_space(s.byte(a)) {
+        a += 1
+    }
+    s[a..s.len()]
+}
+
+// ¿`text` contiene `word` como token separado por espacios (comparación exacta)?
+pub fn has_word(text: str, word: str) -> bool {
+    let from: u64 = 0
+    while true {
+        let found = find_sub(text, word, from)
+        let .Some(pos) = found else { return false }
+        let before_ok: bool = pos == 0 || is_space(text.byte(pos - 1))
+        let after: u64 = pos + word.len()
+        let after_ok: bool = after >= text.len() || is_space(text.byte(after))
+        if before_ok && after_ok {
+            return true
+        }
+        from = pos + 1
+        if from >= text.len() {
+            return false
+        }
+    }
+    false
+}
+
+pub fn join_strs(xs: [str], sep: str) -> str {
+    let b = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < xs.len() {
+        if i > 0 {
+            b.push_str(sep)
+        }
+        b.push_str(xs[i])
+        i += 1
+    }
+    b.to_str() ?? ""
+}
+
+test "lower_ascii y trim" {
+    assert lower_ascii("AbC-ñ") == "abc-ñ"
+    assert trim_str("  hola \r\n") == "hola"
+    assert trim_end_str("hola  ") == "hola"
+    assert trim_start_str("  hola") == "hola"
+}
+
+test "find_sub / contains" {
+    assert (find_sub("https://x.com/a", "://", 0) ?? 99) == 5
+    assert (find_sub("https://x.com/a", "zz", 0) ?? 99) == 99
+    assert find_sub("https://x.com/a", "a", 0).is_some()
+    assert find_sub("abc", "", 1) == .Some(1)
+    assert contains_str("document-start", "-")
+    assert !contains_str("hola", "x")
+}
+
+test "has_word_fn" {
+    assert has_word("GM_getValue GM_setValue", "GM_getValue")
+    assert !has_word("GM_getValue2", "GM_getValue")
+    assert !has_word("xGM_getValue", "GM_getValue")
+    assert has_word("none", "none")
+}

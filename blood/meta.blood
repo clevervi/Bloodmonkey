@@ -1,0 +1,447 @@
+namespace scriptdeck;
+
+// Metadatos de un userscript (bloque `// ==UserScript== ... // ==/UserScript==`).
+
+pub struct Meta {
+    pub has_header: bool
+    pub name: str
+    pub ns: str
+    pub version: str
+    pub description: str
+    pub author: str
+    pub license: str
+    pub homepage: str
+    pub support: str
+    pub download: str
+    pub update: str
+    pub icon: str
+    pub matches: Vec<str>
+    pub includes: Vec<str>
+    pub excludes: Vec<str>
+    pub exclude_matches: Vec<str>
+    pub grants: Vec<str>
+    pub connects: Vec<str>
+    pub reqs: Vec<str>
+    pub resources: Vec<str>
+    pub run_at_raw: str
+    pub world_raw: str
+    pub language: str
+    pub styles: Vec<str>
+    pub noframes: bool
+    pub all_frames: bool
+    pub raw_header: str
+    pub errors: Vec<str>
+    pub warnings: Vec<str>
+}
+
+pub fn empty_meta() -> Meta {
+    Meta {
+        has_header: false,
+        name: "",
+        ns: "",
+        version: "",
+        description: "",
+        author: "",
+        license: "",
+        homepage: "",
+        support: "",
+        download: "",
+        update: "",
+        icon: "",
+        matches: Vec.new<str>(),
+        includes: Vec.new<str>(),
+        excludes: Vec.new<str>(),
+        exclude_matches: Vec.new<str>(),
+        grants: Vec.new<str>(),
+        connects: Vec.new<str>(),
+        reqs: Vec.new<str>(),
+        resources: Vec.new<str>(),
+        run_at_raw: "",
+        world_raw: "",
+        language: "",
+        styles: Vec.new<str>(),
+        noframes: false,
+        all_frames: false,
+        raw_header: "",
+        errors: Vec.new<str>(),
+        warnings: Vec.new<str>(),
+    }
+}
+
+fn directive(mut m: Meta, key: str, val: str) {
+    if key == "name" {
+        m.name = val.to_owned()
+    } else if key == "namespace" {
+        m.ns = val.to_owned()
+    } else if key == "version" {
+        m.version = val.to_owned()
+    } else if key == "description" {
+        m.description = val.to_owned()
+    } else if key == "author" {
+        m.author = val.to_owned()
+    } else if key == "license" {
+        m.license = val.to_owned()
+    } else if key == "homepageurl" || key == "homepage" {
+        m.homepage = val.to_owned()
+    } else if key == "supporturl" || key == "support" {
+        m.support = val.to_owned()
+    } else if key == "downloadurl" || key == "download" {
+        m.download = val.to_owned()
+    } else if key == "updateurl" || key == "update" {
+        m.update = val.to_owned()
+    } else if key == "icon" || key == "iconurl" || key == "defaulticon" {
+        if m.icon == "" {
+            m.icon = val.to_owned()
+        }
+    } else if key == "match" {
+        if val != "" {
+            m.matches.push(val.to_owned())
+        }
+    } else if key == "include" {
+        if val != "" {
+            m.includes.push(val.to_owned())
+        }
+    } else if key == "exclude" {
+        if val != "" {
+            m.excludes.push(val.to_owned())
+        }
+    } else if key == "exclude-match" || key == "excludematch" {
+        if val != "" {
+            m.exclude_matches.push(val.to_owned())
+        }
+    } else if key == "grant" {
+        if val != "" {
+            m.grants.push(val.to_owned())
+        }
+    } else if key == "connect" {
+        if val != "" {
+            m.connects.push(val.to_owned())
+        }
+    } else if key == "require" {
+        if val != "" {
+            m.reqs.push(val.to_owned())
+        }
+    } else if key == "resource" {
+        if val != "" {
+            m.resources.push(val.to_owned())
+        }
+    } else if key == "run-at" || key == "runat" {
+        m.run_at_raw = val.to_owned()
+    } else if key == "noframes" {
+        m.noframes = true
+    } else if key == "all-frames" || key == "allframes" {
+        m.all_frames = true
+    } else if key == "world" {
+        m.world_raw = val.to_owned()
+    } else if key == "inject-into" || key == "injectinto" {
+        let v = lower_ascii(val)
+        if v == "page" {
+            m.world_raw = "main".to_owned()
+        } else if v == "content" {
+            m.world_raw = "isolated".to_owned()
+        } else if v == "auto" {
+            m.world_raw = "auto".to_owned()
+        }
+    } else if key == "language" || key == "scriptdeck-lang" || key == "scriptdeck-language" {
+        m.language = lower_ascii(val)
+    } else if key == "style" || key == "scriptdeck-style" {
+        if val != "" {
+            m.styles.push(val.to_owned())
+        }
+    }
+}
+
+pub fn parse_meta(src: str) -> Meta {
+    let m = empty_meta()
+    let header = std.bytes.Bytes.new()
+    let lines = src.lines()
+    let state: u64 = 0
+    for raw in lines {
+        if state == 2 {
+            break
+        }
+        if state == 0 {
+            let t = trim_str(raw)
+            if contains_str(t, "==UserScript==") && !contains_str(t, "==/UserScript==") {
+                m.has_header = true
+                state = 1
+                header.push_str("// ==UserScript==")
+                header.push_byte('\n')
+            }
+        } else if state == 1 {
+            let inn = trim_str(raw)
+            header.push_str(inn)
+            header.push_byte('\n')
+            if inn == "// ==/UserScript==" {
+                state = 2
+                break
+            }
+            if !starts_with_str(inn, "//") {
+                continue
+            }
+            let body = trim_str(inn[2..inn.len()])
+            if body.len() < 2 || body.byte(0) != '@' {
+                continue
+            }
+            let k_end: u64 = 1
+            while k_end < body.len() && !is_space(body.byte(k_end)) {
+                k_end += 1
+            }
+            let key = lower_ascii(body[1..k_end])
+            let val: str = if k_end < body.len() { trim_str(body[k_end..body.len()]) } else { "" }
+            directive(mut m, key, val)
+        }
+    }
+    m.raw_header = header.to_str() ?? ""
+    if !m.has_header {
+        m.errors.push("No se encontró el bloque // ==UserScript== ... // ==/UserScript==.".to_owned())
+    }
+    if m.name == "" {
+        m.errors.push("Falta @name.".to_owned())
+    }
+    if m.version == "" {
+        m.warnings.push("Falta @version; se usará 0.0.0.".to_owned())
+    }
+    if m.matches.len() == 0 && m.includes.len() == 0 {
+        m.errors.push("Falta @match o @include.".to_owned())
+    }
+    if m.styles.len() > 0 && m.grants.len() == 0 {
+        m.warnings.push("Usas @style pero no declaras @grant GM_addStyle; el build lo añadirá.".to_owned())
+    }
+    // Validar @run-at
+    let ra = lower_ascii(trim_str(m.run_at_raw))
+    if ra != "" && ra != "document-start" && ra != "document_start" && ra != "document-end" && ra != "document_end" && ra != "document-idle" && ra != "document_idle" {
+        m.warnings.push("Valor @run-at desconocido; se usará document_start.".to_owned())
+    }
+    // Validar @world
+    let wr = lower_ascii(trim_str(m.world_raw))
+    if wr != "" && wr != "main" && wr != "isolated" && wr != "auto" && wr != "page" && wr != "content" {
+        m.warnings.push("Valor @world desconocido; se usará el modo automático.".to_owned())
+    }
+    // Aviso sobre @include con regex (no soportado por el planificador)
+    for inc in m.includes {
+        if inc.len() >= 2 && inc.byte(0) == '/' && inc.byte(inc.len() - 1) == '/' {
+            m.warnings.push("Los @include con regex no se evalúan; usa patrones glob o @match.".to_owned())
+        }
+    }
+    m
+}
+
+pub fn normalize_run_at(raw: str) -> str {
+    let v = lower_ascii(trim_str(raw))
+    let b = std.bytes.Bytes.new()
+    for i in 0..v.len() {
+        let c: u8 = v.byte(i)
+        if c == '-' {
+            b.push_byte('_')
+        } else {
+            b.push_byte(c)
+        }
+    }
+    let u = b.to_str() ?? ""
+    if u == "document_end" || u == "document_idle" || u == "document_start" {
+        u
+    } else {
+        "document_start"
+    }
+}
+
+pub fn raw_run_at_is_valid(raw: str) -> bool {
+    let v = lower_ascii(trim_str(raw))
+    v == "" || v == "document-start" || v == "document_start" || v == "document-end" || v == "document_end" || v == "document-idle" || v == "document_idle"
+}
+
+pub fn grant_present(grants: [str], name: str) -> bool {
+    let target = lower_ascii(name)
+    for g in grants {
+        if lower_ascii(trim_str(g)) == target {
+            return true
+        }
+    }
+    false
+}
+
+// Mundo de ejecución decidido: MAIN (mundo de la página) o ISOLATED.
+// - `@world main|page` o `@inject-into page` → MAIN.
+// - `@world isolated|content` → ISOLATED.
+// - Automático: `@grant unsafeWindow` → MAIN; sin grants o solo `none` → MAIN;
+//   cualquier otra API GM → ISOLATED.
+pub fn effective_world(m: Meta) -> str {
+    let w = lower_ascii(trim_str(m.world_raw))
+    if w == "main" || w == "page" {
+        return "MAIN"
+    }
+    if w == "isolated" || w == "content" {
+        return "ISOLATED"
+    }
+    if grant_present(m.grants, "unsafeWindow") {
+        return "MAIN"
+    }
+    if m.grants.len() == 0 {
+        return "MAIN"
+    }
+    let only_none: bool = true
+    for g in m.grants {
+        let gl = lower_ascii(trim_str(g))
+        if gl != "none" && gl != "" {
+            only_none = false
+        }
+    }
+    if only_none {
+        return "MAIN"
+    }
+    "ISOLATED"
+}
+
+pub fn default_language_for(meta_lang: str, source_file: str) -> str {
+    let ml = lower_ascii(trim_str(meta_lang))
+    if ml != "" {
+        if ml == "ts" || ml == "typescript" {
+            return "typescript"
+        }
+        if ml == "js" || ml == "javascript" || ml == "mjs" {
+            return "javascript"
+        }
+        if ml == "scss" || ml == "sass" {
+            return "scss"
+        }
+        if ml == "css" {
+            return "css"
+        }
+        return ml
+    }
+    let f = lower_ascii(source_file)
+    if ends_with_str(f, ".ts") || ends_with_str(f, ".mts") || ends_with_str(f, ".cts") {
+        return "typescript"
+    }
+    if ends_with_str(f, ".scss") || ends_with_str(f, ".sass") {
+        return "scss"
+    }
+    if ends_with_str(f, ".css") {
+        return "css"
+    }
+    "javascript"
+}
+
+// JSON con todos los metadatos + campos derivados.
+pub fn meta_json(m: Meta, id: str, language: str, source_file: str) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_kv_bool(mut b, "ok", m.errors.len() == 0)
+    b.push_byte(',')
+    push_kv_str(mut b, "id", id)
+    b.push_byte(',')
+    push_kv_str(mut b, "name", m.name)
+    b.push_byte(',')
+    push_kv_str(mut b, "version", m.version)
+    b.push_byte(',')
+    push_kv_str(mut b, "description", m.description)
+    b.push_byte(',')
+    push_kv_str(mut b, "author", m.author)
+    b.push_byte(',')
+    push_kv_str(mut b, "namespace", m.namespace)
+    b.push_byte(',')
+    push_kv_str(mut b, "license", m.license)
+    b.push_byte(',')
+    push_kv_str(mut b, "homepage", m.homepage)
+    b.push_byte(',')
+    push_kv_str(mut b, "support", m.support)
+    b.push_byte(',')
+    push_kv_str(mut b, "download", m.download)
+    b.push_byte(',')
+    push_kv_str(mut b, "update", m.update)
+    b.push_byte(',')
+    push_kv_str(mut b, "icon", m.icon)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "matches", m.matches)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "includes", m.includes)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "excludes", m.excludes)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "excludeMatches", m.exclude_matches)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "grants", m.grants)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "connects", m.connects)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "requires", m.reqs)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "resources", m.resources)
+    b.push_byte(',')
+    push_kv_str(mut b, "runAt", normalize_run_at(m.run_at_raw))
+    b.push_byte(',')
+    push_kv_str(mut b, "runAtRaw", m.run_at_raw)
+    b.push_byte(',')
+    push_kv_str(mut b, "world", effective_world(m))
+    b.push_byte(',')
+    push_kv_str(mut b, "worldRaw", m.world_raw)
+    b.push_byte(',')
+    push_kv_bool(mut b, "noframes", m.noframes)
+    b.push_byte(',')
+    push_kv_bool(mut b, "allFrames", m.all_frames)
+    b.push_byte(',')
+    push_kv_str(mut b, "language", language)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "styles", m.styles)
+    b.push_byte(',')
+    push_kv_str(mut b, "rawHeader", m.raw_header)
+    b.push_byte(',')
+    push_kv_str(mut b, "sourceFile", source_file)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "errors", m.errors)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "warnings", m.warnings)
+    b.push_byte('}')
+    b.to_str() ?? json_error("no se pudo serializar meta")
+}
+
+test "parsea un bloque de metadatos completo" {
+    let src = "// ==UserScript==\n// @name         Demo Script\n// @namespace    https://demo.example/\n// @version      1.2.3\n// @description  Hola mundo\n// @author       Nyx\n// @match        *://*.demo.example/*\n// @match        https://otro.example/x*\n// @exclude      *://*.demo.example/privado/*\n// @grant        GM_getValue\n// @grant        GM_setValue\n// @connect      api.demo.example\n// @run-at       document-idle\n// @noframes\n// ==/UserScript==\n\nconsole.log('hola');\n"
+    let m = parse_meta(src)
+    assert m.errors.len() == 0
+    assert m.has_header
+    assert m.name == "Demo Script"
+    assert m.version == "1.2.3"
+    assert m.matches.len() == 2
+    assert m.excludes.len() == 1
+    assert m.grants.len() == 2
+    assert m.connects.len() == 1
+    assert m.noframes
+    assert normalize_run_at(m.run_at_raw) == "document_idle"
+    assert effective_world(m) == "ISOLATED"
+    assert contains_str(m.raw_header, "@name")
+    assert ends_with_str(m.raw_header, "// ==/UserScript==\n")
+}
+
+test "mundo automático y explícito" {
+    let a = parse_meta("// ==UserScript==\n// @name A\n// @match *://x.com/*\n// @grant none\n// ==/UserScript==\n")
+    assert effective_world(a) == "MAIN"
+    let b = parse_meta("// ==UserScript==\n// @name B\n// @match *://x.com/*\n// ==/UserScript==\n")
+    assert effective_world(b) == "MAIN"
+    let c = parse_meta("// ==UserScript==\n// @name C\n// @match *://x.com/*\n// @grant GM_addStyle\n// @grant unsafeWindow\n// ==/UserScript==\n")
+    assert effective_world(c) == "MAIN"
+    let d = parse_meta("// ==UserScript==\n// @name D\n// @match *://x.com/*\n// @grant GM_getValue\n// ==/UserScript==\n")
+    assert effective_world(d) == "ISOLATED"
+    let e = parse_meta("// ==UserScript==\n// @name E\n// @match *://x.com/*\n// @grant GM_getValue\n// @world main\n// ==/UserScript==\n")
+    assert effective_world(e) == "MAIN"
+    let f = parse_meta("// ==UserScript==\n// @name F\n// @match *://x.com/*\n// @inject-into content\n// ==/UserScript==\n")
+    assert effective_world(f) == "ISOLATED"
+}
+
+test "errores de metadatos" {
+    let m = parse_meta("console.log('sin cabecera');")
+    assert m.errors.len() == 2
+    let n = parse_meta("// ==UserScript==\n// @name X\n// @version 1.0\n// ==/UserScript==\n")
+    assert n.errors.len() == 1
+    let w = parse_meta("// ==UserScript==\n// @name X\n// @match *://x.com/*\n// @grant none\n// @grant GM_addValueChangeListener\n// ==/UserScript==\n")
+    assert w.warnings.len() == 2
+    assert w.errors.len() == 0
+}
+
+test "idioma por extensión" {
+    assert default_language_for("", "src/foo.user.ts") == "typescript"
+    assert default_language_for("", "foo.user.js") == "javascript"
+    assert default_language_for("ts", "foo.user.js") == "typescript"
+    assert default_language_for("scss", "x") == "scss"
+}

@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "ScriptDeck \u2014 Userscripts nativos",
+  "short_name": "ScriptDeck",
+  "version": "1.0.0",
+  "description": "Gestor de userscripts ligero para Brave/Chromium: inyección nativa a document_start con APIs GM_* compatibles. Sin Tampermonkey.",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "scripting",
+    "storage",
+    "downloads",
+    "tabs",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "ScriptDeck",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

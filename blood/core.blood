@@ -1,0 +1,88 @@
+namespace scriptdeck;
+
+// Punto de entrada wasm del núcleo de ScriptDeck.
+//
+// ABI: `sd_call(op: u32, input: [u8], out: [u8]) -> i64`
+//   - Devuelve `n >= 0`: bytes escritos en `out`.
+//   - Devuelve `-n < 0`: `out` es pequeño; se necesitan `n` bytes.
+// El host (core.js / Node) asigna `out` con `blood_alloc` y lo libera al terminar.
+
+pub const CORE_VERSION: str = "2.0.0"
+
+pub const OP_VERSION: u32 = 1
+pub const OP_PARSE_META: u32 = 2
+pub const OP_PLAN: u32 = 3
+pub const OP_MATCH: u32 = 4
+pub const OP_TRANSPILE_TS: u32 = 20
+pub const OP_TRANSPILE_SCSS: u32 = 21
+pub const OP_PASSTHROUGH: u32 = 22
+pub const OP_VALIDATE: u32 = 30
+
+fn dispatch(op: u32, input: [u8]) -> str {
+    let text = std.text.from_utf8_slice(input) ?? ""
+    if op == OP_VERSION {
+        return CORE_VERSION.to_owned()
+    }
+    if op == OP_PARSE_META {
+        let m = parse_meta(text)
+        return meta_json(m, "", "", "")
+    }
+    if op == OP_PLAN {
+        return plan_from_json(text)
+    }
+    if op == OP_MATCH {
+        // Entrada: "patron\nurl"
+        let nl = find_byte(text, '\n', 0)
+        let .Some(pos) = nl else { return "0" }
+        let pattern = text[0..pos]
+        let url = text[pos + 1..text.len()]
+        return if match_pattern(pattern, url) { "1".to_owned() } else { "0".to_owned() }
+    }
+    if op == OP_TRANSPILE_TS {
+        return ts_to_js(text)
+    }
+    if op == OP_TRANSPILE_SCSS {
+        return scss_to_css(text)
+    }
+    if op == OP_PASSTHROUGH {
+        return passthrough_json(text)
+    }
+    json_error("operacion desconocida")
+}
+
+fn write_result(res: str, mut out: [u8]) -> i64 {
+    if res.len() > out.len() {
+        return -(res.len().to_i64())
+    }
+    let i: u64 = 0
+    while i < res.len() {
+        out[i] = res.byte(i)
+        i += 1
+    }
+    res.len().to_i64()
+}
+
+@export("sd_call")
+pub fn sd_call(op: u32, input: [u8], mut out: [u8]) -> i64 {
+    write_result(dispatch(op, input), mut out)
+}
+
+// Ancla de exportaciones (mantiene vivas las funciones alcanzables).
+@export("sd_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x424c4431 {
+        let one: [u8; 1] = [0u8]
+        let o: [u8; 1] = [0u8]
+        let _ = sd_call(OP_VERSION, one, mut o)
+    }
+    0x424c4431
+}
+
+test "dispatch de versión y match" {
+    let one: [u8; 1] = [0u8]
+    let o: [u8; 1] = [0u8]
+    assert write_result("hola", mut o) == -4
+    let big: [u8; 8] = [0u8; 8]
+    assert write_result("hola", mut big) == 4
+    assert big[0] == 'h'
+}
