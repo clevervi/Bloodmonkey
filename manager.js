@@ -1064,6 +1064,10 @@ body {
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
 
+      // celda vacía bajo la columna del embudo (como en la tabla de Tampermonkey)
+      const funnelSpacer = document.createElement('span');
+      funnelSpacer.className = 'row-funnel';
+
       // casilla de selección para acciones masivas (barra inferior estilo Tampermonkey)
       const sel = document.createElement('input');
       sel.type = 'checkbox';
@@ -1194,6 +1198,10 @@ body {
       if (s.update || s.download) addFeat('↻', 'feat-upd', 'Actualizaciones automáticas (@updateURL/@downloadURL)');
       if (s.requires && s.requires.length) addFeat('REQ', '', '@require ×' + s.requires.length);
       if (s.regexIncludes && s.regexIncludes.length) addFeat('.*', '', '@include con regex: ' + s.regexIncludes.join(' · '));
+      if (updIds.has(s.id)) addFeat('↑', 'feat-upd', 'Actualización disponible: v' + updIds.get(s.id).version);
+      if (s.managed) addFeat('GES', '', 'Script gestionado por la política del navegador');
+      if (s.runAt === 'context-menu') addFeat('CTX', '', '@run-at context-menu: se ejecuta a mano desde el popup o el menú');
+      else if (s.runAt === 'document_body') addFeat('BODY', '', '@run-at document-body: espera a que exista <body>');
 
       const homeCell = document.createElement('div');
       homeCell.className = 'script-home';
@@ -1217,6 +1225,14 @@ body {
       updatedCell.textContent = s.updatedAt ? fmtDate(s.updatedAt) : '—';
       if (s.updatedAt) updatedCell.title = new Date(s.updatedAt).toLocaleString();
 
+      // Fila compacta como Tampermonkey: descripción y metadatos en el tooltip
+      const tipParts = [];
+      if (s.description) tipParts.push(s.description);
+      if (bits.length) tipParts.push(bits.join(' · '));
+      if (tags.length) tipParts.push(tags.map((t) => '#' + t).join(' '));
+      if (s.homepage) tipParts.push('Página de inicio: ' + s.homepage);
+      if (tipParts.length) li.title = tipParts.join('\n');
+
       const actions = document.createElement('div');
       actions.className = 'script-item-actions';
       actions.append(
@@ -1227,7 +1243,7 @@ body {
         actions.append(actionBtn('Eliminar', '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', 'danger', () => deleteScriptById(s.id)));
       }
 
-      li.append(sel, numEl, label, iconFor(s), main, verCell, sizeCell, sitesCell, funcCell, homeCell, updatedCell, actions);
+      li.append(funnelSpacer, sel, numEl, label, iconFor(s), main, verCell, sizeCell, sitesCell, funcCell, homeCell, updatedCell, actions);
       li.addEventListener('click', () => selectScript(s.id));
       li.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
@@ -2257,6 +2273,8 @@ body {
   if (bulkApplyBtn) bulkApplyBtn.addEventListener('click', applyBulkAction);
   if (filterToggleBtn) {
     filterToggleBtn.addEventListener('click', () => {
+      const bar = document.getElementById('filterBar');
+      if (bar) bar.hidden = !bar.hidden;
       searchInput.focus();
       searchInput.select();
     });

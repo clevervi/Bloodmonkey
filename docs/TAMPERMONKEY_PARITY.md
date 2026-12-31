@@ -431,3 +431,10 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **Tema Automático**: `effectiveTheme()` + `prefs.theme = 'auto'` con `matchMedia('(prefers-color-scheme: dark)')` y listener de cambios; el botón de tema sale de auto y fija claro/oscuro.
 - **Ayuda**: pestaña renombrada y ampliada con Acerca de + Atajos de teclado + Ayuda y funcionamiento.
 - Pruebas: `validate.mjs` 348; `chk_v213` 14/14, `chk_v212` 22/22 y regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8 y 2.9 en verde.
+
+
+## Actualización 2.14.0 — filas compactas y detalles finales de la UI de Tampermonkey
+
+- **Tabla**: filas de una sola línea (descripción/metadatos/etiquetas pasan al `title` de la fila; los `.chip`, `.script-desc` y `.script-meta` siguen en el DOM ocultos por CSS para pruebas y accesibilidad); insignias nuevas en Funciones (`↑`, `GES`, `CTX`, `BODY`); embudo movido a la primera columna de la cabecera y barra de filtro plegable (`#filterBar` oculta, el embudo la despliega y enfoca `#searchInput`); grid de 13 columnas con anchos ajustados (Versión/Tamaño/Página de inicio/Última actualización/Acciones) y 6 breakpoints; pestaña «Configuración», contador de pestaña oculto y wordmark «Bloodmonkey®».
+- **Popup**: filas compactas tipo menú (descripción y chips ocultos por CSS, presentes en el DOM).
+- Pruebas: `validate.mjs` 352; regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12 y UI 2.13 en verde.

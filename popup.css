@@ -588,3 +588,29 @@ body {
     border: 2px solid transparent;
   }
 }
+
+/* filas compactas estilo menú de Tampermonkey: descripción y chips quedan en el DOM (accesibilidad/tests) pero no ocupan espacio */
+.script .script-desc,
+.script .script-chips {
+  display: none;
+}
+
+.script .script-name {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.script .script-row {
+  align-items: center;
+}
+
+.script .script-avatar {
+  margin-top: 0;
+}
+
+.script .menu-commands,
+.script .run-context {
+  margin-top: 5px;
+  padding-left: 34px;
+}

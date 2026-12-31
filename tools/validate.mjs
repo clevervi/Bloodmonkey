@@ -78,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.13.0', 'versión del manifest = 2.13.0');
+check(manifest.version === '2.14.0', 'versión del manifest = 2.14.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -419,6 +419,11 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   check(contains(bg, "size: String(s.source || '').length") && contains(read('manager.html'), 'th-ver') && contains(read('manager.html'), 'th-size') && contains(read('manager.html'), 'th-func') && contains(read('manager.html'), 'th-home') && contains(manager, 'sizeCell') && contains(manager, 'funcCell') && contains(manager, 'homeCell') && contains(manager, 'fmtSize'), 'tabla estilo Tampermonkey: columnas Versión, Tamaño, Funciones (GM/NET/actualización/require/regex) y Página de inicio');
   check(contains(manager, 'effectiveTheme') && contains(manager, "theme === 'auto'") && contains(read('manager.html'), 'value="auto"') && contains(read('manager.html'), 'saveUpdateBtn') && contains(read('manager.html'), 'Actualización de Userscript') && contains(read('manager.html'), 'Apariencia y editor'), 'Ajustes estilo Tampermonkey: secciones General / Actualización de Userscript / Apariencia y editor y tema Automático (sistema)');
   check(contains(read('manager.html'), '<span>Ayuda</span>') && contains(read('manager.html'), 'Atajos de teclado') && contains(read('manager.html'), 'Ayuda y funcionamiento'), 'pestaña Ayuda con atajos de teclado y guía de funcionamiento');
+  const mgrCss2 = read('manager.css');
+  check(contains(read('manager.html'), '<span>Configuración</span>') && contains(read('manager.html'), '<h1>Bloodmonkey<span>®</span></h1>') && contains(mgrCss2, '.tm-tab .count {\n  display: none;'), 'marca y pestañas como Tampermonkey: Configuración, ® en el wordmark y sin contador visible en la pestaña');
+  check(contains(read('manager.html'), 'id="filterBar" class="list-toolbar" hidden') && contains(read('manager.html'), 'th-funnel') && contains(manager, 'bar.hidden = !bar.hidden') && contains(mgrCss2, '.th-funnel .funnel-btn'), 'embudo en la cabecera de la tabla que despliega la barra de filtro/búsqueda (como Tampermonkey)');
+  check(contains(mgrCss2, '.script-item .script-desc,') && contains(mgrCss2, '.script-item .script-meta,') && contains(mgrCss2, '.script-item .chip {\n  display: none;') && contains(manager, 'li.title = tipParts.join') && contains(manager, "addFeat('CTX'") && contains(manager, "addFeat('GES'"), 'filas compactas de una línea como Tampermonkey: descripción/metadatos en tooltip y estados en la columna Funciones (CTX/BODY/GES/↑)');
+  check(contains(read('popup.css'), '.script .script-desc,') && contains(read('popup.css'), '.script .script-chips {\n  display: none;'), 'popup con filas compactas de estilo menú de Tampermonkey');
   check(contains(popCss, 'estética del popup clásico de Tampermonkey 5') && contains(popCss, 'prefers-color-scheme: dark') && contains(read('install.css'), 'estética de Tampermonkey 5') && contains(manager, 'patrón'), 'popup y página de instalación con estética de Tampermonkey 5');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
   check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "html[data-theme='dark']"), 'manager.js/css: tema claro/oscuro conmutables');

@@ -15,7 +15,7 @@
       <div class="brand">
         <img src="icons/icon48.png" alt="" width="38" height="38" />
         <div class="brand-text">
-          <h1>Bloodmonkey <span>Userscripts</span></h1>
+          <h1>Bloodmonkey<span>®</span></h1>
           <p id="subtitle">Gestor de userscripts · cargando núcleo…</p>
         </div>
       </div>
@@ -40,7 +40,7 @@
       </button>
       <button class="tm-tab" id="navSettings" type="button" data-view="settings" role="tab" aria-selected="false">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z" /></svg>
-        <span>Ajustes</span>
+        <span>Configuración</span>
       </button>
       <button class="tm-tab" id="navUtilities" type="button" data-view="utilities" role="tab" aria-selected="false">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.1-2.1z" /></svg>
@@ -73,10 +73,7 @@
       <!-- ============================ INSTALADOS ============================ -->
       <section id="viewInstalled" class="view">
         <div id="listMode">
-          <div class="list-toolbar">
-            <button id="filterToggle" class="funnel-btn" type="button" title="Filtrar scripts (enfocar la búsqueda)" aria-label="Filtrar scripts">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z" /></svg>
-            </button>
+          <div id="filterBar" class="list-toolbar" hidden>
             <div class="search-box">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input id="searchInput" type="search" placeholder="Buscar scripts…" autocomplete="off" spellcheck="false" />
@@ -98,6 +95,9 @@
           </div>
 
           <div id="listHead" class="tm-list-head" hidden>
+            <span class="th-funnel"><button id="filterToggle" class="funnel-btn" type="button" title="Filtrar scripts" aria-label="Filtrar scripts">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z" /></svg>
+            </button></span>
             <span class="th-sel"><input type="checkbox" id="selectAll" title="Seleccionar todos" aria-label="Seleccionar todos los scripts" /></span>
             <span class="th-num" title="Número de fila">#</span>
             <span>Habilitado</span>

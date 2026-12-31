@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.13
+# Bloodmonkey 2.14
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,17 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.14: filas compactas y detalles finales de la UI de Tampermonkey
+
+- **Lista de usuarios como la tabla real de Tampermonkey 5**:
+  - Filas **compactas de una línea** (como TM): la descripción, los metadatos y las etiquetas ya no ocupan espacio en la fila; se muestran en el **tooltip** de la fila. Los estados (`BODY`, `CTX`, `GES`, `↑` actualización disponible) pasan a la columna **Funciones** junto a `GM`, `NET`, `↻`, `REQ`, `.*`.
+  - **Embudo en la cabecera** de la tabla (primera columna, como TM): al pulsarlo se despliega la barra de búsqueda/orden/filtro y se enfoca el buscador (la barra queda oculta por defecto).
+  - Anchos de columna ajustados (`Versión`, `Tamaño`, `Página de inicio`, `Última actualización`, `Acciones`) con ocultación adaptativa en ventanas estrechas.
+  - Pestaña renombrada a **Configuración** (como TM) y **sin contador visible** en la pestaña (el número sigue en el DOM para las pruebas); wordmark **Bloodmonkey®** en la cabecera.
+  - Estado vacío centrado estilo TM («No hay scripts instalados…»).
+- **Popup**: filas compactas de estilo menú de Tampermonkey (icono + nombre + versión + casilla; descripción y chips quedan en el DOM para accesibilidad/pruebas pero no ocupan espacio); los botones de comando y «Ejecutar en esta página» siguen visibles.
+- Pruebas: `validate.mjs` **352**; UI 2.13 (14/14), UI 2.12 (22/22) y regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37) en verde.
 
 ## Bloodmonkey 2.13: todas las vistas de Tampermonkey (columnas completas, Ajustes por secciones, tema automático y Ayuda)
 
