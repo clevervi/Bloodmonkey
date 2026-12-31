@@ -423,6 +423,69 @@ fn en_lookup(s: str) -> str {
     if s == "No se pudo guardar el Menú contextual" {
         return "Could not save the context menu".clone()
     }
+    if s == "Modo de filtro de página:" {
+        return "Page Filter Mode:".clone()
+    }
+    if s == "Lista negra" {
+        return "Blacklist".clone()
+    }
+    if s == "Lista blanca" {
+        return "Whitelist".clone()
+    }
+    if s == "Ambos" {
+        return "Both".clone()
+    }
+    if s == "Páginas en lista blanca:" {
+        return "Whitelisted Pages:".clone()
+    }
+    if s == "Páginas en lista negra:" {
+        return "Blacklisted Pages:".clone()
+    }
+    if s == "Verificar @connect:" {
+        return "Check @connect:".clone()
+    }
+    if s == "Casual" {
+        return "Casual".clone()
+    }
+    if s == "Preguntar si es desconocido" {
+        return "Ask if unknown".clone()
+    }
+    if s == "Estricto" {
+        return "Strict".clone()
+    }
+    if s == "Siempre preguntar" {
+        return "Always ask".clone()
+    }
+    if s == "Permitir que los scripts accedan a las cookies:" {
+        return "Allow scripts to access cookies:".clone()
+    }
+    if s == "Todo" {
+        return "All".clone()
+    }
+    if s == "Todos excepto las cookies protegidas (HttpOnly)" {
+        return "All except HttpOnly cookies".clone()
+    }
+    if s == "Integridad de subrecursos:" {
+        return "Subresource Integrity:".clone()
+    }
+    if s == "Validar si es posible" {
+        return "Validate if supported".clone()
+    }
+    if s == "Validar si se proporciona" {
+        return "Validate if given".clone()
+    }
+    if s == "Forzar" {
+        return "Enforce".clone()
+    }
+    if s == "Modo Sandbox:" {
+        return "Sandbox Mode:".clone()
+    }
+    if s == "Forzar Sin Formato" {
+        return "Force Raw".clone()
+    }
+    if s == "Forzar DOM" {
+        return "Force DOM".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }

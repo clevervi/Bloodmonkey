@@ -160,6 +160,13 @@ body {
   const sfCtxCommands = $('sfCtxCommands');
   const sfSilentUpdate = $('sfSilentUpdate');
   const sfHideAfter = $('sfHideAfter');
+  const sfPageFilter = $('sfPageFilter');
+  const sfPageWhitelist = $('sfPageWhitelist');
+  const sfPageBlacklist = $('sfPageBlacklist');
+  const sfConnectMode = $('sfConnectMode');
+  const sfCookieAccess = $('sfCookieAccess');
+  const sfSriMode = $('sfSriMode');
+  const sfSandboxMode = $('sfSandboxMode');
   const edEnabled = $('edEnabled');
   const edTheme = $('edTheme');
   const edZoom = $('edZoom');
@@ -2982,6 +2989,14 @@ body {
     if (sfCtxCommands) sfCtxCommands.checked = settings.contextMenuCommands !== false;
     if (sfSilentUpdate) sfSilentUpdate.checked = settings.silentScriptUpdate !== false;
     if (sfHideAfter) sfHideAfter.value = String([0, 15000, 30000, 60000, 300000, 3600000].indexOf(Number(settings.updateHideAfter)) !== -1 ? Number(settings.updateHideAfter) : 60000);
+    // Seguridad (estilo Tampermonkey 5.5.1)
+    if (sfPageFilter) sfPageFilter.value = ['off', 'black', 'white', 'black+white'].indexOf(settings.pageFilterMode) !== -1 ? settings.pageFilterMode : 'black';
+    if (sfPageWhitelist && document.activeElement !== sfPageWhitelist) sfPageWhitelist.value = settings.pageWhitelist || '';
+    if (sfPageBlacklist && document.activeElement !== sfPageBlacklist) sfPageBlacklist.value = settings.pageBlacklist || '';
+    if (sfConnectMode) sfConnectMode.value = ['off', 'casual', 'ask', 'strict', 'paranoid'].indexOf(settings.connectMode) !== -1 ? settings.connectMode : 'ask';
+    if (sfCookieAccess) sfCookieAccess.value = ['all', '!httponly', 'off'].indexOf(settings.cookieAccess) !== -1 ? settings.cookieAccess : 'all';
+    if (sfSriMode) sfSriMode.value = ['ignore', 'supported', 'given', 'enforce'].indexOf(settings.sriMode) !== -1 ? settings.sriMode : 'supported';
+    if (sfSandboxMode) sfSandboxMode.value = ['default', 'raw+', 'raw', 'dom'].indexOf(settings.sandboxMode) !== -1 ? settings.sandboxMode : 'default';
     renderSystemTags();
     prefTheme.value = prefs.theme;
     prefFontSize.value = String(parseInt(prefs.fontSize, 10) || 13);
@@ -3017,7 +3032,14 @@ body {
           silentScriptUpdate: sfSilentUpdate ? sfSilentUpdate.checked : true,
           contextMenuEnabled: sfCtxEnabled ? sfCtxEnabled.checked : true,
           contextMenuScripts: sfCtxScripts ? sfCtxScripts.checked : true,
-          contextMenuCommands: sfCtxCommands ? sfCtxCommands.checked : true
+          contextMenuCommands: sfCtxCommands ? sfCtxCommands.checked : true,
+          pageFilterMode: sfPageFilter ? sfPageFilter.value : 'black',
+          pageWhitelist: sfPageWhitelist ? sfPageWhitelist.value : '',
+          pageBlacklist: sfPageBlacklist ? sfPageBlacklist.value : '',
+          connectMode: sfConnectMode ? sfConnectMode.value : 'ask',
+          cookieAccess: sfCookieAccess ? sfCookieAccess.value : 'all',
+          sriMode: sfSriMode ? sfSriMode.value : 'supported',
+          sandboxMode: sfSandboxMode ? sfSandboxMode.value : 'default'
         },
         sfBlacklist ? { blacklist: sfBlacklist.value } : {},
         prefUserCss ? { userCss: prefUserCss.value } : {}

@@ -50,7 +50,14 @@ const DEFAULT_SETTINGS = {
   contextMenuEnabled: true,
   contextMenuScripts: true,
   contextMenuCommands: true,
-  userCss: ''
+  userCss: '',
+  pageFilterMode: 'black',
+  pageWhitelist: '',
+  pageBlacklist: '',
+  connectMode: 'ask',
+  cookieAccess: 'all',
+  sriMode: 'supported',
+  sandboxMode: 'default'
 };
 const UPDATE_ALARM = 'sd-update-check';
 
@@ -387,8 +394,11 @@ function parseBlacklistHosts(text) {
   return uniqueStrings(list);
 }
 
+let currentSandboxMode = 'default'; // «Modo Sandbox» vigente (se actualiza con los ajustes)
+
 function applySettingsCache(st) {
   userBlacklist = parseBlacklistHosts(st && st.blacklist);
+  currentSandboxMode = st && ['default', 'raw+', 'raw', 'dom'].indexOf(st.sandboxMode) !== -1 ? st.sandboxMode : 'default';
   return st;
 }
 
@@ -450,6 +460,26 @@ async function saveSettingsNow(patch) {
       next.contextMenuScripts = !!no.contextMenuScripts;
       next.contextMenuCommands = !!no.contextMenuCommands;
       next.userCss = String(no.userCss || '');
+    }
+  }
+  // Seguridad avanzada (filtro de pagina, @connect, cookies, SRI y sandbox) normalizada en Blood (op 40).
+  {
+    let so = null;
+    try {
+      if (ScriptDeckCore && typeof ScriptDeckCore.securityOpts === 'function') {
+        so = ScriptDeckCore.securityOpts([next.pageFilterMode, next.pageWhitelist, next.pageBlacklist, next.connectMode, next.cookieAccess, next.sriMode, next.sandboxMode]);
+      }
+    } catch (_) {
+      so = null;
+    }
+    if (so && typeof so === 'object') {
+      next.pageFilterMode = so.pageFilterMode;
+      next.pageWhitelist = String(so.pageWhitelist || '');
+      next.pageBlacklist = String(so.pageBlacklist || '');
+      next.connectMode = so.connectMode;
+      next.cookieAccess = so.cookieAccess;
+      next.sriMode = so.sriMode;
+      next.sandboxMode = so.sandboxMode;
     }
   }
   applySettingsCache(next);
@@ -1027,6 +1057,9 @@ function effectiveWorld(s) {
   if (s.kind === 'style') return 'USER_SCRIPT';
   if (s.worldMode === 'main') return 'MAIN';
   if (s.worldMode === 'isolated') return 'USER_SCRIPT';
+  // «Modo Sandbox» global (Configuración > Seguridad): raw/raw+ fuerzan sin sandbox (MAIN); dom fuerza DOM (aislado).
+  if (currentSandboxMode === 'raw' || currentSandboxMode === 'raw+') return 'MAIN';
+  if (currentSandboxMode === 'dom') return 'USER_SCRIPT';
   return s.worldAuto || s.world || 'USER_SCRIPT';
 }
 
@@ -1259,18 +1292,35 @@ function wrapDocumentBody(code) {
   );
 }
 
-function buildCode(s, shims, handlerVersion) {
+// «Modo de filtro de página»: compuerta JS generada por Blood (OP_PAGE_FILTER_GATE) con la lista blanca/negra.
+function pageGateFor(settings) {
+  try {
+    if (ScriptDeckCore && typeof ScriptDeckCore.pageFilterGate === 'function') {
+      return String(ScriptDeckCore.pageFilterGate(settings && settings.pageFilterMode, settings && settings.pageWhitelist, settings && settings.pageBlacklist) || '');
+    }
+  } catch (_) {
+    /* respaldo */
+  }
+  return '';
+}
+
+function wrapPageGate(gate, body) {
+  if (!gate) return body;
+  return gate + '\nif (!__sdPageSkip) {\n' + body + '\n}\n';
+}
+
+function buildCode(s, shims, handlerVersion, pageGate) {
   const metaJs = 'var __SCRIPTDECK_META__ = ' + JSON.stringify(metaForScript(s, handlerVersion)) + ';\n';
   const safeName = String(s.id).replace(/[^a-zA-Z0-9._-]/g, '_');
   if (s.kind === 'style') {
-    return metaJs + styleCode(s) + '\n//# sourceURL=scriptdeck://' + safeName + '/style.css\n';
+    return metaJs + wrapPageGate(pageGate || '', styleCode(s)) + '\n//# sourceURL=scriptdeck://' + safeName + '/style.css\n';
   }
   const transport = s.world === 'MAIN' ? shims.main : shims.user;
   const requires = s.requiresCode ? s.requiresCode + '\n;\n' : '';
   let body = transport + '\n;\n' + requires + String(s.code || '');
   if (effectiveRunAt(s) === 'document_body') body = wrapDocumentBody(body);
   const gated = buildRegexGate(s, body);
-  return metaJs + (gated || body) + '\n//# sourceURL=scriptdeck://' + safeName + '/script.js\n';
+  return metaJs + wrapPageGate(pageGate || '', gated || body) + '\n//# sourceURL=scriptdeck://' + safeName + '/script.js\n';
 }
 
 // ---------------------------------------------------------------------------
@@ -1306,6 +1356,7 @@ async function doSyncAll() {
   }
   const scripts = await getScriptsMap();
   const settingsSync = await getSettings();
+  const pageGate = pageGateFor(settingsSync);
   const all = Object.values(scripts);
   const enabled = settingsSync.globalEnabled === false ? [] : all.filter((s) => s.enabled);
   const runtime = { apiAvailable: false, errors: {}, at: Date.now() };
@@ -1373,7 +1424,7 @@ async function doSyncAll() {
         const s = byRegId[reg.id];
         if (!s) continue;
         try {
-          const code = buildCode(s, shims, handlerVersion);
+          const code = buildCode(s, shims, handlerVersion, pageGate);
           await us.register([Object.assign({}, reg, { js: [{ code }] })]);
         } catch (e) {
           runtime.errors[s.id] = errText(e);
@@ -1456,13 +1507,23 @@ async function fetchText(url) {
 
 async function fetchExternal(rawUrl) {
   // Descarga un @require/@resource con verificación SRI opcional (#sha256=... / #md5=...).
+  // «Integridad de subrecursos» (Configuración > Seguridad): ignore / supported / given / enforce (Blood, op 44).
   const { url, hash } = splitUrlHash(rawUrl);
-  if (!/^https?:\/\//i.test(url) && !/^data:/i.test(url)) throw new Error('URL no soportada: ' + url);
+  const remote = /^https?:\/\//i.test(url);
+  if (!remote && !/^data:/i.test(url)) throw new Error('URL no soportada: ' + url);
+  let sri = hash ? 'verify' : 'ok';
+  try {
+    const st = await getSettings();
+    if (ScriptDeckCore && typeof ScriptDeckCore.sriDecision === 'function') sri = ScriptDeckCore.sriDecision(st.sriMode, !!hash, remote);
+  } catch (_) {
+    sri = hash ? 'verify' : 'ok';
+  }
+  if (sri === 'require') throw new Error('SRI requerido para ' + url + ' (Integridad de subrecursos: Forzar)');
   const res = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const buf = await res.arrayBuffer();
   const bytes = new Uint8Array(buf);
-  if (hash) {
+  if (hash && sri === 'verify') {
     const check = await verifySri(bytes, hash);
     if (!check.ok) throw new Error('SRI de ' + url + ': ' + check.error);
   }
@@ -1627,7 +1688,7 @@ async function saveScript(payload) {
         } catch (e) {
           extFailed = true;
           const msg = String(errText(e));
-          if (/^SRI de /.test(msg)) fetchErrors.push('@require ' + msg);
+          if (/^SRI de /.test(msg) || /^SRI requerido/.test(msg)) fetchErrors.push('@require ' + msg);
           else warnings.push('No se pudo descargar @require ' + splitUrlHash(reqRaw).url + ': ' + msg);
         }
       }
@@ -1641,7 +1702,7 @@ async function saveScript(payload) {
       } catch (e) {
         extFailed = true;
         const msg = String(errText(e));
-        if (/^SRI de /.test(msg)) fetchErrors.push('@resource ' + ent.name + ': ' + msg);
+        if (/^SRI de /.test(msg) || /^SRI requerido/.test(msg)) fetchErrors.push('@resource ' + ent.name + ': ' + msg);
         else warnings.push('No se pudo descargar @resource ' + ent.name + ': ' + msg);
       }
     }
@@ -1858,7 +1919,13 @@ async function runContextMenuScript(id, tabId) {
   }
   const world = effectiveWorld(s);
   const handlerVersion = chrome.runtime.getManifest().version;
-  const code = buildCode(Object.assign({}, s, { world }), shims, handlerVersion);
+  let pageGate = '';
+  try {
+    pageGate = pageGateFor(await getSettings());
+  } catch (_) {
+    pageGate = '';
+  }
+  const code = buildCode(Object.assign({}, s, { world }), shims, handlerVersion, pageGate);
   const injection = { target: { tabId: tid }, js: [{ code }] };
   if (world === 'MAIN') {
     injection.world = 'MAIN';
@@ -2283,27 +2350,53 @@ async function connectAllowedFor(script, targetUrl, pageUrl) {
   if (!script) return { ok: false, error: 'script desconocido' };
   const host = hostOf(targetUrl);
   if (!host) return { ok: false, error: 'connect_not_allowed' };
+  let settings = {};
+  try {
+    settings = await getSettings();
+  } catch (_) {
+    settings = {};
+  }
+  // «Verificar @connect» (Configuración > Seguridad): off / casual / ask / strict / paranoid (Blood, op 42).
+  const mode = ['off', 'casual', 'ask', 'strict', 'paranoid'].indexOf(settings.connectMode) !== -1 ? settings.connectMode : 'ask';
   const grants = await getConnectGrants();
   const g = grants[script.id] || {};
   const hosts = g.hosts || {};
   const rule = await hostRuleFor(hosts, host);
-  if (rule === 'forbid') return { ok: false, error: 'connect_forbidden:' + host, prompt: false };
   const connects = script.connects || [];
-  let allowed = false;
-  if (ScriptDeckCore.available()) {
-    allowed = ScriptDeckCore.connectAllowed(connects, pageUrl || '', targetUrl);
-  } else {
-    allowed = connects.indexOf('*') !== -1;
+  let listed = false;
+  try {
+    if (ScriptDeckCore.available()) listed = ScriptDeckCore.connectAllowed(connects, pageUrl || '', targetUrl);
+    else listed = connects.indexOf('*') !== -1;
+  } catch (_) {
+    listed = false;
   }
-  if (!allowed && g.all === true) allowed = true;
-  if (!allowed && rule === 'allow') allowed = true;
-  if (!allowed) {
-    const key = script.id + '|' + host;
-    const exp = onceAllowedConnect.get(key) || 0;
-    if (exp > Date.now()) allowed = true;
-    else onceAllowedConnect.delete(key);
+  let hasNone = false;
+  for (const c of connects) {
+    if (String(c).trim().toLowerCase() === 'none') hasNone = true;
   }
-  if (allowed) return { ok: true, host };
+  const key = script.id + '|' + host;
+  const onceOk = (onceAllowedConnect.get(key) || 0) > Date.now();
+  const userAllow = rule === 'allow' || g.all === true || onceOk;
+  const userForbid = rule === 'forbid';
+  let decision = null;
+  try {
+    if (ScriptDeckCore && typeof ScriptDeckCore.connectDecide === 'function') {
+      decision = ScriptDeckCore.connectDecide([mode, connects.length ? '1' : '0', listed ? '1' : '0', hasNone ? '1' : '0', userAllow ? '1' : '0', userForbid ? '1' : '0']);
+    }
+  } catch (_) {
+    decision = null;
+  }
+  if (decision !== 'allow' && decision !== 'deny' && decision !== 'ask') {
+    if (userForbid) decision = 'deny';
+    else if (mode === 'off') decision = 'allow';
+    else if (userAllow) decision = 'allow';
+    else if (hasNone) decision = 'deny';
+    else if (listed) decision = mode === 'paranoid' ? 'ask' : 'allow';
+    else if (!connects.length) decision = mode === 'casual' ? 'allow' : mode === 'strict' ? 'deny' : 'ask';
+    else decision = mode === 'strict' ? 'deny' : 'ask';
+  }
+  if (decision === 'allow') return { ok: true, host };
+  if (decision === 'deny') return { ok: false, error: 'connect_not_allowed:' + host, prompt: false };
   return { ok: false, error: 'connect_not_allowed:' + host, prompt: true, host };
 }
 
@@ -2762,6 +2855,25 @@ if (chrome.contextMenus) {
   });
 }
 
+// Política de cookies para GM_cookie (Configuración > Seguridad): delega en Blood (op 43) con respaldo JS.
+async function cookiePolicy(action, httpOnly) {
+  try {
+    const st = await getSettings();
+    const mode = ['all', '!httponly', 'off'].indexOf(st.cookieAccess) !== -1 ? st.cookieAccess : 'all';
+    let d = null;
+    if (ScriptDeckCore && typeof ScriptDeckCore.cookieAccess === 'function') d = ScriptDeckCore.cookieAccess(action, mode, !!httpOnly);
+    if (d === 'allow' || d === 'strip' || d === 'deny') return d;
+    if (mode === 'off') return 'deny';
+    if (mode === '!httponly') {
+      if (action === 'list') return 'strip';
+      if (httpOnly) return 'deny';
+    }
+    return 'allow';
+  } catch (_) {
+    return 'allow';
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Mensajes: tabla de handlers (todas las peticiones responden por sendResponse)
 // ---------------------------------------------------------------------------
@@ -2974,8 +3086,12 @@ const HANDLERS = {
       if (details[k] !== undefined) filter[k] = details[k];
     }
     if (!filter.url) filter.url = url;
+    // «Permitir que los scripts accedan a las cookies»: all / !httponly (oculta HttpOnly) / off (Blood, op 43).
+    const policy = await cookiePolicy('list', false);
+    if (policy === 'deny') return { ok: false, error: 'cookies_disabled' };
     try {
       const cookies = await chrome.cookies.getAll(filter);
+      if (policy === 'strip') return { ok: true, cookies: cookies.filter((c) => !c.httpOnly) };
       return { ok: true, cookies };
     } catch (e) {
       return { ok: false, error: errText(e) };
@@ -2993,6 +3109,8 @@ const HANDLERS = {
       if (details[k] !== undefined) props[k] = details[k];
     }
     if (!props.url) props.url = url;
+    const policy = await cookiePolicy('set', !!props.httpOnly);
+    if (policy === 'deny') return { ok: false, error: props.httpOnly ? 'cookies_httponly_forbidden' : 'cookies_disabled' };
     try {
       await chrome.cookies.set(props);
       return { ok: true };
@@ -3008,6 +3126,17 @@ const HANDLERS = {
     const url = details.url || (sender && sender.tab && sender.tab.url) || '';
     if (!script || !url || !matchesAny(script, url)) return { ok: false, error: 'not_allowed' };
     if (!details.name) return { ok: false, error: 'falta name' };
+    let existingCookie = null;
+    try {
+      const getDetails = { url, name: String(details.name) };
+      if (details.storeId !== undefined) getDetails.storeId = details.storeId;
+      if (details.partitionKey !== undefined) getDetails.partitionKey = details.partitionKey;
+      existingCookie = await chrome.cookies.get(getDetails);
+    } catch (_) {
+      existingCookie = null;
+    }
+    const policy = await cookiePolicy('delete', !!(existingCookie && existingCookie.httpOnly));
+    if (policy === 'deny') return { ok: false, error: existingCookie && existingCookie.httpOnly ? 'cookies_httponly_forbidden' : 'cookies_disabled' };
     try {
       await chrome.cookies.remove({ url, name: String(details.name), storeId: details.storeId, partitionKey: details.partitionKey });
       return { ok: true };
@@ -3147,7 +3276,14 @@ const HANDLERS = {
     }
     const before = await getSettings();
     const settings = await saveSettings(patch);
-    if ('blacklist' in patch || 'globalEnabled' in patch || (before.globalEnabled === false) !== (settings.globalEnabled === false)) {
+    // Re-sincronizar si cambia algo que afecta al registro/compuerta de los scripts (lista negra, pausa global,
+    // filtro de páginas o modo sandbox).
+    const syncKeys = ['blacklist', 'globalEnabled', 'pageFilterMode', 'pageWhitelist', 'pageBlacklist', 'sandboxMode'];
+    let syncChanged = false;
+    for (const k of syncKeys) {
+      if (JSON.stringify(before[k]) !== JSON.stringify(settings[k])) syncChanged = true;
+    }
+    if (syncChanged) {
       try {
         await syncAll();
         await updateBadgeForActiveTab();

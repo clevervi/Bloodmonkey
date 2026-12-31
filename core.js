@@ -44,6 +44,11 @@
     UPDATE_NOTIFY: 37,
     UPDATE_SIMPLE: 38,
     USER_CSS: 39,
+    SECURITY_OPTS: 40,
+    PAGE_FILTER_GATE: 41,
+    CONNECT_DECIDE: 42,
+    COOKIE_ACCESS: 43,
+    SRI_DECISION: 44,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -962,6 +967,143 @@
     return true;
   }
 
+  // --- Seguridad avanzada (Blood 3.2+; ops 40-44): filtro de pagina, @connect, cookies, SRI y sandbox ---
+  var SECURITY_LISTS = {
+    pageFilter: ['off', 'black', 'white', 'black+white'],
+    connect: ['off', 'casual', 'ask', 'strict', 'paranoid'],
+    cookie: ['all', '!httponly', 'off'],
+    sri: ['ignore', 'supported', 'given', 'enforce'],
+    sandbox: ['default', 'raw+', 'raw', 'dom']
+  };
+
+  function secFlag(v, def) {
+    if (typeof v === 'boolean') return v;
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    if (s === '1' || s === 'true' || s === 'on' || s === 'yes' || s === 'si' || s === 's\u00ed') return true;
+    if (s === '0' || s === 'false' || s === 'off' || s === 'no') return false;
+    return def;
+  }
+
+  function secPick(raw, list, def) {
+    var v = String(raw == null ? '' : raw).trim().toLowerCase();
+    return list.indexOf(v) !== -1 ? v : def;
+  }
+
+  function secCleanList(text) {
+    var seen = [];
+    var out = [];
+    var lines = String(text == null ? '' : text).split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i].trim();
+      if (!l || seen.indexOf(l) !== -1 || seen.length >= 200) continue;
+      if (enc.encode(l).length > 1000) {
+        var cut = '';
+        var bytes = 0;
+        for (var j = 0; j < l.length; j++) {
+          var n = enc.encode(l.charAt(j)).length;
+          if (bytes + n > 1000) break;
+          bytes += n;
+          cut += l.charAt(j);
+        }
+        l = cut;
+      }
+      seen.push(l);
+      out.push(l);
+    }
+    return out.join('\n');
+  }
+
+  // Normaliza las preferencias de Seguridad (OP_SECURITY_OPTS -> JSON).
+  function securityOpts(fields) {
+    var parts = Array.isArray(fields) ? fields.map(function (x) { return x == null ? '' : String(x); }) : String(fields == null ? '' : fields).split('\x1f');
+    var raw = call(OP.SECURITY_OPTS, parts.join('\x1f'));
+    if (raw) {
+      try {
+        return JSON.parse(raw);
+      } catch (_) {
+        /* respaldo */
+      }
+    }
+    var f = function (i) { return parts[i] === undefined || parts[i] === null ? '' : String(parts[i]); };
+    return {
+      pageFilterMode: secPick(f(0), SECURITY_LISTS.pageFilter, 'black'),
+      pageWhitelist: secCleanList(f(1)),
+      pageBlacklist: secCleanList(f(2)),
+      connectMode: secPick(f(3), SECURITY_LISTS.connect, 'ask'),
+      cookieAccess: secPick(f(4), SECURITY_LISTS.cookie, 'all'),
+      sriMode: secPick(f(5), SECURITY_LISTS.sri, 'supported'),
+      sandboxMode: secPick(f(6), SECURITY_LISTS.sandbox, 'default')
+    };
+  }
+
+  // Compuerta JS del filtro de pagina (misma logica que Blood): declara __sdPageSkip.
+  function pageGateFallback(mode, w, b) {
+    return (
+      "var __sdPageSkip=(function(u){var m=" + JSON.stringify(mode) + ',w=' + JSON.stringify(w) + ',b=' + JSON.stringify(b) +
+      ",g=function(p,u){p=String(p).toLowerCase();u=String(u).toLowerCase();var i=0,j=0,s=-1,k=0;while(j<u.length){if(i<p.length&&(p.charAt(i)==='?'||p.charAt(i)===u.charAt(j))){i++;j++;}else if(i<p.length&&p.charAt(i)==='*'){s=i++;k=j;}else if(s!==-1){i=s+1;j=++k;}else{return false;}}while(i<p.length&&p.charAt(i)==='*')i++;return i===p.length;}" +
+      ",h=function(l,u){for(var i=0;i<l.length;i++){var p=l[i];if(!p)continue;var r=/^\\/(.*)\\/([a-z]*)$/.exec(p);if(r&&r[1]!==''){try{if(new RegExp(r[1],r[2]).test(u))return true;}catch(e){}}else if(g(p,u))return true;}return false;}" +
+      ";var ww=w.length>0?h(w,u):false,bb=b.length>0?h(b,u):false;if(m==='black')return bb;if(m==='white')return w.length>0&&!ww;if(m==='black+white')return bb||(w.length>0&&!ww);return false;})(String(location.href));"
+    );
+  }
+
+  // Devuelve el codigo JS de la compuerta del filtro de pagina o "" si no aplica (OP_PAGE_FILTER_GATE).
+  function pageFilterGate(mode, whitelist, blacklist) {
+    var raw = call(OP.PAGE_FILTER_GATE, [mode == null ? '' : String(mode), whitelist == null ? '' : String(whitelist), blacklist == null ? '' : String(blacklist)].join('\x1f'));
+    if (raw !== null && raw !== undefined) return raw;
+    var o = securityOpts([mode, whitelist, blacklist, '', '', '', '']);
+    var m = o.pageFilterMode;
+    var w = o.pageWhitelist ? o.pageWhitelist.split('\n') : [];
+    var b = o.pageBlacklist ? o.pageBlacklist.split('\n') : [];
+    if (m === 'off' || (m === 'black' && !b.length) || (m === 'white' && !w.length) || (m === 'black+white' && !w.length && !b.length)) return '';
+    return pageGateFallback(m, w, b);
+  }
+
+  // Permitir / denegar / preguntar una conexion @connect (OP_CONNECT_DECIDE).
+  // Campos: mode | hasConnect | listed | hasNone | userAllow | userForbid
+  function connectDecide(fields) {
+    var parts = Array.isArray(fields) ? fields : String(fields == null ? '' : fields).split('\x1f');
+    var raw = call(OP.CONNECT_DECIDE, parts.map(function (x) { return x == null ? '' : String(x); }).join('\x1f'));
+    if (raw === 'allow' || raw === 'deny' || raw === 'ask') return raw;
+    var mode = secPick(parts[0], SECURITY_LISTS.connect, 'ask');
+    var hasC = secFlag(parts[1], false);
+    var listed = secFlag(parts[2], false);
+    var none = secFlag(parts[3], false);
+    var userAllow = secFlag(parts[4], false);
+    var userForbid = secFlag(parts[5], false);
+    if (userForbid) return 'deny';
+    if (mode === 'off') return 'allow';
+    if (userAllow) return 'allow';
+    if (none) return 'deny';
+    if (listed) return mode === 'paranoid' ? 'ask' : 'allow';
+    if (!hasC) return mode === 'casual' ? 'allow' : mode === 'strict' ? 'deny' : 'ask';
+    return mode === 'strict' ? 'deny' : 'ask';
+  }
+
+  // Politica de cookies para GM_cookie (OP_COOKIE_ACCESS): "allow" | "strip" | "deny".
+  function cookieAccess(action, mode, httpOnly) {
+    var raw = call(OP.COOKIE_ACCESS, [action == null ? '' : String(action), mode == null ? '' : String(mode), httpOnly ? '1' : '0'].join('\x1f'));
+    if (raw === 'allow' || raw === 'strip' || raw === 'deny') return raw;
+    var m = secPick(mode, SECURITY_LISTS.cookie, 'all');
+    var act = String(action == null ? '' : action).trim().toLowerCase();
+    if (m === 'off') return 'deny';
+    if (m === '!httponly') {
+      if (act === 'list') return 'strip';
+      if (httpOnly) return 'deny';
+    }
+    return 'allow';
+  }
+
+  // Politica SRI para @require/@resource (OP_SRI_DECISION): "skip" | "verify" | "require" | "ok".
+  function sriDecision(mode, hasHash, remote) {
+    var raw = call(OP.SRI_DECISION, [mode == null ? '' : String(mode), hasHash ? '1' : '0', remote ? '1' : '0'].join('\x1f'));
+    if (raw === 'skip' || raw === 'verify' || raw === 'require' || raw === 'ok') return raw;
+    var m = secPick(mode, SECURITY_LISTS.sri, 'supported');
+    if (m === 'ignore') return 'skip';
+    if (hasHash) return 'verify';
+    if (m === 'enforce' && remote) return 'require';
+    return 'ok';
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -1153,6 +1295,11 @@
     updateNotify: updateNotify,
     updateSimple: updateSimple,
     userCss: userCss,
+    securityOpts: securityOpts,
+    pageFilterGate: pageFilterGate,
+    connectDecide: connectDecide,
+    cookieAccess: cookieAccess,
+    sriDecision: sriDecision,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

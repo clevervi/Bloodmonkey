@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.25
+# Tampermonkey (Bloodmonkey) 2.26
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,20 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.26: Seguridad avanzada estilo Tampermonkey con Blood 3.2.0
+
+- **Núcleo Blood 3.2.0** (`wasm/core.wasm` recompilado, 64 tests): nuevo `blood/security.blood` con:
+  - `OP_SECURITY_OPTS` (40) → `Core.securityOpts(...)`: normaliza filtro de página, listas de páginas (trim, sin vacías ni duplicados, máx. 200 líneas de 1000 bytes), verificación de `@connect`, acceso a cookies, SRI y modo sandbox.
+  - `OP_PAGE_FILTER_GATE` (41) → `Core.pageFilterGate(...)`: genera la compuerta JS que se inserta al principio del código registrado de cada script/estilo y decide en cada página con patrones glob (`*`, `?`) o `/regex/` según el modo Desactivado / Lista negra / Lista blanca / Ambos (una lista vacía no filtra). La compuerta también se aplica a los scripts `@run-at context-menu` al ejecutarlos a mano.
+  - `OP_CONNECT_DECIDE` (42) → `Core.connectDecide(...)`: política de `@connect` (Desactivado / Casual / Preguntar si es desconocido / Estricto / Siempre preguntar), con prioridad de los permisos del usuario (prohibir, permitir siempre, permitir una vez) y `@connect none`.
+  - `OP_COOKIE_ACCESS` (43) → `Core.cookieAccess(acción, modo, httpOnly)`: Todo / Todos excepto HttpOnly (oculta HttpOnly en `GM_cookie.list` y bloquea crear/borrar cookies HttpOnly) / Desactivado (`cookies_disabled`).
+  - `OP_SRI_DECISION` (44) → `Core.sriDecision(modo, hayHash, remoto)`: Desactivado / Validar si es posible / Validar si se proporciona / Forzar (exige hash en `@require`/`@resource` remotos).
+  - i18n: 21 cadenas nuevas es→en (272 en total).
+- **Configuración > Seguridad**: tarjeta completa con «Modo de filtro de página» (Desactivado / Lista negra / Lista blanca / Ambos), «Verificar @connect», «Permitir que los scripts accedan a las cookies», «Integridad de subrecursos», «Modo Sandbox» (Predeterminado / Todo y Forzar Sin Formato → mundo MAIN / Forzar DOM → mundo aislado), «Páginas en lista blanca» y «Páginas en lista negra» (modo avanzado), además de la «Lista negra de dominios» existente.
+- **Integración en el service worker**: compuerta del filtro en `buildCode` (scripts y estilos); `connectAllowedFor` usa la decisión de Blood; `GM_cookie` aplica la política de cookies; `fetchExternal` aplica la política SRI; `effectiveWorld` aplica el Modo Sandbox (respetando el Mundo explícito por script); guardar ajustes re-sincroniza solo si cambia lista negra, pausa global, filtro de páginas o sandbox.
+- Pendiente de la sección Seguridad de TM (no aplica o aún no implementado): API de Script de Contenido / cabeceras HTTP / CSP (nuestra arquitectura ya usa la API dinámica de userScripts), tipos de pestañas, archivos locales, comunicación con páginas colaboradoras, modo de inclusión `@include`, almacenamiento en incógnito y verificación remota en lista negra de userscripts.
+- Pruebas: `blood check` + **64** tests Blood; `validate.mjs` **434**; nueva UI 2.26 (**37**); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30), UI 2.24 (57) y UI 2.25 (50) en verde.
 
 ## Bloodmonkey 2.25: Menú contextual, notificaciones de actualización y CSS Personalizado con Blood 3.1.0
 

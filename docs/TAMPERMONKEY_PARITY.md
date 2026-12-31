@@ -176,6 +176,8 @@ Leyenda: ✅ lo tenemos · 🟡 parcial · ❌ falta · ➖ no aplica / desconti
 
 > **Actualización 2.25.0 (Blood 3.1.0)**: paridad de configuración con Tampermonkey 5.5.1: «Menú contextual» con sus 3 casillas (plan de menú en Blood: raíz Tampermonkey, grupos por script, comandos `GM_registerMenuCommand` y scripts `@run-at context-menu`), «Mostrar notificación de actualización» (Desactivado/Mostrar notificación/Abrir registro de cambios), «CSS Personalizado» aplicado al gestor y al popup (neutralizando `</style>` y con tope de 20 KB en Blood), «No me preguntes por actualizaciones de scripts sencillas» (las actualizaciones que solo cambian versión/código se instalan solas; las que añaden `@grant`/`@connect`/`@require`/`@resource`/`@match`/`@run-at`/mundo quedan pendientes con notificación) y «Ocultar notificación después de».
 
+> **Actualización 2.26.0 (Blood 3.2.0)**: Seguridad avanzada: «Modo de filtro de página» (Desactivado / Lista negra / Lista blanca / Ambos) con «Páginas en lista blanca» y «Páginas en lista negra» (glob y `/regex/`, compuerta generada por Blood en cada script/estilo); «Verificar @connect» (Desactivado / Casual / Preguntar si es desconocido / Estricto / Siempre preguntar) respetando permisos del usuario y `@connect none`; «Permitir que los scripts accedan a las cookies» (Todo / Todos excepto HttpOnly / Desactivado) en `GM_cookie`; «Integridad de subrecursos» (Desactivado / Validar si es posible / Validar si se proporciona / Forzar) en `@require`/`@resource`; y «Modo Sandbox» (Predeterminado / Todo / Forzar Sin Formato / Forzar DOM) sobre el mundo de registro. No se implementan (no aplican a nuestra API dinámica o quedan para después): API de Script de Contenido, cabeceras HTTP/CSP, tipos de pestañas, archivos locales, páginas colaboradoras, modo `@include`, incógnito y lista negra remota.
+
 ### 4.5 Sync, backup y despliegue
 
 | Capacidad | Tampermonkey | ScriptDeck 2.1 | Estado |
@@ -533,3 +535,12 @@ Pendiente: notificación de actualización configurable, menú contextual comple
 - Pruebas: Blood 60/60; `validate.mjs` 422; nueva UI 2.25 (50); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23 y UI 2.24 en verde.
 
 Pendiente: Seguridad avanzada (@connect/sandbox/lista negra de páginas), Descargas, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas y port a Firefox.
+
+## Actualización 2.26.0 - Seguridad avanzada (Blood 3.2.0)
+
+- **Blood 3.2.0**: nuevo `blood/security.blood` con `OP_SECURITY_OPTS` (40) → `Core.securityOpts`, `OP_PAGE_FILTER_GATE` (41) → `Core.pageFilterGate`, `OP_CONNECT_DECIDE` (42) → `Core.connectDecide`, `OP_COOKIE_ACCESS` (43) → `Core.cookieAccess` y `OP_SRI_DECISION` (44) → `Core.sriDecision`; 21 cadenas i18n nuevas (272 en total). Cada wrapper de `core.js` tiene respaldo JS.
+- **Configuración > Seguridad**: Modo de filtro de página, Páginas en lista blanca/negra, Verificar @connect, Permitir que los scripts accedan a las cookies, Integridad de subrecursos y Modo Sandbox (se conserva la Lista negra de dominios).
+- **Service worker**: compuerta del filtro de páginas en scripts y estilos (también en `@run-at context-menu` manual), política de `@connect`, cookies y SRI delegadas en Blood, Modo Sandbox en `effectiveWorld` y re-sincronización solo cuando cambia algo relevante.
+- Pruebas: Blood 64/64; `validate.mjs` 434; nueva UI 2.26 (37); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24 y UI 2.25 en verde.
+
+Pendiente: Descargas, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas, controles restantes de Seguridad (archivos locales, pestañas, incógnito, `@include`, lista negra remota) y port a Firefox.

@@ -558,9 +558,55 @@
           </div>
         </div>
 
-        <div class="tm-card">
+        <div class="tm-card" id="securityCard">
           <h3>Seguridad</h3>
           <div class="settings-form">
+            <label class="sf-field"><span>Modo de filtro de página:</span>
+              <select id="sfPageFilter">
+                <option value="off">Desactivado</option>
+                <option value="black">Lista negra</option>
+                <option value="white">Lista blanca</option>
+                <option value="black+white">Ambos</option>
+              </select>
+            </label>
+            <label class="sf-field"><span>Verificar @connect:</span>
+              <select id="sfConnectMode">
+                <option value="off">Desactivado</option>
+                <option value="casual">Casual</option>
+                <option value="ask">Preguntar si es desconocido</option>
+                <option value="strict">Estricto</option>
+                <option value="paranoid">Siempre preguntar</option>
+              </select>
+            </label>
+            <label class="sf-field"><span>Permitir que los scripts accedan a las cookies:</span>
+              <select id="sfCookieAccess">
+                <option value="all">Todo</option>
+                <option value="!httponly">Todos excepto las cookies protegidas (HttpOnly)</option>
+                <option value="off">Desactivado</option>
+              </select>
+            </label>
+            <label class="sf-field"><span>Integridad de subrecursos:</span>
+              <select id="sfSriMode">
+                <option value="ignore">Desactivado</option>
+                <option value="supported">Validar si es posible</option>
+                <option value="given">Validar si se proporciona</option>
+                <option value="enforce">Forzar</option>
+              </select>
+            </label>
+            <label class="sf-field adv-only"><span>Modo Sandbox:</span>
+              <select id="sfSandboxMode">
+                <option value="default">Predeterminado</option>
+                <option value="raw+">Todo</option>
+                <option value="raw">Forzar Sin Formato</option>
+                <option value="dom">Forzar DOM</option>
+              </select>
+            </label>
+            <label class="sf-field sf-field-wide adv-only"><span>Páginas en lista blanca:</span>
+              <textarea id="sfPageWhitelist" class="template-area blacklist-area" spellcheck="false" placeholder="*ejemplo.com/*&#10;/^https?:\/\/ejemplo\.com\//"></textarea>
+            </label>
+            <label class="sf-field sf-field-wide adv-only"><span>Páginas en lista negra:</span>
+              <textarea id="sfPageBlacklist" class="template-area blacklist-area" spellcheck="false" placeholder="*example.org/*&#10;*paypal.tld/*&#10;*stripe.com/*"></textarea>
+            </label>
             <label class="sf-field sf-field-wide">
               <span>Lista negra de dominios (uno por línea o separados por comas; ningún userscript se ejecuta en ellos):</span>
               <textarea id="sfBlacklist" class="template-area blacklist-area" spellcheck="false" placeholder="banco.ejemplo.com&#10;*.intranet.local"></textarea>

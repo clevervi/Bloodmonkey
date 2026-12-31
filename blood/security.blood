@@ -1,0 +1,401 @@
+namespace scriptdeck;
+
+// Seguridad avanzada estilo Tampermonkey 5.5.1 en el núcleo Blood (3.2+):
+//   - security_opts_json (OP_SECURITY_OPTS, 40): normaliza las preferencias de Seguridad
+//     (filtro de página, @connect, cookies, SRI y modo sandbox).
+//   - page_filter_gate_js (OP_PAGE_FILTER_GATE, 41): genera la compuerta JS que decide en cada
+//     página si los userscripts deben ejecutarse (lista blanca / lista negra, patrones glob o /regex/).
+//   - connect_decide_text (OP_CONNECT_DECIDE, 42): permitir / denegar / preguntar una conexión
+//     según «Verificar @connect» (off, casual, ask, strict, paranoid) y los permisos del usuario.
+//   - cookie_access_text (OP_COOKIE_ACCESS, 43): qué hacer con GM_cookie según «Permitir que los
+//     scripts accedan a las cookies» (all, !httponly, off) y la cookie objetivo.
+//   - sri_decision_text (OP_SRI_DECISION, 44): validar / omitir / exigir hash SRI en @require/@resource.
+
+fn sc_split(text: str, sep: u8) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        if i == text.len() || text.byte(i) == sep {
+            out.push(own(text[start..i]))
+            start = i + 1
+        }
+        i += 1
+    }
+    out
+}
+
+fn sc_field(rec: str, idx: u64) -> str {
+    let n: u64 = 0
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= rec.len() {
+        if i == rec.len() || rec.byte(i) == 0x1f {
+            if n == idx {
+                return rec[start..i]
+            }
+            n += 1
+            start = i + 1
+        }
+        i += 1
+    }
+    ""
+}
+
+fn sc_in(val: str, allowed: str) -> bool {
+    let parts = sc_split(allowed, '|')
+    let i: u64 = 0
+    while i < parts.len() {
+        if val == parts[i] {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+fn sc_pick(raw: str, allowed: str, def: str) -> str {
+    let v = lower_ascii(trim_str(raw))
+    if sc_in(v, allowed) {
+        return v
+    }
+    def.clone()
+}
+
+fn sc_flag(raw: str, def: bool) -> bool {
+    let v = lower_ascii(trim_str(raw))
+    if v == "1" || v == "true" || v == "on" || v == "yes" || v == "si" || v == "sí" {
+        return true
+    }
+    if v == "0" || v == "false" || v == "off" || v == "no" {
+        return false
+    }
+    def
+}
+
+// Lista de patrones (uno por línea): trim, sin líneas vacías, sin duplicados, máx. 200 líneas de
+// hasta 1000 bytes (respetando límites UTF-8). Devuelve las líneas unidas por '\n'.
+fn sc_clean_list(text: str) -> str {
+    let seen = Vec.new<str>()
+    let out = std.bytes.Bytes.new()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        if i == text.len() || text.byte(i) == '\n' {
+            let raw = text[start..i]
+            let line = trim_str(raw)
+            if line.len() > 0 && seen.len() < 200 {
+                let cut = line
+                if line.len() > 1000 {
+                    let k: u64 = 1000
+                    while k > 0 && (line.byte(k) & 0xC0) == 0x80 {
+                        k -= 1
+                    }
+                    cut = line[0..k]
+                }
+                let own_line = own(cut)
+                let dup = false
+                let j: u64 = 0
+                while j < seen.len() {
+                    if seen[j] == own_line {
+                        dup = true
+                    }
+                    j += 1
+                }
+                if !dup {
+                    seen.push(own_line.clone())
+                    if out.len() > 0 {
+                        out.push_byte('\n')
+                    }
+                    out.push_str(own_line)
+                }
+            }
+            start = i + 1
+        }
+        i += 1
+    }
+    out.to_str() ?? ""
+}
+
+// Campos (0x1f): pageFilterMode | pageWhitelist | pageBlacklist | connectMode | cookieAccess |
+// sriMode | sandboxMode
+pub fn security_opts_json(input: str) -> str {
+    let pf = sc_pick(sc_field(input, 0), "off|black|white|black+white", "black")
+    let wl = sc_clean_list(sc_field(input, 1))
+    let bl = sc_clean_list(sc_field(input, 2))
+    let cm = sc_pick(sc_field(input, 3), "off|casual|ask|strict|paranoid", "ask")
+    let ca = sc_pick(sc_field(input, 4), "all|!httponly|off", "all")
+    let sri = sc_pick(sc_field(input, 5), "ignore|supported|given|enforce", "supported")
+    let sb = sc_pick(sc_field(input, 6), "default|raw+|raw|dom", "default")
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_kv_str(mut b, "pageFilterMode", pf)
+    b.push_byte(',')
+    push_kv_str(mut b, "pageWhitelist", wl)
+    b.push_byte(',')
+    push_kv_str(mut b, "pageBlacklist", bl)
+    b.push_byte(',')
+    push_kv_str(mut b, "connectMode", cm)
+    b.push_byte(',')
+    push_kv_str(mut b, "cookieAccess", ca)
+    b.push_byte(',')
+    push_kv_str(mut b, "sriMode", sri)
+    b.push_byte(',')
+    push_kv_str(mut b, "sandboxMode", sb)
+    b.push_byte('}')
+    b.to_str() ?? "{}"
+}
+
+// Decisión del filtro de página (la misma que aplica la compuerta JS): "run" o "skip".
+pub fn page_filter_decide(mode: str, has_white: bool, w_hit: bool, has_black: bool, b_hit: bool) -> str {
+    if mode == "off" {
+        return "run".clone()
+    }
+    if mode == "black" {
+        if has_black && b_hit {
+            return "skip".clone()
+        }
+        return "run".clone()
+    }
+    if mode == "white" {
+        if has_white && !w_hit {
+            return "skip".clone()
+        }
+        return "run".clone()
+    }
+    if mode == "black+white" {
+        if (has_black && b_hit) || (has_white && !w_hit) {
+            return "skip".clone()
+        }
+        return "run".clone()
+    }
+    "run".clone()
+}
+
+// Compuerta JS para los scripts registrados. Campos (0x1f): mode | pageWhitelist | pageBlacklist.
+// Devuelve "" si el filtro no aplica; si aplica, declara `__sdPageSkip` (true = no ejecutar en esta página).
+// Uso en background.js:  gate + "\nif (!__sdPageSkip) {\n" + código + "\n}\n"
+pub fn page_filter_gate_js(input: str) -> str {
+    let mode = sc_pick(sc_field(input, 0), "off|black|white|black+white", "black")
+    let wl = sc_clean_list(sc_field(input, 1))
+    let bl = sc_clean_list(sc_field(input, 2))
+    let has_w = wl.len() > 0
+    let has_b = bl.len() > 0
+    if mode == "off" {
+        return "".clone()
+    }
+    if mode == "black" && !has_b {
+        return "".clone()
+    }
+    if mode == "white" && !has_w {
+        return "".clone()
+    }
+    if mode == "black+white" && !has_w && !has_b {
+        return "".clone()
+    }
+    let wparts = if has_w { sc_split(wl, '\n') } else { Vec.new<str>() }
+    let bparts = if has_b { sc_split(bl, '\n') } else { Vec.new<str>() }
+    let b = std.bytes.Bytes.new()
+    b.push_str("var __sdPageSkip=(function(u){var m='")
+    b.push_str(mode)
+    b.push_str("',w=")
+    push_json_string_array(mut b, wparts)
+    b.push_str(",b=")
+    push_json_string_array(mut b, bparts)
+    b.push_str(",g=function(p,u){p=String(p).toLowerCase();u=String(u).toLowerCase();var i=0,j=0,s=-1,k=0;while(j<u.length){if(i<p.length&&(p.charAt(i)==='?'||p.charAt(i)===u.charAt(j))){i++;j++;}else if(i<p.length&&p.charAt(i)==='*'){s=i++;k=j;}else if(s!==-1){i=s+1;j=++k;}else{return false;}}while(i<p.length&&p.charAt(i)==='*')i++;return i===p.length;}")
+    b.push_str(",h=function(l,u){for(var i=0;i<l.length;i++){var p=l[i];if(!p)continue;var r=/^\\/(.*)\\/([a-z]*)$/.exec(p);if(r&&r[1]!==''){try{if(new RegExp(r[1],r[2]).test(u))return true;}catch(e){}}else if(g(p,u))return true;}return false;}")
+    b.push_str(";var ww=w.length>0?h(w,u):false,bb=b.length>0?h(b,u):false;")
+    b.push_str("if(m==='black')return bb;if(m==='white')return w.length>0&&!ww;if(m==='black+white')return bb||(w.length>0&&!ww);return false;}")
+    b.push_str(")(String(location.href));")
+    b.to_str() ?? ""
+}
+
+// Campos (0x1f): mode | hasConnect | listed | hasNone | userAllow | userForbid
+// Salida: "allow" | "deny" | "ask"
+pub fn connect_decide_text(input: str) -> str {
+    let mode = sc_pick(sc_field(input, 0), "off|casual|ask|strict|paranoid", "ask")
+    let has_connect = sc_flag(sc_field(input, 1), false)
+    let listed = sc_flag(sc_field(input, 2), false)
+    let has_none = sc_flag(sc_field(input, 3), false)
+    let user_allow = sc_flag(sc_field(input, 4), false)
+    let user_forbid = sc_flag(sc_field(input, 5), false)
+    if user_forbid {
+        return "deny".clone()
+    }
+    if mode == "off" {
+        return "allow".clone()
+    }
+    if user_allow {
+        return "allow".clone()
+    }
+    if has_none {
+        return "deny".clone()
+    }
+    if listed {
+        if mode == "paranoid" {
+            return "ask".clone()
+        }
+        return "allow".clone()
+    }
+    if !has_connect {
+        if mode == "casual" {
+            return "allow".clone()
+        }
+        if mode == "strict" {
+            return "deny".clone()
+        }
+        return "ask".clone()
+    }
+    if mode == "strict" {
+        return "deny".clone()
+    }
+    "ask".clone()
+}
+
+// Campos (0x1f): action (list|set|delete) | cookieAccess (all|!httponly|off) | httpOnly
+// Salida: "allow" | "strip" (list: ocultar cookies HttpOnly) | "deny"
+pub fn cookie_access_text(input: str) -> str {
+    let action = lower_ascii(trim_str(sc_field(input, 0)))
+    let mode = sc_pick(sc_field(input, 1), "all|!httponly|off", "all")
+    let http_only = sc_flag(sc_field(input, 2), false)
+    if mode == "off" {
+        return "deny".clone()
+    }
+    if mode == "!httponly" {
+        if action == "list" {
+            return "strip".clone()
+        }
+        if http_only {
+            return "deny".clone()
+        }
+    }
+    "allow".clone()
+}
+
+// Campos (0x1f): sriMode | hasHash | remote (http/https)
+// Salida: "skip" (no validar) | "verify" (validar hash) | "require" (exigir hash) | "ok"
+pub fn sri_decision_text(input: str) -> str {
+    let mode = sc_pick(sc_field(input, 0), "ignore|supported|given|enforce", "supported")
+    let has_hash = sc_flag(sc_field(input, 1), false)
+    let remote = sc_flag(sc_field(input, 2), false)
+    if mode == "ignore" {
+        return "skip".clone()
+    }
+    if has_hash {
+        return "verify".clone()
+    }
+    if mode == "enforce" && remote {
+        return "require".clone()
+    }
+    "ok".clone()
+}
+
+test "seguridad: normaliza preferencias y listas de páginas" {
+    let u = ctl(0x1f)
+    let def = security_opts_json("")
+    assert find_sub(def, "\"pageFilterMode\":\"black\"", 0).is_some()
+    assert find_sub(def, "\"pageWhitelist\":\"\"", 0).is_some()
+    assert find_sub(def, "\"pageBlacklist\":\"\"", 0).is_some()
+    assert find_sub(def, "\"connectMode\":\"ask\"", 0).is_some()
+    assert find_sub(def, "\"cookieAccess\":\"all\"", 0).is_some()
+    assert find_sub(def, "\"sriMode\":\"supported\"", 0).is_some()
+    assert find_sub(def, "\"sandboxMode\":\"default\"", 0).is_some()
+    let cus = security_opts_json("white${u}  *ejemplo.com/*  \n\n*otro.com/*\n*ejemplo.com/*${u}*stripe.com*\n/bank\\.tld/${u}strict${u}!httponly${u}enforce${u}dom")
+    assert find_sub(cus, "\"pageFilterMode\":\"white\"", 0).is_some()
+    assert find_sub(cus, "\"pageWhitelist\":\"*ejemplo.com/*\\n*otro.com/*\"", 0).is_some()
+    assert find_sub(cus, "\"pageBlacklist\":\"*stripe.com*\\n/bank\\\\.tld/\"", 0).is_some()
+    assert find_sub(cus, "\"connectMode\":\"strict\"", 0).is_some()
+    assert find_sub(cus, "\"cookieAccess\":\"!httponly\"", 0).is_some()
+    assert find_sub(cus, "\"sriMode\":\"enforce\"", 0).is_some()
+    assert find_sub(cus, "\"sandboxMode\":\"dom\"", 0).is_some()
+    let bad = security_opts_json("nope${u}${u}${u}always${u}some${u}nope${u}weird")
+    assert find_sub(bad, "\"pageFilterMode\":\"black\"", 0).is_some()
+    assert find_sub(bad, "\"connectMode\":\"ask\"", 0).is_some()
+    assert find_sub(bad, "\"cookieAccess\":\"all\"", 0).is_some()
+    assert find_sub(bad, "\"sriMode\":\"supported\"", 0).is_some()
+    assert find_sub(bad, "\"sandboxMode\":\"default\"", 0).is_some()
+}
+
+test "seguridad: compuerta del filtro de página" {
+    let u = ctl(0x1f)
+    // Desactivado o listas vacías → sin compuerta
+    assert page_filter_gate_js("off${u}*a.com/*${u}*b.com/*") == ""
+    assert page_filter_gate_js("black${u}${u}${u}") == ""
+    assert page_filter_gate_js("white${u}${u}*b.com/*") == ""
+    assert page_filter_gate_js("black+white${u}${u}${u}") == ""
+    // Lista negra: incluye el modo, la lista y las funciones de coincidencia
+    let gb = page_filter_gate_js("black${u}${u}*example.org/*\n*stripe.com*\n/^https?:\\/\\/banco\\.tld\\//")
+    assert find_sub(gb, "var __sdPageSkip=(function(u){var m='black',w=[],b=[\"*example.org/*\",\"*stripe.com*\",\"/^https?:\\\\/\\\\/banco\\\\.tld\\\\//\"]", 0).is_some()
+    assert find_sub(gb, ")(String(location.href));", 0).is_some()
+    assert find_sub(gb, "new RegExp(r[1],r[2]).test(u)", 0).is_some()
+    assert find_sub(gb, "p.charAt(i)==='*'", 0).is_some()
+    // Lista blanca: incluye la lista blanca
+    let gw = page_filter_gate_js("white${u}https://bueno.com/*\n*permitido.com/*${u}")
+    assert find_sub(gw, "var m='white',w=[\"https://bueno.com/*\",\"*permitido.com/*\"],b=[]", 0).is_some()
+    // Ambos: incluye las dos listas
+    let gboth = page_filter_gate_js("black+white${u}*ok.com/*${u}*malo.com/*")
+    assert find_sub(gboth, "var m='black+white',w=[\"*ok.com/*\"],b=[\"*malo.com/*\"]", 0).is_some()
+    // Decisión (misma lógica que la compuerta)
+    assert page_filter_decide("off", true, false, true, true) == "run"
+    assert page_filter_decide("black", false, false, true, true) == "skip"
+    assert page_filter_decide("black", false, false, true, false) == "run"
+    assert page_filter_decide("black", true, true, false, false) == "run"
+    assert page_filter_decide("white", true, false, false, false) == "skip"
+    assert page_filter_decide("white", true, true, false, false) == "run"
+    assert page_filter_decide("white", false, false, false, false) == "run"
+    assert page_filter_decide("black+white", true, true, true, true) == "skip"
+    assert page_filter_decide("black+white", true, false, true, false) == "skip"
+    assert page_filter_decide("black+white", true, true, true, false) == "run"
+    assert page_filter_decide("black+white", true, true, false, false) == "run"
+}
+
+test "seguridad: verificar @connect" {
+    let u = ctl(0x1f)
+    // Sin @connect
+    assert connect_decide_text("ask${u}0${u}0${u}0${u}0${u}0") == "ask"
+    assert connect_decide_text("casual${u}0${u}0${u}0${u}0${u}0") == "allow"
+    assert connect_decide_text("strict${u}0${u}0${u}0${u}0${u}0") == "deny"
+    assert connect_decide_text("off${u}0${u}0${u}0${u}0${u}0") == "allow"
+    assert connect_decide_text("paranoid${u}0${u}0${u}0${u}0${u}0") == "ask"
+    // Con @connect y host listado
+    assert connect_decide_text("ask${u}1${u}1${u}0${u}0${u}0") == "allow"
+    assert connect_decide_text("strict${u}1${u}1${u}0${u}0${u}0") == "allow"
+    assert connect_decide_text("paranoid${u}1${u}1${u}0${u}0${u}0") == "ask"
+    assert connect_decide_text("off${u}1${u}0${u}0${u}0${u}0") == "allow"
+    // Host desconocido con @connect
+    assert connect_decide_text("ask${u}1${u}0${u}0${u}0${u}0") == "ask"
+    assert connect_decide_text("casual${u}1${u}0${u}0${u}0${u}0") == "ask"
+    assert connect_decide_text("strict${u}1${u}0${u}0${u}0${u}0") == "deny"
+    // @connect none → denegar
+    assert connect_decide_text("ask${u}1${u}1${u}1${u}0${u}0") == "deny"
+    // Permisos del usuario: permitir siempre gana (salvo prohibir); prohibir gana a todo
+    assert connect_decide_text("strict${u}1${u}0${u}0${u}1${u}0") == "allow"
+    assert connect_decide_text("paranoid${u}1${u}1${u}0${u}1${u}0") == "allow"
+    assert connect_decide_text("off${u}1${u}1${u}0${u}0${u}1") == "deny"
+    assert connect_decide_text("ask${u}1${u}1${u}0${u}1${u}1") == "deny"
+}
+
+test "seguridad: cookies y SRI" {
+    let u = ctl(0x1f)
+    assert cookie_access_text("list${u}all${u}0") == "allow"
+    assert cookie_access_text("list${u}all${u}1") == "allow"
+    assert cookie_access_text("list${u}!httponly${u}0") == "strip"
+    assert cookie_access_text("list${u}!httponly${u}1") == "strip"
+    assert cookie_access_text("set${u}!httponly${u}0") == "allow"
+    assert cookie_access_text("set${u}!httponly${u}1") == "deny"
+    assert cookie_access_text("delete${u}!httponly${u}1") == "deny"
+    assert cookie_access_text("delete${u}!httponly${u}0") == "allow"
+    assert cookie_access_text("list${u}off${u}0") == "deny"
+    assert cookie_access_text("set${u}off${u}0") == "deny"
+    assert cookie_access_text("set${u}nope${u}1") == "allow"
+
+    assert sri_decision_text("supported${u}0${u}1") == "ok"
+    assert sri_decision_text("supported${u}1${u}1") == "verify"
+    assert sri_decision_text("given${u}1${u}1") == "verify"
+    assert sri_decision_text("given${u}0${u}1") == "ok"
+    assert sri_decision_text("ignore${u}1${u}1") == "skip"
+    assert sri_decision_text("ignore${u}0${u}1") == "skip"
+    assert sri_decision_text("enforce${u}1${u}1") == "verify"
+    assert sri_decision_text("enforce${u}0${u}1") == "require"
+    assert sri_decision_text("enforce${u}0${u}0") == "ok"
+}
