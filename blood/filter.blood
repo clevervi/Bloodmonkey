@@ -1,0 +1,374 @@
+namespace scriptdeck;
+
+// Filtro, orden y presentación de la lista de scripts (Studio), en el núcleo Blood:
+//   - filter_sort_text: aplica búsqueda de texto, filtro (todos/activados/desactivados/con actualización),
+//     filtro por etiqueta y orden (nombre, actualización, activado, sitios, versión, tamaño, ejecuciones)
+//     en una sola llamada al WASM (antes se hacía con sort + localeCompare en JS en cada repintado).
+//   - row_info_json: calcula de una vez tamaño, tiempo relativo, insignias de Funciones y tipo de Sitio.
+//
+// Formato de filter_sort_text:
+//   opts = query \x1f filter \x1f sort \x1f dir \x1f tag \x1f now
+//   registros = id \x1f name \x1f description \x1f namespace \x1f tags(,) \x1f matches(,) \x1f enabled(0/1)
+//               \x1f hasUpdate(0/1) \x1f size \x1f version \x1f updatedAt \x1f sites \x1f runs
+//   entrada = opts + "\x1e" + registros unidos por "\x1e"
+//   salida  = ids permitidos, ordenados y separados por "\n"
+
+const FS_SEP: u8 = 0x1f
+const FS_REC: u8 = 0x1e
+
+fn fs_split(text: str, sep: u8) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        if i == text.len() || text.byte(i) == sep {
+            out.push(own(text[start..i]))
+            start = i + 1
+        }
+        i += 1
+    }
+    out
+}
+
+fn fs_field(rec: str, idx: u64) -> str {
+    let n: u64 = 0
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= rec.len() {
+        if i == rec.len() || rec.byte(i) == FS_SEP {
+            if n == idx {
+                return rec[start..i]
+            }
+            n += 1
+            start = i + 1
+        }
+        i += 1
+    }
+    ""
+}
+
+pub fn str_cmp_bytes(a: str, b: str) -> i64 {
+    let la = a.len()
+    let lb = b.len()
+    let n: u64 = if la < lb { la } else { lb }
+    let i: u64 = 0
+    while i < n {
+        let ca = a.byte(i)
+        let cb = b.byte(i)
+        if ca < cb {
+            return -1
+        }
+        if ca > cb {
+            return 1
+        }
+        i += 1
+    }
+    if la < lb {
+        return -1
+    }
+    if la > lb {
+        return 1
+    }
+    0
+}
+
+fn contains_sub(hay: str, needle: str) -> bool {
+    find_sub(hay, needle, 0).is_some()
+}
+
+fn list_has(items: str, want: str) -> bool {
+    if items.len() == 0 || want.len() == 0 {
+        return false
+    }
+    let i: u64 = 0
+    while i <= items.len() {
+        let e: u64 = match find_byte(items, ',', i) {
+            .Some(x) => x
+            .None => items.len()
+        }
+        let it = trim_str(items[i..e])
+        if lower_ascii(it) == want {
+            return true
+        }
+        if e >= items.len() {
+            break
+        }
+        i = e + 1
+    }
+    false
+}
+
+// Comparación entre dos registros según la clave de orden (siempre en sentido ascendente).
+fn record_cmp(a: str, b: str, key: str) -> i64 {
+    if key == "updated" {
+        let va = parse_u64(trim_str(fs_field(a, 10)))
+        let vb = parse_u64(trim_str(fs_field(b, 10)))
+        if va < vb {
+            return -1
+        }
+        if va > vb {
+            return 1
+        }
+        return 0
+    }
+    if key == "enabled" {
+        let ea = parse_u64(trim_str(fs_field(a, 6)))
+        let eb = parse_u64(trim_str(fs_field(b, 6)))
+        if ea < eb {
+            return -1
+        }
+        if ea > eb {
+            return 1
+        }
+        return 0
+    }
+    if key == "sites" {
+        let sa = parse_u64(trim_str(fs_field(a, 11)))
+        let sb = parse_u64(trim_str(fs_field(b, 11)))
+        if sa < sb {
+            return -1
+        }
+        if sa > sb {
+            return 1
+        }
+        return 0
+    }
+    if key == "size" {
+        let za = parse_u64(trim_str(fs_field(a, 8)))
+        let zb = parse_u64(trim_str(fs_field(b, 8)))
+        if za < zb {
+            return -1
+        }
+        if za > zb {
+            return 1
+        }
+        return 0
+    }
+    if key == "runs" {
+        let ra = parse_u64(trim_str(fs_field(a, 12)))
+        let rb = parse_u64(trim_str(fs_field(b, 12)))
+        if ra < rb {
+            return -1
+        }
+        if ra > rb {
+            return 1
+        }
+        return 0
+    }
+    if key == "version" {
+        let va = trim_str(fs_field(a, 9))
+        let vb = trim_str(fs_field(b, 9))
+        return version_cmp(va, vb).to_i64()
+    }
+    let na = lower_ascii(trim_str(fs_field(a, 1)))
+    let nb = lower_ascii(trim_str(fs_field(b, 1)))
+    str_cmp_bytes(na, nb)
+}
+
+fn record_matches_query(rec: str, q: str) -> bool {
+    if q.len() == 0 {
+        return true
+    }
+    let b = std.bytes.Bytes.new()
+    b.push_str(lower_ascii(trim_str(fs_field(rec, 1))))
+    b.push_byte(' ')
+    b.push_str(lower_ascii(trim_str(fs_field(rec, 2))))
+    b.push_byte(' ')
+    b.push_str(lower_ascii(trim_str(fs_field(rec, 3))))
+    b.push_byte(' ')
+    b.push_str(lower_ascii(trim_str(fs_field(rec, 4))))
+    b.push_byte(' ')
+    b.push_str(lower_ascii(trim_str(fs_field(rec, 5))))
+    let hay = b.to_str() ?? ""
+    contains_sub(hay, q)
+}
+
+pub fn filter_sort_text(input: str) -> str {
+    let parts = fs_split(input, FS_REC)
+    if parts.len() == 0 {
+        return "".clone()
+    }
+    let opts = parts[0]
+    let query = lower_ascii(trim_str(fs_field(opts, 0)))
+    let filter = trim_str(fs_field(opts, 1))
+    let sort = trim_str(fs_field(opts, 2))
+    let dir_raw = trim_str(fs_field(opts, 3))
+    let desc: bool = dir_raw.len() > 0 && dir_raw.byte(0) == '-'
+    let tag = lower_ascii(trim_str(fs_field(opts, 4)))
+
+    // 1) filtrar
+    let kept = Vec.new<str>()
+    let k: u64 = 1
+    while k < parts.len() {
+        let rec = parts[k]
+        k += 1
+        if rec.len() == 0 {
+            continue
+        }
+        let enabled = trim_str(fs_field(rec, 6)) == "1"
+        let has_upd = trim_str(fs_field(rec, 7)) == "1"
+        let ok: bool = true
+        if filter == "on" && !enabled {
+            ok = false
+        }
+        if filter == "off" && enabled {
+            ok = false
+        }
+        if filter == "updates" && !has_upd {
+            ok = false
+        }
+        if ok && tag.len() > 0 && !list_has(trim_str(fs_field(rec, 4)), tag) {
+            ok = false
+        }
+        if ok && !record_matches_query(rec, query) {
+            ok = false
+        }
+        if ok {
+            kept.push(own(rec))
+        }
+    }
+
+    // 2) ordenar (selección estable: en empate gana el que estaba antes)
+    let n = kept.len()
+    let used = Vec.new<u64>()
+    let z: u64 = 0
+    while z < n {
+        used.push(0)
+        z += 1
+    }
+    let out = Vec.new<str>()
+    let pos: u64 = 0
+    while pos < n {
+        let best: u64 = n
+        let j: u64 = 0
+        while j < n {
+            if used[j] == 0 {
+                if best == n {
+                    best = j
+                } else {
+                    let c = record_cmp(kept[j], kept[best], sort)
+                    if !desc {
+                        if c < 0 {
+                            best = j
+                        }
+                    } else {
+                        if c > 0 {
+                            best = j
+                        }
+                    }
+                }
+            }
+            j += 1
+        }
+        if best >= n {
+            break
+        }
+        used[best] = 1
+        out.push(own(trim_str(fs_field(kept[best], 0))))
+        pos += 1
+    }
+    let b = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < out.len() {
+        if i > 0 {
+            b.push_byte('\n')
+        }
+        b.push_str(out[i])
+        i += 1
+    }
+    b.to_str() ?? ""
+}
+
+fn push_fixed2(mut b: std.bytes.Bytes, hundredths: u64) {
+    b.push_u64(hundredths / 100)
+    b.push_byte('.')
+    let rem = hundredths % 100
+    if rem < 10 {
+        b.push_byte('0')
+    }
+    b.push_u64(rem)
+}
+
+// Tamaño legible: "611 B", "1.50 KB", "2.25 MB".
+pub fn fmt_size_text(size: u64) -> str {
+    let b = std.bytes.Bytes.new()
+    if size == 0 {
+        return "—".clone()
+    }
+    if size < 1024 {
+        b.push_u64(size)
+        b.push_str(" B")
+    } else if size < 1024 * 1024 {
+        push_fixed2(mut b, (size * 100 + 512) / 1024)
+        b.push_str(" KB")
+    } else {
+        push_fixed2(mut b, (size * 100 + 524288) / (1024 * 1024))
+        b.push_str(" MB")
+    }
+    b.to_str() ?? ""
+}
+
+// Entrada: now \x1f size \x1f updatedAt \x1f grants(líneas) \x1f matches(líneas)
+// Salida JSON: {"size":"476 B","time":"1 min","badges":["lock","db"],"site":"https"}
+pub fn row_info_json(input: str) -> str {
+    let f = fs_split(input, FS_SEP)
+    let now_ms = parse_u64(trim_str(if f.len() > 0 { f[0] } else { "" }))
+    let size = parse_u64(trim_str(if f.len() > 1 { f[1] } else { "" }))
+    let updated = parse_u64(trim_str(if f.len() > 2 { f[2] } else { "" }))
+    let grants = if f.len() > 3 { f[3] } else { "" }
+    let matches = if f.len() > 4 { f[4] } else { "" }
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_kv_str(mut b, "size", fmt_size_text(size))
+    b.push_byte(',')
+    push_kv_str(mut b, "time", rel_time(now_ms, updated))
+    b.push_byte(',')
+    let badges = func_badges_list(grants)
+    push_kv_string_array(mut b, "badges", badges)
+    b.push_byte(',')
+    push_kv_str(mut b, "site", site_kind_text(matches))
+    b.push_byte('}')
+    b.to_str() ?? "{}"
+}
+
+fn ctl(c: u8) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(c)
+    b.to_str() ?? ""
+}
+
+test "filter_sort_text filtra, busca y ordena" {
+    let u = ctl(0x1f)
+    let r = ctl(0x1e)
+    let r1 = "a${u}Zeta Tool${u}z${u}ns${u}utilidades${u}https://z.example/*${u}1${u}0${u}300${u}1.2.0${u}100${u}1${u}5"
+    let r2 = "b${u}Alfa Tool${u}a${u}ns${u}productividad, twitch${u}https://a.example/*${u}0${u}1${u}200${u}1.10.0${u}300${u}2${u}0"
+    let r3 = "c${u}Mid Tool${u}m${u}ns${u}${u}https://m.example/*${u}1${u}1${u}100${u}2.0.0${u}200${u}3${u}9"
+    let body = "${r1}${r}${r2}${r}${r3}"
+    let o_all = "${u}all${u}name${u}1${u}${u}0"
+    assert filter_sort_text("${o_all}${r}${body}") == "b\nc\na"
+    assert filter_sort_text("${u}on${u}name${u}1${u}${u}0${r}${body}") == "c\na"
+    assert filter_sort_text("${u}off${u}name${u}1${u}${u}0${r}${body}") == "b"
+    assert filter_sort_text("${u}updates${u}name${u}1${u}${u}0${r}${body}") == "b\nc"
+    assert filter_sort_text("twitch${u}all${u}name${u}1${u}${u}0${r}${body}") == "b"
+    assert filter_sort_text("${u}all${u}name${u}1${u}twitch${u}0${r}${body}") == "b"
+    assert filter_sort_text("${u}all${u}name${u}-1${u}${u}0${r}${body}") == "a\nc\nb"
+    assert filter_sort_text("${u}all${u}version${u}1${u}${u}0${r}${body}") == "a\nb\nc"
+    assert filter_sort_text("${u}all${u}size${u}1${u}${u}0${r}${body}") == "c\nb\na"
+    assert filter_sort_text("${u}all${u}sites${u}1${u}${u}0${r}${body}") == "a\nb\nc"
+    assert filter_sort_text("${u}all${u}runs${u}1${u}${u}0${r}${body}") == "b\na\nc"
+    assert filter_sort_text("${u}all${u}updated${u}1${u}${u}0${r}${body}") == "a\nc\nb"
+    assert filter_sort_text("${u}all${u}enabled${u}-1${u}${u}0${r}${body}") == "a\nc\nb"
+    assert filter_sort_text("noexiste${u}all${u}name${u}1${u}${u}0${r}${body}") == ""
+}
+
+test "fmt_size_text y row_info_json" {
+    let u = ctl(0x1f)
+    assert fmt_size_text(0) == "—"
+    assert fmt_size_text(611) == "611 B"
+    assert fmt_size_text(1536) == "1.50 KB"
+    assert fmt_size_text(2359296) == "2.25 MB"
+    let out = row_info_json("1000000000000${u}476${u}999999940000${u}GM_getValue\nGM_setValue${u}https://github.com/*")
+    assert out == "{\"size\":\"476 B\",\"time\":\"1 min\",\"badges\":[\"lock\",\"db\"],\"site\":\"https\"}"
+    let out2 = row_info_json("1000000000000${u}0${u}0${u}${u}<all_urls>")
+    assert out2 == "{\"size\":\"—\",\"time\":\"—\",\"badges\":[\"lock\",\"star\"],\"site\":\"all\"}"
+}

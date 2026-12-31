@@ -476,3 +476,12 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **Instalación** oscura estilo Tampermonkey (cabecera ámbar, pestaña Instalar, tabla de metadatos, aviso, Código fuente, Instalar/Cancelar) y **bot Tam** con burbuja y mascota.
 - **Blood 2.4.0**: `blood/ui.blood` con `OP_REL_TIME`, `OP_FUNC_BADGES`, `OP_SITE_KIND` (`relTime`, `funcBadges`, `siteKind` en `core.js`).
 - Pruebas: Blood 48/48; `validate.mjs` 365; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21) y UI 2.16 (20) en verde.
+
+
+## Actualización 2.19.0 — rendimiento y mejoras sobre Tampermonkey (Blood 2.5.0)
+
+- **Blood 2.5.0**: nuevo `blood/filter.blood` con `OP_FILTER_SORT` (18) y `OP_ROW_INFO` (19); `core.js` expone `filterSort` y `rowInfo` (con respaldo JS).
+  - `filterSort`: búsqueda de texto + filtro de estado + filtro por etiqueta + orden (nombre, actualización, habilitado, sitios, versión, tamaño, ejecuciones) en una llamada al WASM, con selección estable.
+  - `rowInfo`: tamaño, tiempo relativo, insignias de Funciones y tipo de Sitio en una sola llamada por fila.
+- **Studio**: `filteredScripts()` y `renderList()` delegan en Blood; nuevo selector de etiquetas `#filterTag`, orden «Más ejecutados», atajo Ctrl+K / Ctrl+P y Escape para limpiar la búsqueda; corregido el `id` duplicado del botón de extensiones en Utilidades (`openExtensions2`).
+- Pruebas: Blood 50/50; `validate.mjs` 369; nueva UI 2.19 (14); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15 y UI 2.16 en verde.

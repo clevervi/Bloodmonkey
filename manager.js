@@ -84,6 +84,8 @@ body {
   const pausedBarEl = $('pausedBar');
   const resumeScriptsBtn = $('resumeScriptsBtn');
   const openExtensionsBtn = $('openExtensions');
+  const openExtensions2Btn = $('openExtensions2');
+  const filterTagSelect = $('filterTag');
   const copyInstructionsBtn = $('copyInstructions');
   const retryApiBtn = $('retryApi');
   const connectPromptsEl = $('connectPrompts');
@@ -674,26 +676,68 @@ body {
     return (info.total || 0) + (info.wildcard ? 1 : 0);
   }
 
-  function filteredScripts() {
-    const q = String(searchInput.value || '').trim().toLowerCase();
-    const filter = filterSelect.value;
-    const sort = sortSelect.value;
+  // Registros planos para el filtro/orden del núcleo Blood (OP_FILTER_SORT).
+  function scriptRecords() {
     const updIds = new Set(updates.map((u) => u.id));
-    let list = scripts.slice();
-    if (filter === 'on') list = list.filter((s) => s.enabled);
-    else if (filter === 'off') list = list.filter((s) => !s.enabled);
-    else if (filter === 'updates') list = list.filter((s) => updIds.has(s.id));
-    if (q) {
-      list = list.filter((s) => (s.name + ' ' + (s.description || '') + ' ' + (s.namespace || '') + ' ' + (s.matches || []).join(' ')).toLowerCase().indexOf(q) !== -1);
+    return scripts.map((s) => ({
+      id: s.id,
+      name: s.name || '',
+      description: s.description || '',
+      namespace: s.namespace || '',
+      tags: (Array.isArray(s.tags) ? s.tags : []).join(','),
+      matches: [].concat(s.matches || [], s.includes || []).join(','),
+      enabled: !!s.enabled,
+      hasUpdate: updIds.has(s.id),
+      size: Number(s.size) || 0,
+      version: s.version || '',
+      updatedAt: Number(s.updatedAt) || 0,
+      sites: siteCount(s),
+      runs: (stats[s.id] && stats[s.id].runs) || 0
+    }));
+  }
+
+  // Filtro (texto, estado, actualizaciones, etiqueta) y orden: una sola llamada al WASM (Blood 2.5+).
+  function filteredScripts() {
+    const records = scriptRecords();
+    if (Core && typeof Core.filterSort === 'function') {
+      const ids = Core.filterSort(records, {
+        query: searchInput.value || '',
+        filter: filterSelect.value,
+        sort: sortSelect.value,
+        dir: sortDir,
+        tag: filterTagSelect ? filterTagSelect.value : '',
+        now: Date.now()
+      });
+      const byId = new Map(scripts.map((s) => [s.id, s]));
+      return (ids || []).map((id) => byId.get(id)).filter(Boolean);
     }
-    const byName = (a, b) => String(a.name).localeCompare(String(b.name));
-    if (sort === 'updated') list.sort((a, b) => ((b.updatedAt || 0) - (a.updatedAt || 0)) * sortDir || byName(a, b));
-    else if (sort === 'enabled') list.sort((a, b) => (Number(!!b.enabled) - Number(!!a.enabled)) * sortDir || byName(a, b));
-    else if (sort === 'sites') list.sort((a, b) => (siteCount(a) - siteCount(b)) * sortDir || byName(a, b));
-    else if (sort === 'version') list.sort((a, b) => cmpVersion(a.version, b.version) * sortDir || byName(a, b));
-    else if (sort === 'size') list.sort((a, b) => ((Number(a.size) || 0) - (Number(b.size) || 0)) * sortDir || byName(a, b));
-    else list.sort((a, b) => byName(a, b) * sortDir);
-    return list;
+    return scripts.slice();
+  }
+
+  // Rellena el selector de etiquetas de la barra de filtro con todas las etiquetas de los scripts.
+  function renderFilterTags() {
+    if (!filterTagSelect) return;
+    const cur = filterTagSelect.value;
+    const tags = [];
+    for (const s of scripts) {
+      for (const tg of Array.isArray(s.tags) ? s.tags : []) {
+        const v = String(tg || '').trim();
+        if (v && tags.indexOf(v) === -1) tags.push(v);
+      }
+    }
+    tags.sort((a, b) => a.localeCompare(b));
+    filterTagSelect.textContent = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = 'Todas las etiquetas';
+    filterTagSelect.append(all);
+    for (const tg of tags) {
+      const o = document.createElement('option');
+      o.value = tg;
+      o.textContent = '#' + tg;
+      filterTagSelect.append(o);
+    }
+    filterTagSelect.value = tags.indexOf(cur) !== -1 ? cur : '';
   }
 
   function updateListChrome() {
@@ -1144,6 +1188,20 @@ body {
     return 'none';
   }
 
+  // Presentación de una fila (tamaño, tiempo relativo, insignias de Funciones y tipo de Sitio) en una
+  // sola llamada al WASM (OP_ROW_INFO, Blood 2.5+), con respaldo JS.
+  function rowInfoFor(s, now) {
+    if (Core && typeof Core.rowInfo === 'function') {
+      try {
+        const o = Core.rowInfo(s, now);
+        if (o && o.size) return o;
+      } catch (_) {
+        /* respaldo */
+      }
+    }
+    return { size: fmtSize(s.size), time: relTimeText(s.updatedAt), badges: funcBadgesFor(s), site: siteKindFor(s) };
+  }
+
   function renderList() {
     scriptListEl.textContent = '';
     countBadgeEl.textContent = String(scripts.length);
@@ -1181,6 +1239,7 @@ body {
       return;
     }
     const updIds = new Map(updates.map((u) => [u.id, u]));
+    const nowMs = Date.now();
     const badgeTitle = {
       lock: 'Script aislado y seguro',
       star: 'No usa APIs GM (@grant none)',
@@ -1310,12 +1369,14 @@ body {
       });
       main.append(meta);
 
+      const rinfo = rowInfoFor(s, nowMs);
+
       // Columna «Sitios»: favicons-enlace por host (con globo/candado si aplica a toda la web o no hay host)
       let sitesCell = renderSitesStrip(s);
       if (!sitesCell) {
         sitesCell = document.createElement('div');
         sitesCell.className = 'script-sites';
-        const kind = siteKindFor(s);
+        const kind = rinfo.site || 'none';
         const ic = document.createElement('span');
         ic.className = 'site-kind ' + (kind === 'all' ? 'site-kind-all' : kind === 'https' ? 'site-kind-lock' : 'site-kind-none');
         ic.innerHTML = kind === 'all' ? TM_ICONS.globe : TM_ICONS.lock;
@@ -1330,13 +1391,13 @@ body {
 
       const sizeCell = document.createElement('span');
       sizeCell.className = 'script-size';
-      sizeCell.textContent = fmtSize(s.size);
+      sizeCell.textContent = rinfo.size;
       sizeCell.title = (Number(s.size) || 0) + ' bytes de código';
 
       // Columna «Funciones»: insignias calculadas en Blood (candado, estrella, monedas…) + capacidades extra en tooltip
       const funcCell = document.createElement('div');
       funcCell.className = 'script-func';
-      for (const b of funcBadgesFor(s)) {
+      for (const b of rinfo.badges || ['lock']) {
         const f = document.createElement('span');
         f.className = 'feat feat-badge feat-' + b;
         f.dataset.badge = b;
@@ -1388,7 +1449,7 @@ body {
       // Columna «Última actualización»: tiempo relativo estilo Tampermonkey («0 min», «9 min», «2 h»…)
       const updatedCell = document.createElement('div');
       updatedCell.className = 'script-item-updated';
-      updatedCell.textContent = relTimeText(s.updatedAt);
+      updatedCell.textContent = rinfo.time;
       if (s.updatedAt) updatedCell.title = new Date(s.updatedAt).toLocaleString();
 
       // Fila compacta como Tampermonkey: descripción y metadatos en el tooltip
@@ -2455,6 +2516,7 @@ body {
     renderBanner();
     renderConnectPrompts();
     renderUpdatesBar();
+    renderFilterTags();
     renderList();
     renderEditorTab();
     renderTrash();
@@ -2482,13 +2544,15 @@ body {
     if (window.confirm('Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?')) chrome.runtime.reload();
   });
 
-  openExtensionsBtn.addEventListener('click', async () => {
+  const openExtensionsPage = async () => {
     try {
       await chrome.tabs.create({ url: extPageUrl() });
     } catch (_) {
       /* noop */
     }
-  });
+  };
+  openExtensionsBtn.addEventListener('click', openExtensionsPage);
+  if (openExtensions2Btn) openExtensions2Btn.addEventListener('click', openExtensionsPage);
 
   copyInstructionsBtn.addEventListener('click', async () => {
     try {
@@ -2542,6 +2606,33 @@ body {
     });
   }
   filterSelect.addEventListener('change', renderList);
+  if (filterTagSelect) filterTagSelect.addEventListener('change', renderList);
+  if (searchInput) {
+    searchInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && searchInput.value) {
+        ev.preventDefault();
+        searchInput.value = '';
+        renderList();
+      }
+    });
+  }
+  // Atajo rápido (mejora sobre Tampermonkey): Ctrl+K / Ctrl+P abre el filtro y enfoca la búsqueda.
+  document.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && (ev.key === 'k' || ev.key === 'K' || ev.key === 'p' || ev.key === 'P')) {
+      const ae = document.activeElement;
+      if (ae && ae.closest && ae.closest('.CodeMirror')) return;
+      ev.preventDefault();
+      if (activeView !== 'installed') showView('installed');
+      if (detailOpen) {
+        closeEditor();
+        if (detailOpen) return;
+      }
+      const bar = document.getElementById('filterBar');
+      if (bar) bar.hidden = false;
+      searchInput.focus();
+      searchInput.select();
+    }
+  });
 
   newScriptTopBtn.addEventListener('click', () => newDraft(defaultTemplate(), 'javascript'));
   const topImport = () => {

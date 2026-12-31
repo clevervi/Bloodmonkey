@@ -26,6 +26,8 @@
     REL_TIME: 15,
     FUNC_BADGES: 16,
     SITE_KIND: 17,
+    FILTER_SORT: 18,
+    ROW_INFO: 19,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -332,6 +334,98 @@
     return raw === null || raw === '' ? 'none' : raw;
   }
 
+  // --- Filtro/orden de la lista y presentación de filas (núcleo Blood 2.5+) ---
+  var FS = '\x1f';
+  var RS = '\x1e';
+
+  function filterSortFallback(records, opts) {
+    var o = opts || {};
+    var q = String(o.query || '').trim().toLowerCase();
+    var filter = o.filter || 'all';
+    var sort = o.sort || 'name';
+    var dir = o.dir < 0 ? -1 : 1;
+    var tag = String(o.tag || '').trim().toLowerCase();
+    var list = (records || []).filter(function (r) {
+      if (filter === 'on' && !r.enabled) return false;
+      if (filter === 'off' && r.enabled) return false;
+      if (filter === 'updates' && !r.hasUpdate) return false;
+      if (tag) {
+        var tags = String(r.tags || '').toLowerCase().split(',').map(function (x) { return x.trim(); });
+        if (tags.indexOf(tag) === -1) return false;
+      }
+      if (q) {
+        var hay = [r.name, r.description, r.namespace, r.tags, r.matches].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    // Igual que la tabla de Tampermonkey: «Última actualización» y «Habilitado» con dir=1 muestran
+    // primero lo más reciente / lo activado (se invierte el sentido del comparador ascendente).
+    var eff = (sort === 'updated' || sort === 'enabled') ? -dir : dir;
+    var cmp = function (a, b) {
+      var c = 0;
+      if (sort === 'updated') c = (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0);
+      else if (sort === 'enabled') c = (a.enabled ? 1 : 0) - (b.enabled ? 1 : 0);
+      else if (sort === 'sites') c = (Number(a.sites) || 0) - (Number(b.sites) || 0);
+      else if (sort === 'size') c = (Number(a.size) || 0) - (Number(b.size) || 0);
+      else if (sort === 'runs') c = (Number(a.runs) || 0) - (Number(b.runs) || 0);
+      else if (sort === 'version') c = versionCmp(a.version, b.version);
+      else {
+        var na = String(a.name || '').toLowerCase();
+        var nb = String(b.name || '').toLowerCase();
+        c = na < nb ? -1 : na > nb ? 1 : 0;
+      }
+      return c * eff;
+    };
+    return list.slice().sort(cmp).map(function (r) { return r.id; });
+  }
+
+  // Filtra (texto, estado, actualizaciones, etiqueta) y ordena en el WASM.
+  // records: [{ id, name, description, namespace, tags, matches, enabled, hasUpdate, size, version, updatedAt, sites, runs }]
+  // opts: { query, filter, sort, dir, tag, now } -> [ids]
+  function filterSort(records, opts) {
+    var list = Array.isArray(records) ? records : [];
+    var o = opts || {};
+    if (!ex) return filterSortFallback(list, o);
+    var clean = function (v) { return String(v == null ? '' : v).replace(/[\x1e\x1f]/g, ' '); };
+    var sortKey = o.sort || 'name';
+    var dir = o.dir < 0 ? -1 : 1;
+    if (sortKey === 'updated' || sortKey === 'enabled') dir = -dir;
+    var head = [clean(o.query), clean(o.filter || 'all'), clean(sortKey), dir < 0 ? '-1' : '1', clean(o.tag), clean(o.now || 0)].join(FS);
+    var rows = list.map(function (r) {
+      return [r.id, r.name, r.description, r.namespace, r.tags, r.matches, r.enabled ? '1' : '0', r.hasUpdate ? '1' : '0', Number(r.size) || 0, r.version, Number(r.updatedAt) || 0, Number(r.sites) || 0, Number(r.runs) || 0].map(clean).join(FS);
+    });
+    var raw = call(OP.FILTER_SORT, head + RS + rows.join(RS));
+    if (raw === null) return filterSortFallback(list, o);
+    return raw ? raw.split('\n') : [];
+  }
+
+  function sizeFallback(n) {
+    var v = Number(n) || 0;
+    if (!v) return '—';
+    if (v < 1024) return v + ' B';
+    if (v < 1024 * 1024) return (v / 1024).toFixed(2) + ' KB';
+    return (v / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  // Presentación de una fila en una sola llamada al WASM: { size, time, badges, site }.
+  function rowInfo(script, nowMs) {
+    var s = script || {};
+    var now = Number(nowMs) || Date.now();
+    var fb = function () { return { size: sizeFallback(s.size), time: relTimeFallback(now, s.updatedAt), badges: funcBadges(s.grants), site: siteKind(s.matches) }; };
+    if (!ex) return fb();
+    var grants = (s.grants || []).map(String).join('\n');
+    var matches = (s.matches || []).map(String).join('\n');
+    var raw = call(OP.ROW_INFO, [String(now), String(Number(s.size) || 0), String(Number(s.updatedAt) || 0), grants, matches].join(FS));
+    if (raw === null) return fb();
+    try {
+      var o = JSON.parse(raw);
+      return { size: o.size || sizeFallback(s.size), time: o.time || '—', badges: Array.isArray(o.badges) ? o.badges : ['lock'], site: o.site || 'none' };
+    } catch (_) {
+      return fb();
+    }
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -505,6 +599,8 @@
     relTime: relTime,
     funcBadges: funcBadges,
     siteKind: siteKind,
+    filterSort: filterSort,
+    rowInfo: rowInfo,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

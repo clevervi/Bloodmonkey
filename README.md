@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.18
+# Tampermonkey (Bloodmonkey) 2.19
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,19 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.19: más rápido y con mejoras sobre Tampermonkey (filtro/orden y filas en Blood 2.5.0)
+
+- **Núcleo Blood 2.5.0** (`wasm/core.wasm` recompilado, 50 tests): nuevo `blood/filter.blood` con dos operaciones nuevas expuestas en `core.js`:
+  - `OP_FILTER_SORT` (18) → `Core.filterSort(records, opts)`: aplica en una sola llamada al WASM la búsqueda de texto (nombre, descripción, namespace, etiquetas y patrones), el filtro de estado (todos/activados/desactivados/con actualización), el **filtro por etiqueta** y el orden (nombre, actualización, habilitado, sitios, versión, tamaño y **ejecuciones**), con selección estable. Antes se hacía con `filter` + `sort` + `localeCompare` en JS en cada repintado.
+  - `OP_ROW_INFO` (19) → `Core.rowInfo(script, now)`: calcula de una vez tamaño legible (`476 B`, `1.50 KB`), tiempo relativo (`1 min`), insignias de Funciones (`lock`, `star`, `db`, `net`) y tipo de Sitio (`all`, `https`, `mixed`, `none`). El Studio pasa de 3 llamadas al WASM por fila a 1.
+  - Respaldo JS equivalente en `core.js` si el WASM no está disponible.
+- **Mejoras sobre Tampermonkey en la lista**:
+  - Selector **«Todas las etiquetas»** en la barra de filtro (filtra por `#tag` de cabecera o propias).
+  - Nuevo orden **«Más ejecutados»** (estadísticas de ejecución).
+  - Atajo **Ctrl+K / Ctrl+P** para abrir Userscripts instalados, desplegar el filtro y enfocar la búsqueda; **Escape** limpia la búsqueda.
+- **Corrección**: el botón «Abrir página de extensiones» de Utilidades tenía un `id` duplicado con el del banner y no hacía nada; ahora usa `openExtensions2` y abre la página de extensiones.
+- Pruebas: `blood check` + **50** tests Blood; `validate.mjs` **369**; nueva prueba UI 2.19 (**14**); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21) y UI 2.16 (20) en verde.
 
 ## Bloodmonkey 2.18: clon 1:1 de la interfaz de Tampermonkey 5.5.1 (marca Tampermonkey) y presentación en Blood 2.4.0
 

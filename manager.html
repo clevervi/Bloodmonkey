@@ -99,7 +99,7 @@
           <div id="filterBar" class="list-toolbar" hidden>
             <div class="search-box">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <input id="searchInput" type="search" placeholder="Buscar scripts…" autocomplete="off" spellcheck="false" />
+              <input id="searchInput" type="search" placeholder="Buscar scripts… (Ctrl+K)" autocomplete="off" spellcheck="false" />
             </div>
             <select id="sortSelect" class="tm-select" title="Ordenar">
               <option value="name">Nombre (A–Z)</option>
@@ -108,12 +108,16 @@
               <option value="sites">Número de sitios</option>
               <option value="version">Versión</option>
               <option value="size">Tamaño</option>
+              <option value="runs">Más ejecutados</option>
             </select>
             <select id="filterSelect" class="tm-select" title="Filtrar">
               <option value="all">Todos</option>
               <option value="on">Activados</option>
               <option value="off">Desactivados</option>
               <option value="updates">Con actualización</option>
+            </select>
+            <select id="filterTag" class="tm-select" title="Filtrar por etiqueta" aria-label="Filtrar por etiqueta">
+              <option value="">Todas las etiquetas</option>
             </select>
             <div class="toolbar-spacer"></div>
             <button id="importTop" class="btn btn-ghost" type="button">Importar archivos…</button>
@@ -530,7 +534,7 @@
             <div class="sf-actions util-actions">
               <button id="newScript" class="btn" type="button">Nuevo userscript</button>
               <button id="checkUpdates" class="btn" type="button">Buscar actualizaciones ahora</button>
-              <button id="openExtensions" class="btn" type="button">Abrir página de extensiones</button>
+              <button id="openExtensions2" class="btn" type="button">Abrir página de extensiones</button>
             </div>
           </div>
         </div>

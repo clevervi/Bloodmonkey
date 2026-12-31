@@ -63,7 +63,7 @@ fn grant_is_net(g: str) -> bool {
 
 // Insignias de «Funciones» a partir de las líneas de @grant.
 // Salida JSON: ["lock","star"] (sin permisos), ["lock","db"] (almacenamiento GM), ["lock","db","net"], ["lock"]...
-pub fn func_badges_text(input: str) -> str {
+pub fn func_badges_list(input: str) -> Vec<str> {
     let any_grant: bool = false
     let has_db: bool = false
     let has_net: bool = false
@@ -99,8 +99,12 @@ pub fn func_badges_text(input: str) -> str {
     if has_net {
         out.push("net".clone())
     }
+    out
+}
+
+pub fn func_badges_text(input: str) -> str {
     let b = std.bytes.Bytes.new()
-    push_json_string_array(mut b, out)
+    push_json_string_array(mut b, func_badges_list(input))
     b.to_str() ?? "[]"
 }
 
