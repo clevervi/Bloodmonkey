@@ -20,10 +20,21 @@
   const GRANTS = new Set(
     (Array.isArray(META.grants) ? META.grants : []).map(normalizeGrantName)
   );
+  const STORAGE_GRANTS = [
+    'GM_getValue',
+    'GM_setValue',
+    'GM_deleteValue',
+    'GM_listValues',
+    'GM_addValueChangeListener',
+    'GM_removeValueChangeListener'
+  ];
   const ALLOW = {
     xhr: GRANTS.has(normalizeGrantName('GM_xmlhttpRequest')),
     download: GRANTS.has(normalizeGrantName('GM_download')),
-    openInTab: GRANTS.has(normalizeGrantName('GM_openInTab'))
+    openInTab: GRANTS.has(normalizeGrantName('GM_openInTab')),
+    gmGetAll: STORAGE_GRANTS.some((name) => GRANTS.has(normalizeGrantName(name))),
+    gmSet: GRANTS.has(normalizeGrantName('GM_setValue')),
+    gmDelete: GRANTS.has(normalizeGrantName('GM_deleteValue'))
   };
 
   function announceReady() {
@@ -187,6 +198,56 @@
     );
   }
 
+  function sanitizeStorageValue(value) {
+    try {
+      const json = JSON.stringify(value);
+      if (json === undefined || json.length > 512 * 1024) return { ok: false };
+      return { ok: true, value: JSON.parse(json) };
+    } catch (_) {
+      return { ok: false };
+    }
+  }
+
+  function replyStorage(id, res) {
+    const payload = res && typeof res === 'object' ? res : { ok: false, error: 'no_response' };
+    postResult(Object.assign({ type: 'SD_GM_RESULT', id }, payload));
+  }
+
+  function handleStorage(msg) {
+    if (!isId(msg.id)) return;
+    const failed = (error) => postResult({ type: 'SD_GM_RESULT', id: msg.id, ok: false, error });
+
+    if (msg.type === 'SD_GM_GET_ALL') {
+      if (!ALLOW.gmGetAll) return failed('forbidden');
+      forward({ type: 'SD_GM_GET_ALL', scriptId: META.id }).then(
+        (res) => replyStorage(msg.id, res),
+        (err) => failed(String((err && err.message) || err))
+      );
+      return;
+    }
+
+    if (msg.type === 'SD_GM_SET') {
+      if (!ALLOW.gmSet) return failed('forbidden');
+      if (typeof msg.key !== 'string' || !msg.key || msg.key.length > 512) return failed('invalid_key');
+      const clean = sanitizeStorageValue(msg.value);
+      if (!clean.ok) return failed('invalid_value');
+      forward({ type: 'SD_GM_SET', scriptId: META.id, key: msg.key, value: clean.value }).then(
+        (res) => replyStorage(msg.id, res),
+        (err) => failed(String((err && err.message) || err))
+      );
+      return;
+    }
+
+    if (msg.type === 'SD_GM_DELETE') {
+      if (!ALLOW.gmDelete) return failed('forbidden');
+      if (typeof msg.key !== 'string' || !msg.key || msg.key.length > 512) return failed('invalid_key');
+      forward({ type: 'SD_GM_DELETE', scriptId: META.id, key: msg.key }).then(
+        (res) => replyStorage(msg.id, res),
+        (err) => failed(String((err && err.message) || err))
+      );
+    }
+  }
+
   window.addEventListener('message', (event) => {
     if (event.source !== window) return;
     const data = event.data;
@@ -224,6 +285,11 @@
         }).catch(() => {});
         return;
       }
+      case 'SD_GM_GET_ALL':
+      case 'SD_GM_SET':
+      case 'SD_GM_DELETE':
+        handleStorage(msg);
+        return;
       default:
         // Cualquier otro tipo se ignora: la página no puede reenviar mensajes arbitrarios.
         return;
@@ -237,6 +303,18 @@
     pending.delete(msg.id);
     postResult(msg);
   });
+
+  // Cambios de almacenamiento GM de otras pestañas/frames → mundo MAIN.
+  if (ALLOW.gmGetAll) {
+    try {
+      const port = chrome.runtime.connect({ name: 'scriptdeck-gm:' + META.id });
+      port.onMessage.addListener((msg) => {
+        if (msg && msg.type === 'SD_GM_CHANGE') postResult(msg);
+      });
+    } catch (_) {
+      /* sin puerto de cambios */
+    }
+  }
 
   // Si el script de main world carga después del puente, su SD_HELLO provoca otro announceReady().
   announceReady();

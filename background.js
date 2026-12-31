@@ -17,6 +17,19 @@ const MAX_XHR_CONCURRENCY_PER_FRAME = 24;
 const MAX_DOWNLOAD_CONCURRENCY_PER_FRAME = 24;
 const MAX_XHR_RESPONSE_CHARS = 20 * 1024 * 1024;
 const XHR_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
+const GM_STORE_PREFIX = 'gm:';
+const MAX_GM_KEY_LENGTH = 512;
+const MAX_GM_VALUE_CHARS = 512 * 1024;
+const MAX_GM_KEYS = 2000;
+const STORAGE_GRANTS = [
+  'GM_getValue',
+  'GM_setValue',
+  'GM_deleteValue',
+  'GM_listValues',
+  'GM_addValueChangeListener',
+  'GM_removeValueChangeListener'
+];
+const storagePorts = new Set(); // { port, scriptId, tabId, frameId }
 
 let waitersReady = null;
 
@@ -27,6 +40,83 @@ function normalizeGrantName(name) {
 function hasGrant(script, grant) {
   const wanted = normalizeGrantName(grant);
   return (script.grants || []).some((g) => normalizeGrantName(g) === wanted);
+}
+
+function hasStorageGrant(script) {
+  return STORAGE_GRANTS.some((g) => hasGrant(script, g));
+}
+
+// El almacén GM vive en chrome.storage.local por script, como lista de pares
+// [clave, valor] para no depender de prototipos de Object ni permitir
+// contaminación con claves como "__proto__". La página no puede leerlo.
+async function readGmStore(scriptId) {
+  const key = GM_STORE_PREFIX + scriptId;
+  let saved = null;
+  try {
+    const data = await chrome.storage.local.get(key);
+    saved = data && data[key];
+  } catch (_) {
+    saved = null;
+  }
+  const out = new Map();
+  if (Array.isArray(saved)) {
+    for (const pair of saved) {
+      if (Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string') {
+        out.set(pair[0], pair[1]);
+      }
+    }
+  }
+  return out;
+}
+
+async function writeGmStore(scriptId, map) {
+  const key = GM_STORE_PREFIX + scriptId;
+  await chrome.storage.local.set({ [key]: Array.from(map.entries()) });
+}
+
+function cloneGmValue(value) {
+  try {
+    const json = JSON.stringify(value);
+    if (json === undefined) return { ok: false, error: 'invalid_value' };
+    if (json.length > MAX_GM_VALUE_CHARS) return { ok: false, error: 'value_too_large' };
+    return { ok: true, value: JSON.parse(json) };
+  } catch (_) {
+    return { ok: false, error: 'invalid_value' };
+  }
+}
+
+function broadcastStorageChange(scriptId, change, sender) {
+  const originTab = sender && sender.tab ? sender.tab.id : undefined;
+  const originFrame = sender ? sender.frameId : undefined;
+  for (const entry of storagePorts) {
+    if (entry.scriptId !== scriptId) continue;
+    if (entry.tabId === originTab && entry.frameId === originFrame) continue;
+    try {
+      entry.port.postMessage(Object.assign({ type: 'SD_GM_CHANGE' }, change));
+    } catch (_) {
+      storagePorts.delete(entry);
+    }
+  }
+}
+
+function trackStoragePort(port, sender, scriptId) {
+  if (!port || !sender || sender.id !== chrome.runtime.id) return;
+  if (!sender.tab || sender.tab.id === undefined || sender.tab.id === null) return;
+  const script = CATALOG.find((x) => x.id === scriptId);
+  if (!script || !hasStorageGrant(script)) return;
+  const pageUrl = sender.url || sender.tab.url || '';
+  if (!matchesScript(script, pageUrl)) return;
+  const entry = { port, scriptId, tabId: sender.tab.id, frameId: sender.frameId };
+  storagePorts.add(entry);
+  port.onDisconnect.addListener(() => {
+    storagePorts.delete(entry);
+  });
+}
+
+function handleStorageConnect(port, sender) {
+  const name = (port && typeof port.name === 'string') ? port.name : '';
+  if (name.indexOf('scriptdeck-gm:') !== 0) return;
+  trackStoragePort(port, sender, name.slice('scriptdeck-gm:'.length));
 }
 
 function connectPatternsFor(script) {
@@ -263,6 +353,23 @@ function joinCode(parts) {
   return parts.join('\n;\n');
 }
 
+// Los scripts con almacenamiento GM síncrono se ejecutan tras precargar el
+// almacén desde el service worker. Así GM_getValue/GM_setValue siguen siendo
+// síncronos sin usar localStorage de la página.
+function wrapUserBody(body, needsPreload) {
+  if (!needsPreload) return body;
+  const m = /^\s*(['"])use strict\1\s*;?/.exec(body);
+  const directive = m ? m[0].trim() : '';
+  const rest = m ? body.slice(m[0].length) : body;
+  return (
+    '(async () => {\n' +
+    (directive ? directive + '\n' : '') +
+    'await globalThis.__SCRIPTDECK_PRELOAD__;\n' +
+    rest +
+    '\n})();'
+  );
+}
+
 async function userScriptEntryFor(s) {
   const id = userScriptIdFor(s);
   const entry = {
@@ -273,6 +380,7 @@ async function userScriptEntryFor(s) {
   };
   if (s.excludeMatches && s.excludeMatches.length) entry.excludeMatches = s.excludeMatches;
 
+  const needsPreload = hasStorageGrant(s);
   if (s.world === 'MAIN') {
     const [meta, shim, body] = await Promise.all([
       readAsset(s.mainMeta || s.meta),
@@ -280,7 +388,7 @@ async function userScriptEntryFor(s) {
       readAsset(s.file)
     ]);
     entry.world = 'MAIN';
-    entry.js = [{ code: joinCode([meta, shim, body]) }];
+    entry.js = [{ code: joinCode([meta, shim, wrapUserBody(body, needsPreload)]) }];
     return entry;
   }
 
@@ -290,7 +398,7 @@ async function userScriptEntryFor(s) {
     readAsset(s.file)
   ]);
   entry.world = 'USER_SCRIPT';
-  entry.js = [{ code: joinCode([meta, shim, body]) }];
+  entry.js = [{ code: joinCode([meta, shim, wrapUserBody(body, needsPreload)]) }];
   return entry;
 }
 
@@ -924,6 +1032,81 @@ function handleMessage(msg, sender, sendResponse, isUserScript) {
     return;
   }
 
+  if (msg.type === 'SD_GM_GET_ALL') {
+    const script = resolveScriptSender(msg, sender);
+    if (!script || !hasStorageGrant(script)) {
+      sendResponse({ ok: false, error: 'forbidden' });
+      return;
+    }
+    (async () => {
+      try {
+        const store = await readGmStore(script.id);
+        sendResponse({ ok: true, entries: Array.from(store.entries()) });
+      } catch (e) {
+        sendResponse({ ok: false, error: String((e && e.message) || e) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'SD_GM_SET') {
+    const script = resolveScriptSender(msg, sender);
+    if (!script || !hasGrant(script, 'GM_setValue')) {
+      sendResponse({ ok: false, error: 'forbidden' });
+      return;
+    }
+    if (typeof msg.key !== 'string' || !msg.key || msg.key.length > MAX_GM_KEY_LENGTH) {
+      sendResponse({ ok: false, error: 'invalid_key' });
+      return;
+    }
+    const cloned = cloneGmValue(msg.value);
+    if (!cloned.ok) {
+      sendResponse(cloned);
+      return;
+    }
+    (async () => {
+      try {
+        const store = await readGmStore(script.id);
+        const had = store.has(msg.key);
+        if (!had && store.size >= MAX_GM_KEYS) return { ok: false, error: 'too_many_keys' };
+        const oldValue = had ? store.get(msg.key) : undefined;
+        store.set(msg.key, cloned.value);
+        await writeGmStore(script.id, store);
+        broadcastStorageChange(script.id, { key: msg.key, oldValue, newValue: cloned.value }, sender);
+        return { ok: true, value: cloned.value };
+      } catch (e) {
+        return { ok: false, error: String((e && e.message) || e) };
+      }
+    })().then(sendResponse);
+    return true;
+  }
+
+  if (msg.type === 'SD_GM_DELETE') {
+    const script = resolveScriptSender(msg, sender);
+    if (!script || !hasGrant(script, 'GM_deleteValue')) {
+      sendResponse({ ok: false, error: 'forbidden' });
+      return;
+    }
+    if (typeof msg.key !== 'string' || !msg.key || msg.key.length > MAX_GM_KEY_LENGTH) {
+      sendResponse({ ok: false, error: 'invalid_key' });
+      return;
+    }
+    (async () => {
+      try {
+        const store = await readGmStore(script.id);
+        if (!store.has(msg.key)) return { ok: true };
+        const oldValue = store.get(msg.key);
+        store.delete(msg.key);
+        await writeGmStore(script.id, store);
+        broadcastStorageChange(script.id, { key: msg.key, oldValue, newValue: undefined }, sender);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: String((e && e.message) || e) };
+      }
+    })().then(sendResponse);
+    return true;
+  }
+
   if (msg.type === 'SD_DOWNLOAD') {
     (async () => {
       const script = resolveScriptSender(msg, sender);
@@ -1073,6 +1256,18 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     if (changed) await persistWaiters();
   })();
 });
+
+if (chrome.runtime.onConnect) {
+  chrome.runtime.onConnect.addListener((port) => {
+    handleStorageConnect(port, port && port.sender);
+  });
+}
+
+if (chrome.runtime.onUserScriptConnect) {
+  chrome.runtime.onUserScriptConnect.addListener((port) => {
+    handleStorageConnect(port, port && port.sender);
+  });
+}
 
 chrome.runtime.onInstalled.addListener(() => {
   syncAll().catch((e) => console.error('[ScriptDeck] onInstalled', e));
