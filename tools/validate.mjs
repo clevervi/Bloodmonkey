@@ -78,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.11.0', 'versión del manifest = 2.11.0');
+check(manifest.version === '2.12.0', 'versión del manifest = 2.12.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -413,6 +413,9 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   const popCss = read('popup.css');
   check(contains(mgrCss, 'réplica de la interfaz clásica de Tampermonkey 5') && contains(mgrCss, '--header: #056b00') && contains(mgrCss, '--header: #855f16') && contains(mgrCss, '--row-selected: rgba(255, 238, 139, 0.6)') && contains(mgrCss, '.tm-tab-plus') && contains(mgrCss, 'html[data-theme=\'dark\']') && contains(mgrCss, '[hidden] {'), 'Studio: hoja de estilos fiel a Tampermonkey 5 (cabecera verde/ámbar, pestañas negras, tabla, claro + oscuro)');
   check(contains(manager, "theme: 'light'") && contains(manager, "localStorage.getItem('sd-theme') === 'dark'") && contains(read('manager.html'), 'id="listHead"') && contains(read('manager.html'), 'tm-tab-plus') && contains(manager, 'listHeadEl') && contains(manager, 'script-item-updated') && contains(manager, 'sitesCell'), 'Studio: tema claro clásico por defecto, botón + en las pestañas y tabla con columnas Sitios/Última actualización');
+  check(contains(manager, 'applyBulkAction') && contains(read('manager.html'), 'id="bulkBar"') && contains(read('manager.html'), 'id="selectAll"') && contains(read('manager.html'), 'class="row-select"') === false && contains(manager, 'row-select') && contains(read('manager.css'), '.bulk-bar'), 'UX estilo Tampermonkey: selección por fila, seleccionar todo y barra «Aplicar esto a todos los scripts seleccionados»');
+  check(contains(manager, 'sortByHeader') && contains(read('manager.html'), 'data-sort="name"') && contains(read('manager.html'), 'data-sort="sites"') && contains(read('manager.html'), 'data-sort="updated"') && contains(manager, 'sort-arrow') && contains(manager, "siteCount"), 'UX estilo Tampermonkey: ordenación por cabecera (Nombre/Sitios/Última actualización) con flechas ▴▾ y número de fila');
+  check(contains(read('manager.html'), 'editor-menubar') && contains(read('manager.html'), 'id="emSave"') && contains(read('manager.html'), 'id="emUndo"') && contains(read('manager.html'), 'id="emReplace"') && contains(manager, "execCommand('replace')") && contains(manager, 'filterToggle'), 'UX estilo Tampermonkey: barra de menú del editor (Guardar/Deshacer/Rehacer/Buscar/Reemplazar) y botón de filtro');
   check(contains(popCss, 'estética del popup clásico de Tampermonkey 5') && contains(popCss, 'prefers-color-scheme: dark') && contains(read('install.css'), 'estética de Tampermonkey 5') && contains(manager, 'patrón'), 'popup y página de instalación con estética de Tampermonkey 5');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
   check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "html[data-theme='dark']"), 'manager.js/css: tema claro/oscuro conmutables');

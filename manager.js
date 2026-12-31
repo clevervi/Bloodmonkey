@@ -95,6 +95,21 @@ body {
   const importTopBtn = $('importTop');
   const scriptListEl = $('scriptList');
   const listHeadEl = $('listHead');
+  const selectAllEl = $('selectAll');
+  const bulkBarEl = $('bulkBar');
+  const bulkActionEl = $('bulkAction');
+  const bulkApplyBtn = $('bulkApply');
+  const bulkStatusEl = $('bulkStatus');
+  const filterToggleBtn = $('filterToggle');
+  const thNameEl = $('thName');
+  const thSitesEl = $('thSites');
+  const thUpdatedEl = $('thUpdated');
+  const emSaveBtn = $('emSave');
+  const emUndoBtn = $('emUndo');
+  const emRedoBtn = $('emRedo');
+  const emFindBtn = $('emFind');
+  const emReplaceBtn = $('emReplace');
+  const emInfoEl = $('emInfo');
   const sidebarEmptyEl = $('sidebarEmpty');
   const editorEmptyEl = $('editorEmpty');
   const editorEl = $('editor');
@@ -174,6 +189,8 @@ body {
   let coreOn = false;
   let apiAvailable = true;
   let scripts = [];
+  let sortDir = 1;
+  const selectedIds = new Set();
   let prompts = [];
   let updates = [];
   let trash = [];
@@ -592,6 +609,11 @@ body {
   // ---------------------------------------------------------------------------
   // Lista de scripts
   // ---------------------------------------------------------------------------
+  function siteCount(s) {
+    const info = siteListFor(s, 999);
+    return (info.total || 0) + (info.wildcard ? 1 : 0);
+  }
+
   function filteredScripts() {
     const q = String(searchInput.value || '').trim().toLowerCase();
     const filter = filterSelect.value;
@@ -604,10 +626,107 @@ body {
     if (q) {
       list = list.filter((s) => (s.name + ' ' + (s.description || '') + ' ' + (s.namespace || '') + ' ' + (s.matches || []).join(' ')).toLowerCase().indexOf(q) !== -1);
     }
-    if (sort === 'updated') list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    else if (sort === 'enabled') list.sort((a, b) => Number(!!b.enabled) - Number(!!a.enabled) || String(a.name).localeCompare(String(b.name)));
-    else list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+    if (sort === 'updated') list.sort((a, b) => ((b.updatedAt || 0) - (a.updatedAt || 0)) * sortDir || byName(a, b));
+    else if (sort === 'enabled') list.sort((a, b) => (Number(!!b.enabled) - Number(!!a.enabled)) * sortDir || byName(a, b));
+    else if (sort === 'sites') list.sort((a, b) => (siteCount(a) - siteCount(b)) * sortDir || byName(a, b));
+    else list.sort((a, b) => byName(a, b) * sortDir);
     return list;
+  }
+
+  function updateListChrome() {
+    const visible = filteredScripts();
+    if (selectAllEl) {
+      const selCount = visible.filter((s) => selectedIds.has(s.id)).length;
+      selectAllEl.checked = visible.length > 0 && selCount === visible.length;
+      selectAllEl.indeterminate = selCount > 0 && selCount < visible.length;
+    }
+    const arrows = [
+      [thNameEl, 'name'],
+      [thSitesEl, 'sites'],
+      [thUpdatedEl, 'updated']
+    ];
+    for (const [el, key] of arrows) {
+      if (!el) continue;
+      let arrow = el.querySelector('.sort-arrow');
+      if (!arrow) {
+        arrow = document.createElement('span');
+        arrow.className = 'sort-arrow';
+        el.append(arrow);
+      }
+      arrow.textContent = sortSelect.value === key ? (sortDir > 0 ? ' ▴' : ' ▾') : '';
+    }
+    if (bulkStatusEl) {
+      const total = Array.from(selectedIds).filter((id) => scripts.some((s) => s.id === id)).length;
+      bulkStatusEl.textContent = total ? total + ' seleccionado' + (total === 1 ? '' : 's') : '';
+    }
+  }
+
+  async function applyBulkAction() {
+    const action = bulkActionEl ? bulkActionEl.value : '';
+    const ids = Array.from(selectedIds).filter((id) => scripts.some((s) => s.id === id));
+    if (!action) {
+      toast('Elige una acción para los scripts seleccionados', 'error');
+      return;
+    }
+    if (!ids.length) {
+      toast('Selecciona al menos un script con las casillas de la izquierda', 'error');
+      return;
+    }
+    if (bulkApplyBtn) bulkApplyBtn.disabled = true;
+    try {
+      if (action === 'on' || action === 'off') {
+        const want = action === 'on';
+        let n = 0;
+        let errs = 0;
+        for (const id of ids) {
+          const s = scripts.find((x) => x.id === id);
+          if (!s || !!s.enabled === want) continue;
+          const res = await send({ type: 'SD_TOGGLE', id, enabled: want });
+          if (res && res.ok) n += 1;
+          else errs += 1;
+        }
+        toast((want ? 'Activados ' : 'Desactivados ') + n + ' script' + (n === 1 ? '' : 's') + (errs ? ' (' + errs + ' con error)' : ''), errs ? 'error' : 'ok');
+      } else if (action === 'export') {
+        const items = [];
+        for (const id of ids) {
+          const res = await send({ type: 'SD_GET_SCRIPT', id });
+          if (res && res.ok && res.script) items.push(res.script);
+        }
+        if (items.length) {
+          downloadText(
+            'bloodmonkey-seleccionados.json',
+            JSON.stringify({ format: 'scriptdeck-backup', version: 1, exportedAt: new Date().toISOString(), scripts: items }, null, 2),
+            'application/json;charset=utf-8'
+          );
+          toast('Exportados ' + items.length + ' scripts (JSON)', 'ok');
+        }
+      } else if (action === 'delete') {
+        const trashMode = settings.trashMode === 'permanent';
+        if (!window.confirm('¿Eliminar ' + ids.length + ' script(s) seleccionado(s)?' + (trashMode ? ' No se puede deshacer.' : ' Se moverán a la papelera.'))) return;
+        let n = 0;
+        let firstErr = '';
+        for (const id of ids) {
+          const res = await send({ type: 'SD_DELETE_SCRIPT', id });
+          if (res && res.ok) {
+            n += 1;
+            selectedIds.delete(id);
+            if (selectedId === id) {
+              detailOpen = false;
+              draft = null;
+              selectedId = null;
+              dirty = false;
+            }
+          } else if (!firstErr) {
+            firstErr = (res && res.error) || 'error';
+          }
+        }
+        toast('Eliminados ' + n + ' scripts' + (firstErr ? ' · ' + firstErr : ''), firstErr ? 'error' : 'ok');
+      }
+    } finally {
+      if (bulkApplyBtn) bulkApplyBtn.disabled = false;
+      await refreshState();
+    }
   }
 
   function defaultTemplate() {
@@ -874,6 +993,7 @@ body {
       return;
     }
     toast(res.trashed ? 'Script movido a la papelera' : 'Script eliminado', 'ok');
+    selectedIds.delete(id);
     if (selectedId === id) {
       detailOpen = false;
       draft = null;
@@ -887,6 +1007,10 @@ body {
     scriptListEl.textContent = '';
     countBadgeEl.textContent = String(scripts.length);
     if (listHeadEl) listHeadEl.hidden = scripts.length === 0;
+    if (bulkBarEl) bulkBarEl.hidden = scripts.length === 0;
+    for (const id of Array.from(selectedIds)) {
+      if (!scripts.some((s) => s.id === id)) selectedIds.delete(id);
+    }
     sidebarEmptyEl.hidden = scripts.length > 0;
     if (!scripts.length) {
       sidebarEmptyEl.textContent = '';
@@ -901,15 +1025,43 @@ body {
       p.className = 'tm-list-empty';
       p.textContent = 'Ningún script coincide con el filtro de búsqueda.';
       scriptListEl.append(p);
+      updateListChrome();
       return;
     }
     const updIds = new Map(updates.map((u) => [u.id, u]));
+    let rowNo = 0;
     for (const s of list) {
+      rowNo += 1;
       const li = document.createElement('li');
-      li.className = 'script-item' + (s.enabled ? '' : ' is-off') + (s.id === selectedId && detailOpen ? ' active' : '');
+      li.className =
+        'script-item' +
+        (s.enabled ? '' : ' is-off') +
+        (s.id === selectedId && detailOpen ? ' active' : '') +
+        (selectedIds.has(s.id) ? ' is-selected' : '');
       li.dataset.id = s.id;
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
+
+      // casilla de selección para acciones masivas (barra inferior estilo Tampermonkey)
+      const sel = document.createElement('input');
+      sel.type = 'checkbox';
+      sel.className = 'row-select';
+      sel.checked = selectedIds.has(s.id);
+      sel.title = 'Seleccionar «' + s.name + '»';
+      sel.setAttribute('aria-label', 'Seleccionar ' + s.name);
+      sel.addEventListener('click', (ev) => ev.stopPropagation());
+      sel.addEventListener('change', (ev) => {
+        ev.stopPropagation();
+        if (sel.checked) selectedIds.add(s.id);
+        else selectedIds.delete(s.id);
+        li.classList.toggle('is-selected', sel.checked);
+        updateListChrome();
+      });
+
+      // número de fila como en la tabla de Tampermonkey
+      const numEl = document.createElement('span');
+      numEl.className = 'script-num';
+      numEl.textContent = String(rowNo);
 
       // switch
       const label = document.createElement('label');
@@ -1014,7 +1166,7 @@ body {
         actions.append(actionBtn('Eliminar', '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', 'danger', () => deleteScriptById(s.id)));
       }
 
-      li.append(label, iconFor(s), main, sitesCell, updatedCell, actions);
+      li.append(sel, numEl, label, iconFor(s), main, sitesCell, updatedCell, actions);
       li.addEventListener('click', () => selectScript(s.id));
       li.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
@@ -1024,6 +1176,7 @@ body {
       });
       scriptListEl.append(li);
     }
+    updateListChrome();
   }
 
   // ---------------------------------------------------------------------------
@@ -1567,6 +1720,8 @@ body {
     checkUpdatesCheck.disabled = isManaged || !draft.id;
     deleteBtn.disabled = !draft.id || isManaged || (managed.active && managed.disableScriptDelete);
     deleteBtn.title = isManaged ? 'Script gestionado por política: no se puede eliminar' : '';
+    if (emSaveBtn) emSaveBtn.disabled = isManaged;
+    if (emInfoEl) emInfoEl.textContent = 'CodeMirror · ' + langText(lang);
     worldSelect.disabled = isManaged || lang === 'css' || lang === 'scss';
     setEditorValue(draft.source || '', lang);
     updateMetaPreview();
@@ -2015,7 +2170,36 @@ body {
   });
 
   searchInput.addEventListener('input', renderList);
-  sortSelect.addEventListener('change', renderList);
+  sortSelect.addEventListener('change', () => {
+    sortDir = 1;
+    renderList();
+  });
+  function sortByHeader(key) {
+    if (sortSelect.value === key) sortDir = -sortDir;
+    else {
+      sortSelect.value = key;
+      sortDir = 1;
+    }
+    renderList();
+  }
+  for (const [el, key] of [[thNameEl, 'name'], [thSitesEl, 'sites'], [thUpdatedEl, 'updated']]) {
+    if (el) el.addEventListener('click', () => sortByHeader(key));
+  }
+  if (selectAllEl) {
+    selectAllEl.addEventListener('change', () => {
+      const visible = filteredScripts();
+      if (selectAllEl.checked) visible.forEach((s) => selectedIds.add(s.id));
+      else selectedIds.clear();
+      renderList();
+    });
+  }
+  if (bulkApplyBtn) bulkApplyBtn.addEventListener('click', applyBulkAction);
+  if (filterToggleBtn) {
+    filterToggleBtn.addEventListener('click', () => {
+      searchInput.focus();
+      searchInput.select();
+    });
+  }
   filterSelect.addEventListener('change', renderList);
 
   newScriptTopBtn.addEventListener('click', () => newDraft(defaultTemplate(), 'javascript'));
@@ -2038,6 +2222,11 @@ body {
       cm.execCommand('find');
     }
   });
+  if (emSaveBtn) emSaveBtn.addEventListener('click', () => { if (draft && !draft.managed) saveDraft(); });
+  if (emUndoBtn) emUndoBtn.addEventListener('click', () => { if (cm) { cm.undo(); cm.focus(); } });
+  if (emRedoBtn) emRedoBtn.addEventListener('click', () => { if (cm) { cm.redo(); cm.focus(); } });
+  if (emFindBtn) emFindBtn.addEventListener('click', () => findBtn.click());
+  if (emReplaceBtn) emReplaceBtn.addEventListener('click', () => { if (cm) { cm.focus(); cm.execCommand('replace'); } });
 
   // textarea oculta sincronizada con CodeMirror (compatibilidad y accesibilidad)
   sourceEditor.addEventListener('input', () => {

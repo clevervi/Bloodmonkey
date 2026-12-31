@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.11
+# Bloodmonkey 2.12
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,16 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.12: más UX de Tampermonkey (selección múltiple, orden por cabecera, barra de menú del editor)
+
+- **Tabla de usuarios estilo Tampermonkey**:
+  - Columna **#** con el número de fila y **casilla de selección por fila** + **seleccionar todo** en la cabecera.
+  - **Cabeceras ordenables** (`Nombre`, `Sitios`, `Última actualización`) con flechas ▴/▾ al hacer clic; también se añade «Número de sitios» al selector de orden.
+  - **Barra de acciones masivas** debajo de la tabla: «Aplicar esto a todos los scripts seleccionados: [Habilitar / Deshabilitar / Exportar / Eliminar] [Aplicar]», con contador de seleccionados. Exportar descarga un respaldo JSON (`bloodmonkey-seleccionados.json`); Eliminar respeta la papelera y la política gestionada; Habilitar/Deshabilitar usan `SD_TOGGLE`.
+  - **Botón de filtro (embudo)** que enfoca el buscador; filas seleccionadas resaltadas en amarillo como en TM.
+- **Editor**: **barra de menú** gris `#d3d3d3` (como `.editormenu` de TM; `#a9a9a9` en oscuro) con *Guardar, Deshacer, Rehacer, Buscar, Reemplazar* e indicador «CodeMirror · lenguaje»; *Reemplazar* abre el diálogo de búsqueda/reemplazo de CodeMirror.
+- Pruebas: `validate.mjs` 345; nueva UI 2.12 **22/22**; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35) y 2.9 (37).
 
 ## Bloodmonkey 2.11: réplica fiel de la interfaz de Tampermonkey 5
 

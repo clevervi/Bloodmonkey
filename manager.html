@@ -74,6 +74,9 @@
       <section id="viewInstalled" class="view">
         <div id="listMode">
           <div class="list-toolbar">
+            <button id="filterToggle" class="funnel-btn" type="button" title="Filtrar scripts (enfocar la búsqueda)" aria-label="Filtrar scripts">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z" /></svg>
+            </button>
             <div class="search-box">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input id="searchInput" type="search" placeholder="Buscar scripts…" autocomplete="off" spellcheck="false" />
@@ -82,6 +85,7 @@
               <option value="name">Nombre (A–Z)</option>
               <option value="updated">Última modificación</option>
               <option value="enabled">Activados primero</option>
+              <option value="sites">Número de sitios</option>
             </select>
             <select id="filterSelect" class="tm-select" title="Filtrar">
               <option value="all">Todos</option>
@@ -94,15 +98,29 @@
           </div>
 
           <div id="listHead" class="tm-list-head" hidden>
+            <span class="th-sel"><input type="checkbox" id="selectAll" title="Seleccionar todos" aria-label="Seleccionar todos los scripts" /></span>
+            <span class="th-num" title="Número de fila">#</span>
             <span>Habilitado</span>
             <span></span>
-            <span>Nombre</span>
-            <span class="th-sites">Sitios</span>
-            <span class="th-updated">Última actualización</span>
+            <span class="th-sort" data-sort="name" id="thName">Nombre</span>
+            <span class="th-sort th-sites" data-sort="sites" id="thSites">Sitios</span>
+            <span class="th-sort th-updated" data-sort="updated" id="thUpdated">Última actualización</span>
             <span class="th-actions">Acciones</span>
           </div>
           <ul id="scriptList" class="script-list tm-list" aria-live="polite"></ul>
           <div id="sidebarEmpty" class="tm-list-empty" hidden></div>
+          <div id="bulkBar" class="bulk-bar" hidden>
+            <span class="bulk-label">Aplicar esto a todos los scripts seleccionados:</span>
+            <select id="bulkAction" class="tm-select" aria-label="Acción para los scripts seleccionados">
+              <option value="">-- Por favor, elige una opción --</option>
+              <option value="on">Habilitar</option>
+              <option value="off">Deshabilitar</option>
+              <option value="export">Exportar</option>
+              <option value="delete">Eliminar</option>
+            </select>
+            <button id="bulkApply" class="btn" type="button">Aplicar</button>
+            <span id="bulkStatus" class="muted small"></span>
+          </div>
           <div id="editorEmpty" class="editor-empty"></div>
         </div>
 
@@ -128,6 +146,15 @@
           </div>
 
           <div id="dtabEditor" class="dtab">
+            <div class="editor-menubar" role="menubar" aria-label="Menú del editor">
+              <button type="button" class="em-item" id="emSave" title="Guardar (Ctrl+S)">Guardar</button>
+              <button type="button" class="em-item" id="emUndo" title="Deshacer (Ctrl+Z)">Deshacer</button>
+              <button type="button" class="em-item" id="emRedo" title="Rehacer (Ctrl+Y)">Rehacer</button>
+              <button type="button" class="em-item" id="emFind" title="Buscar (Ctrl+F)">Buscar</button>
+              <button type="button" class="em-item" id="emReplace" title="Buscar y reemplazar (Ctrl+Shift+F)">Reemplazar</button>
+              <span class="em-spacer"></span>
+              <span class="em-info" id="emInfo">CodeMirror</span>
+            </div>
             <div class="editor-meta">
               <label>
                 <span>Lenguaje</span>

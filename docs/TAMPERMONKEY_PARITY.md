@@ -415,3 +415,10 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - Paleta real: cabecera `#056b00` (claro) / `#855f16` (oscuro) con imagen de marca de agua; barra de pestañas negra con pestañas a la derecha (`#555`/`#eee`, `#363636`/`#2a2a2a`, radio 6px 6px 0 0) y botón `+` (`#888`/`#505050`); página `#eeeeed` (claro) / `#323231` (oscuro); secciones blancas o `#323231` con hueco de 5px (`#eeeeed` / `#2a2a2a`); `.section_head` en columna izquierda de 10em con padding 20px; filas con hover `linear-gradient(to bottom, #EEEEEC 2.2em, transparent 2.2em)` en claro y `#855f16` en oscuro; fila seleccionada `rgba(255,238,139,.6)`; controles nativos blancos; popup de filas planas sin cabecera.
 - Reescritos `manager.css`, `popup.css`, `install.css`; `manager.html` (botón + en la barra de pestañas, cabecera de tabla de 6 columnas, sin estilos inline en ajustes) y `manager.js` (columnas Sitios y Última actualización separadas en cada fila).
 - Pruebas: `validate.mjs` 342; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35) y 2.9 (37) en verde con la nueva UI.
+
+
+## Actualización 2.12.0 — más UX de Tampermonkey
+
+- **Lista**: columnas `#` (número de fila) y casilla de selección por fila + seleccionar todo; cabeceras ordenables con flechas ▴/▾ (Nombre, Sitios, Última actualización) y orden por nº de sitios; botón embudo que enfoca el buscador; barra inferior «Aplicar esto a todos los scripts seleccionados» con acciones masivas reales (Habilitar, Deshabilitar, Exportar JSON, Eliminar respetando papelera/política) y contador de seleccionados; filas seleccionadas en amarillo.
+- **Editor**: barra de menú tipo `.editormenu` de TM (`#d3d3d3` claro, `#a9a9a9` oscuro) con Guardar, Deshacer, Rehacer, Buscar, Reemplazar (diálogo de CodeMirror) e indicador de modo.
+- Pruebas: `validate.mjs` 345; `chk_v212` 22/22; regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8 y 2.9 en verde.
