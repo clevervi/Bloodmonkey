@@ -15,6 +15,15 @@ pub struct Meta {
     pub download: str
     pub update: str
     pub icon: str
+    pub icon64: str
+    pub copyright: str
+    pub website: str
+    pub source: str
+    pub tags: Vec<str>
+    pub antifeatures: Vec<str>
+    pub sandbox: str
+    pub unwrap: bool
+    pub run_in: Vec<str>
     pub matches: Vec<str>
     pub includes: Vec<str>
     pub excludes: Vec<str>
@@ -48,6 +57,15 @@ pub fn empty_meta() -> Meta {
         download: "",
         update: "",
         icon: "",
+        icon64: "",
+        copyright: "",
+        website: "",
+        source: "",
+        tags: Vec.new<str>(),
+        antifeatures: Vec.new<str>(),
+        sandbox: "",
+        unwrap: false,
+        run_in: Vec.new<str>(),
         matches: Vec.new<str>(),
         includes: Vec.new<str>(),
         excludes: Vec.new<str>(),
@@ -92,6 +110,36 @@ fn directive(mut m: Meta, key: str, val: str) {
     } else if key == "icon" || key == "iconurl" || key == "defaulticon" {
         if m.icon == "" {
             m.icon = val.clone()
+        }
+    } else if key == "icon64" || key == "icon64url" {
+        if m.icon64 == "" {
+            m.icon64 = val.clone()
+        }
+    } else if key == "copyright" {
+        m.copyright = val.clone()
+    } else if key == "website" {
+        if m.website == "" {
+            m.website = val.clone()
+        }
+    } else if key == "source" {
+        if m.source == "" {
+            m.source = val.clone()
+        }
+    } else if key == "tag" {
+        if val != "" {
+            m.tags.push(val.clone())
+        }
+    } else if key == "antifeature" || starts_with_str(key, "antifeature:") {
+        if val != "" {
+            m.antifeatures.push(val.clone())
+        }
+    } else if key == "sandbox" {
+        m.sandbox = lower_ascii(val)
+    } else if key == "unwrap" {
+        m.unwrap = true
+    } else if key == "run-in" || key == "runin" {
+        if val != "" {
+            m.run_in.push(lower_ascii(val))
         }
     } else if key == "match" {
         if val != "" {
@@ -230,6 +278,31 @@ pub fn parse_meta(src: str) -> Meta {
     let wr = lower_ascii(trim_str(m.world_raw))
     if wr != "" && wr != "main" && wr != "isolated" && wr != "auto" && wr != "page" && wr != "content" {
         m.warnings.push("Valor @world desconocido; se usará el modo automático.".clone())
+    }
+    // Validar @sandbox (raw | javascript | dom)
+    let sb = lower_ascii(trim_str(m.sandbox))
+    if sb != "" && sb != "raw" && sb != "javascript" && sb != "dom" {
+        m.warnings.push("Valor @sandbox desconocido; se usará el modo automático.".clone())
+        m.sandbox = ""
+    }
+    // Validar @run-in (normal-tabs | incognito-tabs | container-id-N)
+    for ri in m.run_in {
+        let rv = lower_ascii(trim_str(ri))
+        if rv != "normal-tabs" && rv != "incognito-tabs" && !starts_with_str(rv, "container-id-") {
+            m.warnings.push("Valor @run-in no reconocido (se ignorará): $ri")
+        }
+    }
+    // @unwrap no debe combinarse con @grant de APIs GM
+    if m.unwrap && m.grants.len() > 0 {
+        let only_none_u: bool = true
+        for g in m.grants {
+            if lower_ascii(trim_str(g)) != "none" && trim_str(g) != "" {
+                only_none_u = false
+            }
+        }
+        if !only_none_u {
+            m.warnings.push("@unwrap se combina con @grant; el script correrá sin sandbox (como @grant none).".clone())
+        }
     }
     // Aviso sobre @include con regex (no soportado por el planificador)
     for inc in m.includes {
@@ -371,6 +444,24 @@ pub fn meta_json(m: Meta, id: str, language: str, source_file: str) -> str {
     push_kv_str(mut b, "update", m.update)
     b.push_byte(',')
     push_kv_str(mut b, "icon", m.icon)
+    b.push_byte(',')
+    push_kv_str(mut b, "icon64", m.icon64)
+    b.push_byte(',')
+    push_kv_str(mut b, "copyright", m.copyright)
+    b.push_byte(',')
+    push_kv_str(mut b, "website", m.website)
+    b.push_byte(',')
+    push_kv_str(mut b, "source", m.source)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "tags", m.tags)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "antifeatures", m.antifeatures)
+    b.push_byte(',')
+    push_kv_str(mut b, "sandbox", m.sandbox)
+    b.push_byte(',')
+    push_kv_bool(mut b, "unwrap", m.unwrap)
+    b.push_byte(',')
+    push_kv_string_array(mut b, "runIn", m.run_in)
     b.push_byte(',')
     push_kv_string_array(mut b, "matches", m.matches)
     b.push_byte(',')

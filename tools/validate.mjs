@@ -35,6 +35,7 @@ const perms = manifest.permissions || [];
 check(perms.includes('userScripts'), 'permiso userScripts (scripts dinámicos como Tampermonkey)');
 check(perms.includes('scripting') && perms.includes('storage'), 'permissions scripting/storage (puente fijo, almacenamiento)');
 check(perms.includes('unlimitedStorage'), 'permiso unlimitedStorage para guardar userscripts grandes');
+for (const p of ['notifications', 'cookies', 'alarms', 'contextMenus']) check(perms.includes(p), 'permiso ' + p + ' (GM_notification/GM_cookie/menús/updates)');
 check((manifest.host_permissions || []).includes('<all_urls>'), 'host_permissions <all_urls>');
 const csp = (manifest.content_security_policy && manifest.content_security_policy.extension_pages) || '';
 check(csp.includes("'wasm-unsafe-eval'") && !csp.includes("'unsafe-eval'") && !csp.includes("'unsafe-inline'"), 'CSP permite WASM sin unsafe-eval/unsafe-inline');
@@ -47,7 +48,7 @@ for (const k of Object.keys(manifest.icons)) {
     check(b.readUInt32BE(16) === Number(k) && b.readUInt32BE(20) === Number(k), 'PNG dimensiones ' + manifest.icons[k]);
   }
 }
-for (const rel of [manifest.background.service_worker, manifest.action.default_popup, manifest.options_ui.page, 'manager.js', 'manager.css', 'popup.js', 'popup.css', 'core.js', 'shim.js', 'shim-main.js', 'bridge.js', 'wasm/core.wasm']) {
+for (const rel of [manifest.background.service_worker, manifest.action.default_popup, manifest.options_ui.page, 'manager.js', 'manager.css', 'popup.js', 'popup.css', 'core.js', 'gm-core.js', 'transport-user.js', 'transport-main.js', 'bridge.js', 'wasm/core.wasm']) {
   check(fs.existsSync(path.join(ROOT, rel)), 'existe ' + rel);
 }
 
@@ -55,7 +56,7 @@ for (const rel of [manifest.background.service_worker, manifest.action.default_p
 for (const rel of ['scripts', 'meta', 'main', 'catalog.js', 'tools/build_catalog.py']) {
   check(!fs.existsSync(path.join(ROOT, rel)), 'no viene empaquetado ' + rel);
 }
-const jsFiles = ['background.js', 'bridge.js', 'core.js', 'popup.js', 'manager.js', 'shim.js', 'shim-main.js'];
+const jsFiles = ['background.js', 'bridge.js', 'core.js', 'gm-core.js', 'transport-user.js', 'transport-main.js', 'popup.js', 'manager.js'];
 for (const f of jsFiles) {
   let syntaxOk = true;
   try {
@@ -74,8 +75,8 @@ const wasmBytes = fs.readFileSync(wasmPath);
 check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm tiene cabecera WebAssembly');
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
-check(core.version() === '2.1.0', 'versión del núcleo = 2.1.0 (' + core.version() + ')');
-check(manifest.version === '2.1.0', 'versión del manifest = 2.1.0');
+check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
+check(manifest.version === '2.2.0', 'versión del manifest = 2.2.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -90,6 +91,23 @@ const goodPatterns = ['<all_urls>', 'https://www.twitch.tv/*', 'https://twitch.t
 const badPatterns = ['', 'no es un patron', 'https://ejemplo.com', 'https://*.ejemplo.com:8443/*', 'https://ejemplo.com/* con espacio', 'mailto://ejemplo.com/*', 'https://*foo.com/*', 'https:///*', 'http://localhost:3000/*'];
 for (const p of goodPatterns) check(core.validPattern(p) === true, 'patrón válido: ' + p);
 for (const p of badPatterns) check(core.validPattern(p) === false, 'patrón rechazado: ' + JSON.stringify(p));
+
+// ---------------------------------------------------------------------------
+// @connect y comparación de versiones (Blood)
+// ---------------------------------------------------------------------------
+{
+  const page = 'https://juego.example.com/nivel/1';
+  check(core.connectAllowed(['api.ejemplo.com'], page, 'https://api.ejemplo.com/v1') === true, '@connect: dominio exacto permitido');
+  check(core.connectAllowed(['ejemplo.com'], page, 'https://cdn.ejemplo.com/a.js') === true, '@connect: dominio permite subdominios');
+  check(core.connectAllowed(['ejemplo.com'], page, 'https://ejemplo.com.evil.net/a') === false, '@connect: rechaza sufijo engañoso');
+  check(core.connectAllowed(['*'], page, 'https://cualquiera.org/x') === true, '@connect * permite todo');
+  check(core.connectAllowed(['self'], page, 'https://juego.example.com/api') === true, '@connect self permite el host de la página');
+  check(core.connectAllowed(['self'], page, 'https://example.com/api') === false, '@connect self rechaza otro host');
+  check(core.connectAllowed(['localhost'], page, 'http://127.0.0.1:3000/x') === true, '@connect localhost permite 127.0.0.1');
+  check(core.connectAllowed([], page, 'https://api.ejemplo.com/v1') === false, '@connect vacío no permite nada');
+  check(core.versionCmp('1.0.0', '1.0.1') === -1 && core.versionCmp('1.10.0', '1.2.0') === 1 && core.versionCmp('1.0', '1.0.0') === 0, 'versionCmp: comparación semver');
+  check(core.versionCmp('1.0.0-beta', '1.0.0') === -1 && core.versionCmp('v2.1', '2.1.0') === 0, 'versionCmp: prerelease y prefijo v');
+}
 
 // ---------------------------------------------------------------------------
 // Matching de URLs (Blood)
@@ -162,6 +180,20 @@ for (const [id, t] of Object.entries(matchCases)) {
   const none = core.parseMeta('// ==UserScript==\n// @name X\n// @match *://x.example/*\n// @grant none\n// @grant GM_addValueChangeListener\n// ==/UserScript==\n');
   check(none.warnings.some((w) => contains(w, 'No combines @grant none')), 'parseMeta: avisa de @grant none + APIs GM');
 }
+{
+  const full = '// ==UserScript==\n// @name Full\n// @version 2.0\n// @copyright 2026 Yo\n// @icon64 https://ejemplo.com/i64.png\n// @website https://ejemplo.com\n// @source https://ejemplo.com/src\n// @tag productividad\n// @tag otro\n// @antifeature ads Mostramos anuncios\n// @antifeature:fr tracking Analyse\n// @sandbox JavaScript\n// @run-in incognito-tabs\n// @grant window.close\n// @grant GM_registerMenuCommand\n// @match *://x.example/*\n// @require https://cdn.example/lib.js#sha256=abcd\n// @resource icono https://cdn.example/icon.png\n// ==/UserScript==\n';
+  const m = core.parseMeta(full);
+  check(m.ok === true && m.copyright === '2026 Yo' && m.icon64 === 'https://ejemplo.com/i64.png', 'parseMeta: @copyright e @icon64');
+  check(m.website === 'https://ejemplo.com' && m.source === 'https://ejemplo.com/src', 'parseMeta: @website y @source');
+  check(JSON.stringify(m.tags) === JSON.stringify(['productividad', 'otro']), 'parseMeta: @tag múltiple');
+  check(m.antifeatures.length === 2 && m.antifeatures[0].includes('ads'), 'parseMeta: @antifeature y variantes de idioma');
+  check(m.sandbox === 'javascript' && m.runIn[0] === 'incognito-tabs', 'parseMeta: @sandbox y @run-in');
+  check(m.grants.includes('window.close') && m.grants.includes('GM_registerMenuCommand'), 'parseMeta: @grant de window.* y GM_*');
+  check(m.requires[0].includes('#sha256=abcd') && m.resources[0].startsWith('icono '), 'parseMeta: @require con SRI y @resource con nombre');
+  const w = core.parseMeta('// ==UserScript==\n// @name X\n// @version 1.0\n// @match *://x.example/*\n// @sandbox raro\n// @run-in nada\n// ==/UserScript==\n');
+  check(w.warnings.length === 2, 'parseMeta: avisa de @sandbox y @run-in desconocidos');
+}
+
 for (const id of Object.keys(scriptMatches)) {
   // cabeceras reales de los 5 scripts del usuario (solo como texto de prueba, no se empaquetan)
   const headers = {
@@ -288,28 +320,43 @@ check(core.languageFor('foo.user.ts', '') === 'typescript' && core.languageFor('
 // Coherencia del glue JS (shims, puente, SW, UI)
 // ---------------------------------------------------------------------------
 {
-  const shim = read('shim.js');
-  const shimMain = read('shim-main.js');
+  const coreJs = read('gm-core.js');
+  const tUser = read('transport-user.js');
+  const tMain = read('transport-main.js');
   const bridge = read('bridge.js');
   const bg = read('background.js');
   const popup = read('popup.js');
   const manager = read('manager.js');
-  for (const api of ['GM_info', 'GM_getValue', 'GM_setValue', 'GM_deleteValue', 'GM_listValues', 'GM_addValueChangeListener', 'GM_addStyle', 'GM_setClipboard', 'GM_openInTab', 'GM_download', 'GM_xmlhttpRequest']) {
-    check(contains(shim, api) && contains(shimMain, api), 'shim.js y shim-main.js implementan ' + api);
+  const apis = [
+    'GM_info', 'GM_getValue', 'GM_setValue', 'GM_deleteValue', 'GM_listValues', 'GM_setValues', 'GM_getValues', 'GM_deleteValues',
+    'GM_addValueChangeListener', 'GM_removeValueChangeListener', 'GM_addStyle', 'GM_addElement', 'GM_setClipboard', 'GM_log',
+    'GM_openInTab', 'GM_download', 'GM_xmlhttpRequest', 'GM_notification', 'GM_registerMenuCommand', 'GM_unregisterMenuCommand',
+    'GM_getResourceText', 'GM_getResourceURL', 'GM_getTab', 'GM_saveTab', 'GM_getTabs', 'GM_cookie', 'GM_audio'
+  ];
+  for (const api of apis) check(contains(coreJs, 'g.' + api), 'gm-core.js implementa ' + api);
+  check(contains(coreJs, 'g.GM = GM') && contains(coreJs, 'GM.info = info'), 'gm-core.js expone el namespace GM.* (promesas) y GM.info');
+  for (const m of ['getValue(', 'setValue(', 'deleteValue(', 'listValues(', 'getValues(', 'setValues(', 'deleteValues(', 'addValueChangeListener(', 'removeValueChangeListener(', 'addStyle(', 'addElement(', 'setClipboard(', 'openInTab(', 'download(', 'getResourceText(', 'getResourceUrl(', 'notification(', 'registerMenuCommand(', 'unregisterMenuCommand(', 'getTab(', 'saveTab(', 'getTabs(', 'xmlHttpRequest(', 'cookie:', 'audio:', 'log(']) {
+    check(contains(coreJs, m), 'GM.* incluye ' + m.replace('(', ''));
   }
-  check(!contains(shim, 'getManifest'), 'shim.js no depende de chrome.runtime.getManifest (no existe en USER_SCRIPT)');
-  check(contains(shim, 'META.handlerVersion'), 'shim.js usa handlerVersion inyectado en los metadatos');
-  check(contains(shimMain, "data.ch === '*'"), 'shim-main acepta el aviso de puente listo (canal comodín)');
-  check(contains(bridge, "CHANNEL_PREFIX = 'scriptdeck:'") && contains(bridge, 'sdScriptId'), 'bridge.js es genérico y reenvía el id del script');
-  check(!contains(bridge, '__SCRIPTDECK_META__'), 'bridge.js ya no depende de metadatos fijos');
+  check(contains(coreJs, "hasGrant('window.close')") && contains(coreJs, "hasGrant('window.focus')") && contains(coreJs, "hasGrant('window.onurlchange')"), 'gm-core.js soporta window.close/focus/onurlchange con @grant');
+  check(contains(coreJs, "urlchange") && contains(coreJs, 'setInterval(fire, 250)'), 'window.onurlchange detecta navegación SPA');
+  check(contains(coreJs, 'META.handlerVersion') && !contains(coreJs, 'getManifest'), 'gm-core.js no depende de chrome.runtime.getManifest (no existe en USER_SCRIPT)');
+  check(contains(tUser, '__SCRIPTDECK_ADAPTER__') && contains(tUser, 'SD_SCRIPT') === false && contains(tUser, 'sdScriptId'), 'transport-user.js expone el adaptador con sdScriptId');
+  check(contains(tMain, '__SCRIPTDECK_ADAPTER__') && contains(tMain, "const CH = 'scriptdeck:'") && contains(tMain, 'expectsReply'), 'transport-main.js expone el adaptador vía postMessage');
+  check(contains(bridge, "CHANNEL_PREFIX = 'scriptdeck:'") && contains(bridge, 'sdScriptId') && contains(bridge, 'sdChannel'), 'bridge.js es genérico y reenvía id y canal');
+  check(!contains(bridge, '__SCRIPTDECK_META__'), 'bridge.js no depende de metadatos fijos');
   check(contains(bg, 'chrome.userScripts') && contains(bg, 'configureWorld') && contains(bg, 'onUserScriptMessage'), 'background.js usa la API userScripts y onUserScriptMessage');
   check(contains(bg, "USER_WORLD_ID = 'scriptdeck'"), 'background.js configura el worldId de ScriptDeck');
   check(contains(bg, "BRIDGE_ID = 'sd-bridge'") && contains(bg, "js: ['bridge.js']"), 'background.js registra el puente fijo solo cuando hay scripts MAIN');
   check(contains(bg, 'SD_SAVE_SCRIPT') && contains(bg, 'SD_DELETE_SCRIPT') && contains(bg, 'SD_GET_STATE') && contains(bg, 'SD_FETCH_TEXT'), 'background.js expone mensajes de gestión de scripts');
   check(contains(bg, 'ScriptDeckCore.transpileTS') && contains(bg, 'ScriptDeckCore.transpileSCSS'), 'background.js compila TS/SCSS con el núcleo Blood');
   check(!contains(bg, 'SCRIPTDECK_CATALOG'), 'background.js no usa ningún catálogo fijo');
-  check(contains(popup, 'SD_GET_STATE') && contains(popup, 'SD_TOGGLE') && contains(popup, 'SD_OPEN_MANAGER'), 'popup.js lista scripts dinámicos y abre el gestor');
-  check(contains(manager, 'SD_SAVE_SCRIPT') && contains(manager, 'SD_DELETE_SCRIPT') && contains(manager, 'SD_GET_SCRIPT') && contains(manager, 'SD_FETCH_TEXT'), 'manager.js guarda, borra e importa scripts');
+  check(contains(bg, 'ScriptDeckCore.connectAllowed') && contains(bg, 'SD_CONNECT_DECIDE') && contains(bg, 'connectPrompts'), 'background.js aplica @connect con avisos y decisiones');
+  check(contains(bg, 'verifySri') && contains(bg, 'sha256') && contains(bg, 'md5'), 'background.js verifica SRI (sha256/md5) en @require/@resource');
+  check(contains(bg, 'resourceData') && contains(bg, 'fetchExternal'), 'background.js descarga @resource y lo guarda');
+  check(contains(bg, 'chrome.notifications') && contains(bg, 'chrome.contextMenus') && contains(bg, 'chrome.cookies') && contains(bg, 'chrome.tabs.update(sender.tab.id, { muted'), 'background.js usa notifications/contextMenus/cookies/audio');
+  check(contains(popup, 'SD_GET_STATE') && contains(popup, 'SD_TOGGLE') && contains(popup, 'SD_OPEN_MANAGER') && contains(popup, 'SD_CONNECT_DECIDE') && contains(popup, 'SD_MENU_INVOKE'), 'popup.js lista scripts, permisos @connect y comandos de menú');
+  check(contains(manager, 'SD_SAVE_SCRIPT') && contains(manager, 'SD_DELETE_SCRIPT') && contains(manager, 'SD_GET_SCRIPT') && contains(manager, 'SD_FETCH_TEXT') && contains(manager, 'SD_CONNECT_DECIDE'), 'manager.js guarda, borra, importa y decide permisos @connect');
   check(contains(manager, 'chrome.runtime.reload'), 'manager.js permite recargar la extensión tras activar el permiso');
   check(!contains(popup, 'SCRIPTDECK_CATALOG') && !contains(manager, 'SCRIPTDECK_CATALOG'), 'ni popup ni gestor usan catálogo fijo');
 }

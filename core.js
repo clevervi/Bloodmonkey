@@ -15,6 +15,8 @@
     MATCH: 4,
     LANGUAGES: 5,
     PATTERN_VALID: 6,
+    CONNECT_ALLOWED: 7,
+    VERSION_CMP: 8,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -137,6 +139,21 @@
     } catch (_) {
       return null;
     }
+  }
+
+  // ¿Los @connect del script permiten acceder a targetUrl desde pageUrl?
+  function connectAllowed(connects, pageUrl, targetUrl) {
+    var list = Array.isArray(connects) ? connects.map(String) : String(connects || '').split(/\r?\n/);
+    if (!ex) return list.some((c) => String(c).trim() === '*' || String(c).trim() === '');
+    var input = list.join('\n') + '\n--\n' + String(pageUrl || '') + '\n' + String(targetUrl || '');
+    return call(OP.CONNECT_ALLOWED, input) === '1';
+  }
+
+  // Compara dos versiones: -1, 0 o 1.
+  function versionCmp(a, b) {
+    var raw = call(OP.VERSION_CMP, String(a == null ? '' : a) + '\n' + String(b == null ? '' : b));
+    var n = parseInt(raw, 10);
+    return isNaN(n) ? 0 : n;
   }
 
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
@@ -301,6 +318,8 @@
     validate: validate,
     match: match,
     validPattern: validPattern,
+    connectAllowed: connectAllowed,
+    versionCmp: versionCmp,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

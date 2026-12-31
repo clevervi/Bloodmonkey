@@ -1,21 +1,32 @@
 // ScriptDeck — service worker.
 //
-// Ya no hay scripts fijos en la extensión: los userscripts se instalan, editan y guardan
-// en chrome.storage.local (igual que en Tampermonkey) y se registran dinámicamente con la
-// API `chrome.userScripts` (mundo USER_SCRIPT con worldId propio, o MAIN world).
-// El plan de registros, los metadatos, el matching y la compilación TS/SCSS los calcula el
-// núcleo Blood (wasm/core.wasm) a través de core.js.
+// Los userscripts se instalan, editan y guardan en chrome.storage.local y se registran
+// dinámicamente con la API chrome.userScripts (mundo USER_SCRIPT con worldId propio, o MAIN).
+// El plan de registros, los metadatos, el matching, la validación de @connect y la
+// compilación TS/SCSS los calcula el núcleo Blood (wasm/core.wasm) a través de core.js.
 importScripts('core.js');
 
 const STORE_SCRIPTS = 'scripts';
 const STORE_RUNTIME = 'runtime';
+const STORE_CONNECT_GRANTS = 'connectGrants';
+const STORE_CONNECT_PROMPTS = 'connectPrompts';
 const BRIDGE_ID = 'sd-bridge';
 const USER_WORLD_ID = 'scriptdeck';
 const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
+const DEFAULT_ICON = 'icons/icon128.png';
 
 const xhrControllers = new Map(); // id -> AbortController
-const downloadWaiters = new Map(); // downloadId -> { id, tabId, frameId }
+const downloadWaiters = new Map(); // downloadId -> { id, tabId, frameId, reply }
+const downloadIdsById = new Map(); // id -> downloadId
+const openTabOwners = new Map(); // `${scriptId}|${reqId}` -> tabId
+const notifications = new Map(); // notifId -> { tabId, frameId, ch, timeoutTimer, clicked }
+const menuCommands = new Map(); // key -> registro de comando de menú
+const contextMenuKeys = new Map(); // menuItemId -> key
+const audioListeners = new Map(); // listenerId -> { listenerId, tabId, frameId, ch, scriptId }
+const onceAllowedConnect = new Map(); // `${scriptId}|${host}` -> expira (ms)
 let shimPromise = null;
+let menuRebuildQueued = false;
+let menuRebuildPending = false;
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -43,6 +54,14 @@ function matchesScript(s, url) {
     return s.matches.some((p) => ScriptDeckCore.match(p, url));
   }
   return s.matches.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
+}
+
+function matchesAny(s, url) {
+  if (matchesScript(s, url)) return true;
+  if (s && Array.isArray(s.includes) && url && ScriptDeckCore.available()) {
+    return s.includes.some((p) => ScriptDeckCore.match(p, url));
+  }
+  return false;
 }
 
 function uniqueStrings(list) {
@@ -78,6 +97,139 @@ function errText(e) {
   return String((e && e.message) || e);
 }
 
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch (_) {
+    return '';
+  }
+}
+
+function bytesToBase64(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(String(b64 || ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function hexOf(buf) {
+  const u = new Uint8Array(buf);
+  let out = '';
+  for (let i = 0; i < u.length; i++) out += u[i].toString(16).padStart(2, '0');
+  return out;
+}
+
+async function sha256Hex(bytes) {
+  const d = await crypto.subtle.digest('SHA-256', bytes);
+  return hexOf(d);
+}
+
+// MD5 (para hashes SRI `#md5=` de Tampermonkey; WebCrypto no incluye MD5).
+function md5Hex(bytes) {
+  const K = new Array(64);
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+  const S = [
+    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+  ];
+  const len = bytes.length;
+  const paddedLen = (((len + 8) >>> 6) + 1) * 64;
+  const msg = new Uint8Array(paddedLen);
+  msg.set(bytes);
+  msg[len] = 0x80;
+  const bitsLow = (len * 8) >>> 0;
+  const bitsHigh = Math.floor((len * 8) / 4294967296) >>> 0;
+  msg[paddedLen - 8] = bitsLow & 0xff;
+  msg[paddedLen - 7] = (bitsLow >>> 8) & 0xff;
+  msg[paddedLen - 6] = (bitsLow >>> 16) & 0xff;
+  msg[paddedLen - 5] = (bitsLow >>> 24) & 0xff;
+  msg[paddedLen - 4] = bitsHigh & 0xff;
+  msg[paddedLen - 3] = (bitsHigh >>> 8) & 0xff;
+  msg[paddedLen - 2] = (bitsHigh >>> 16) & 0xff;
+  msg[paddedLen - 1] = (bitsHigh >>> 24) & 0xff;
+  let a0 = 0x67452301;
+  let b0 = 0xefcdab89;
+  let c0 = 0x98badcfe;
+  let d0 = 0x10325476;
+  const M = new Uint32Array(16);
+  const rol = (n, c) => ((n << c) | (n >>> (32 - c))) >>> 0;
+  for (let off = 0; off < paddedLen; off += 64) {
+    for (let i = 0; i < 16; i++) {
+      M[i] = (msg[off + i * 4] | (msg[off + i * 4 + 1] << 8) | (msg[off + i * 4 + 2] << 16) | (msg[off + i * 4 + 3] << 24)) >>> 0;
+    }
+    let A = a0;
+    let B = b0;
+    let C = c0;
+    let D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F;
+      let g;
+      if (i < 16) {
+        F = (B & C) | (~B & D);
+        g = i;
+      } else if (i < 32) {
+        F = (D & B) | (~D & C);
+        g = (5 * i + 1) % 16;
+      } else if (i < 48) {
+        F = B ^ C ^ D;
+        g = (3 * i + 5) % 16;
+      } else {
+        F = C ^ (B | ~D);
+        g = (7 * i) % 16;
+      }
+      F = (F + A + K[i] + M[g]) >>> 0;
+      A = D;
+      D = C;
+      C = B;
+      B = (B + rol(F, S[i])) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0;
+    b0 = (b0 + B) >>> 0;
+    c0 = (c0 + C) >>> 0;
+    d0 = (d0 + D) >>> 0;
+  }
+  let out = '';
+  for (const x of [a0, b0, c0, d0]) {
+    for (let i = 0; i < 4; i++) out += ((x >>> (i * 8)) & 0xff).toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+function splitUrlHash(raw) {
+  const s = String(raw || '').trim();
+  const i = s.indexOf('#');
+  if (i === -1) return { url: s, hash: '' };
+  return { url: s.slice(0, i), hash: s.slice(i + 1) };
+}
+
+async function verifySri(bytes, hashSpec) {
+  const parts = String(hashSpec || '')
+    .split(/[;,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const part of parts) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    const alg = part.slice(0, eq).trim().toLowerCase();
+    const want = part.slice(eq + 1).trim().toLowerCase();
+    let got = '';
+    if (alg === 'sha256') got = await sha256Hex(bytes);
+    else if (alg === 'md5') got = md5Hex(bytes);
+    else continue;
+    if (got !== want) return { ok: false, error: 'hash ' + alg + ' no coincide' };
+  }
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------------------
 // Almacenamiento
 // ---------------------------------------------------------------------------
@@ -104,6 +256,32 @@ async function getRuntime() {
   }
 }
 
+async function getConnectGrants() {
+  try {
+    const data = await chrome.storage.local.get(STORE_CONNECT_GRANTS);
+    return data && data[STORE_CONNECT_GRANTS] && typeof data[STORE_CONNECT_GRANTS] === 'object' ? data[STORE_CONNECT_GRANTS] : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+async function setConnectGrants(grants) {
+  await chrome.storage.local.set({ [STORE_CONNECT_GRANTS]: grants });
+}
+
+async function getConnectPrompts() {
+  try {
+    const data = await chrome.storage.local.get(STORE_CONNECT_PROMPTS);
+    return Array.isArray(data && data[STORE_CONNECT_PROMPTS]) ? data[STORE_CONNECT_PROMPTS] : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function setConnectPrompts(prompts) {
+  await chrome.storage.local.set({ [STORE_CONNECT_PROMPTS]: prompts });
+}
+
 function summarize(s) {
   return {
     id: s.id,
@@ -112,20 +290,36 @@ function summarize(s) {
     version: s.version || '0.0.0',
     description: s.description || '',
     author: s.author || '',
+    homepage: s.homepage || '',
+    support: s.support || '',
+    download: s.download || '',
+    update: s.update || '',
+    icon: s.icon || '',
+    icon64: s.icon64 || '',
+    copyright: s.copyright || '',
+    website: s.website || '',
+    source: s.source || '',
+    tags: s.tags || [],
+    antifeatures: s.antifeatures || [],
     matches: s.matches || [],
+    includes: s.includes || [],
+    excludes: s.excludes || [],
     excludeMatches: s.excludeMatches || [],
     runAt: s.runAt || 'document_start',
+    runIn: s.runIn || [],
     allFrames: !!s.allFrames,
     noframes: !!s.noframes,
     world: s.world || 'USER_SCRIPT',
     worldMode: s.worldMode || 'auto',
+    sandbox: s.sandbox || '',
+    unwrap: !!s.unwrap,
     kind: s.kind || 'script',
     language: s.language || 'javascript',
     languageMode: s.languageMode || 'auto',
     grants: s.grants || [],
     connects: s.connects || [],
     requires: s.requires || [],
-    sourceUrl: s.sourceUrl || '',
+    resourcesList: s.resourcesList || [],
     fileName: s.fileName || '',
     enabled: !!s.enabled,
     installedAt: s.installedAt || 0,
@@ -142,7 +336,7 @@ async function updateBadge(tabId, url) {
     const scripts = Object.values(await getScriptsMap());
     let count = 0;
     for (const s of scripts) {
-      if (s.enabled && matchesScript(s, url)) count++;
+      if (s.enabled && matchesAny(s, url)) count++;
     }
     await chrome.action.setBadgeText({ tabId, text: count ? String(count) : '' });
     if (count) await chrome.action.setBadgeBackgroundColor({ tabId, color: '#7c3aed' });
@@ -168,11 +362,12 @@ async function updateBadgeForActiveTab() {
 function loadShimTexts() {
   if (!shimPromise) {
     shimPromise = (async () => {
-      const [iso, main] = await Promise.all([
-        fetch(chrome.runtime.getURL('shim.js')).then((r) => r.text()),
-        fetch(chrome.runtime.getURL('shim-main.js')).then((r) => r.text())
+      const [core, main, user] = await Promise.all([
+        fetch(chrome.runtime.getURL('gm-core.js')).then((r) => r.text()),
+        fetch(chrome.runtime.getURL('transport-main.js')).then((r) => r.text()),
+        fetch(chrome.runtime.getURL('transport-user.js')).then((r) => r.text())
       ]);
-      return { iso, main };
+      return { main: main + '\n;\n' + core, user: user + '\n;\n' + core };
     })().catch((e) => {
       shimPromise = null;
       throw e;
@@ -188,10 +383,31 @@ function metaForScript(s, handlerVersion) {
     namespace: s.namespace || 'scriptdeck',
     version: s.version || '0.0.0',
     description: s.description || '',
+    author: s.author || '',
+    license: s.license || '',
+    homepage: s.homepage || '',
+    support: s.support || '',
+    download: s.download || '',
+    update: s.update || '',
+    icon: s.icon || '',
+    icon64: s.icon64 || '',
+    tags: s.tags || [],
+    antifeatures: s.antifeatures || [],
     matches: s.matches || [],
+    includes: s.includes || [],
+    excludes: s.excludes || [],
+    connects: s.connects || [],
     grants: s.grants || [],
+    requires: s.requires || [],
+    resourcesList: s.resourcesList || [],
+    resourceData: s.resourceData || {},
+    resourceMime: s.resourceMime || {},
     runAt: s.runAt || 'document_start',
     noframes: !!s.noframes,
+    unwrap: !!s.unwrap,
+    sandbox: s.sandbox || '',
+    world: s.world || 'USER_SCRIPT',
+    rawHeader: s.rawHeader || '',
     handlerVersion: handlerVersion || '0.0.0'
   };
 }
@@ -213,11 +429,11 @@ function buildCode(s, shims, handlerVersion) {
   if (s.kind === 'style') {
     return metaJs + styleCode(s) + '\n//# sourceURL=scriptdeck://' + safeName + '/style.css\n';
   }
-  const shim = s.world === 'MAIN' ? shims.main : shims.iso;
+  const transport = s.world === 'MAIN' ? shims.main : shims.user;
   const requires = s.requiresCode ? s.requiresCode + '\n;\n' : '';
   return (
     metaJs +
-    shim +
+    transport +
     '\n;\n' +
     requires +
     String(s.code || '') +
@@ -325,9 +541,7 @@ async function doSyncAll() {
 
   // Puente fijo en ISOLATED solo si hay scripts MAIN habilitados.
   const mainEnabled = enabled.filter((s) => s.kind !== 'style' && s.world === 'MAIN');
-  const bridgeMatches = uniqueStrings(
-    mainEnabled.reduce((acc, s) => acc.concat(s.matches || []), [])
-  );
+  const bridgeMatches = uniqueStrings(mainEnabled.reduce((acc, s) => acc.concat(s.matches || []), []));
   try {
     const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [BRIDGE_ID] });
     if (bridgeMatches.length) {
@@ -363,6 +577,7 @@ async function doSyncAll() {
 
   await chrome.storage.local.set({ [STORE_RUNTIME]: runtime });
   await updateBadgeForActiveTab();
+  rebuildContextMenus().catch(() => {});
   return runtime;
 }
 
@@ -393,9 +608,30 @@ async function fetchText(url) {
   return await res.text();
 }
 
-function resolveWorld(meta, worldMode) {
+async function fetchExternal(rawUrl) {
+  // Descarga un @require/@resource con verificación SRI opcional (#sha256=... / #md5=...).
+  const { url, hash } = splitUrlHash(rawUrl);
+  if (!/^https?:\/\//i.test(url) && !/^data:/i.test(url)) throw new Error('URL no soportada: ' + url);
+  const res = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const buf = await res.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  if (hash) {
+    const check = await verifySri(bytes, hash);
+    if (!check.ok) throw new Error('SRI de ' + url + ': ' + check.error);
+  }
+  const mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() || 'application/octet-stream';
+  return { bytes, mime, url };
+}
+
+function resolveWorld(meta, worldMode, kind) {
+  if (kind === 'style') return 'USER_SCRIPT';
   if (worldMode === 'main') return 'MAIN';
   if (worldMode === 'isolated') return 'USER_SCRIPT';
+  if (meta && meta.unwrap) return 'MAIN';
+  const sb = String((meta && meta.sandbox) || '').toLowerCase();
+  if (sb === 'raw') return 'MAIN';
+  if (sb === 'javascript' || sb === 'dom') return 'USER_SCRIPT';
   return meta && meta.world === 'MAIN' ? 'MAIN' : 'USER_SCRIPT';
 }
 
@@ -456,7 +692,7 @@ async function saveScript(payload) {
 
   // Patrones válidos para la API de Chrome: @match + @include que sean match patterns.
   const valid = (p) => ScriptDeckCore.validPattern(p);
-  const matches = uniqueStrings([].concat(meta.matches || [], meta.includes || []).filter(valid));
+  const matches = uniqueStrings([].concat(meta.matches || [], (meta.includes || []).filter(valid)).filter(valid));
   if (!matches.length) {
     return {
       ok: false,
@@ -464,22 +700,55 @@ async function saveScript(payload) {
       warnings
     };
   }
-  const excludeMatches = uniqueStrings(
-    [].concat(meta.excludeMatches || [], meta.excludes || []).filter(valid)
-  );
+  const excludeMatches = uniqueStrings([].concat(meta.excludeMatches || [], (meta.excludes || []).filter(valid)).filter(valid));
 
-  // @require: se descarga y se guarda junto al script (como la caché de Tampermonkey).
+  // @require: se descarga y se guarda junto al script (con verificación SRI si la hay).
   const requireList = Array.isArray(meta.requires) ? meta.requires : [];
   let requiresCode = '';
+  const fetchErrors = [];
   if (kind === 'script' && requireList.length) {
-    for (const reqUrl of requireList) {
+    for (const reqRaw of requireList) {
       try {
-        const text = await fetchText(reqUrl);
-        requiresCode += '\n// @require ' + reqUrl + '\n' + text + '\n;\n';
+        const ext = await fetchExternal(reqRaw);
+        const text = new TextDecoder('utf-8').decode(ext.bytes);
+        requiresCode += '\n// @require ' + ext.url + '\n' + text + '\n;\n';
       } catch (e) {
-        warnings.push('No se pudo descargar @require ' + reqUrl + ': ' + errText(e));
+        const msg = String(errText(e));
+        if (/^SRI de /.test(msg)) fetchErrors.push('@require ' + msg);
+        else warnings.push('No se pudo descargar @require ' + splitUrlHash(reqRaw).url + ': ' + msg);
       }
     }
+  }
+
+  // @resource: "nombre url" (con SRI opcional); se guarda en base64 para GM_getResource*.
+  const resourcesList = [];
+  const resourceData = {};
+  const resourceMime = {};
+  if (Array.isArray(meta.resources) && meta.resources.length) {
+    for (const entry of meta.resources) {
+      const raw = String(entry || '').trim();
+      if (!raw) continue;
+      const sp = raw.search(/\s/);
+      if (sp <= 0) {
+        warnings.push('@resource sin URL: ' + raw);
+        continue;
+      }
+      const name = raw.slice(0, sp);
+      const rawUrl = raw.slice(sp + 1).trim();
+      try {
+        const ext = await fetchExternal(rawUrl);
+        resourceData[name] = bytesToBase64(ext.bytes);
+        resourceMime[name] = ext.mime;
+        resourcesList.push({ name, url: splitUrlHash(rawUrl).url, mime: ext.mime });
+      } catch (e) {
+        const msg = String(errText(e));
+        if (/^SRI de /.test(msg)) fetchErrors.push('@resource ' + name + ': ' + msg);
+        else warnings.push('No se pudo descargar @resource ' + name + ': ' + msg);
+      }
+    }
+  }
+  if (fetchErrors.length) {
+    return { ok: false, errors: fetchErrors, warnings };
   }
 
   const scripts = await getScriptsMap();
@@ -496,6 +765,7 @@ async function saveScript(payload) {
   }
   const id = existing ? existing.id : newScriptId(scripts, meta.name);
   const now = Date.now();
+  const runIn = Array.isArray(meta.runIn) ? meta.runIn : [];
   const record = {
     id,
     name: meta.name,
@@ -503,20 +773,41 @@ async function saveScript(payload) {
     version: meta.version || '0.0.0',
     description: meta.description || '',
     author: meta.author || '',
+    license: meta.license || '',
+    homepage: meta.homepage || meta.website || '',
+    support: meta.support || '',
+    download: meta.download || '',
+    update: meta.update || '',
+    icon: meta.icon || '',
+    icon64: meta.icon64 || '',
+    copyright: meta.copyright || '',
+    website: meta.website || '',
+    source: meta.source || '',
+    tags: Array.isArray(meta.tags) ? meta.tags : [],
+    antifeatures: Array.isArray(meta.antifeatures) ? meta.antifeatures : [],
     matches,
+    includes: meta.includes || [],
+    excludes: meta.excludes || [],
     excludeMatches,
     runAt: meta.runAt || 'document_start',
+    runIn,
     allFrames: !!meta.allFrames && !meta.noframes,
     noframes: !!meta.noframes,
-    world: kind === 'style' ? 'USER_SCRIPT' : resolveWorld(meta, payload.worldMode || 'auto'),
+    world: resolveWorld(meta, payload.worldMode || 'auto', kind),
     worldMode: payload.worldMode || 'auto',
+    sandbox: meta.sandbox || '',
+    unwrap: !!meta.unwrap,
     kind,
     language: lang,
     languageMode: payload.language || 'auto',
     grants: meta.grants || [],
     connects: meta.connects || [],
     requires: requireList,
+    resourcesList,
+    resourceData,
+    resourceMime,
     source,
+    rawHeader: meta.rawHeader || '',
     code: kind === 'style' ? '' : code,
     css: kind === 'style' ? css : '',
     requiresCode,
@@ -550,6 +841,18 @@ async function deleteScript(id) {
   if (!scripts[id]) return { ok: true, deleted: false };
   delete scripts[id];
   await setScriptsMap(scripts);
+  // limpiar permisos @connect y prompts del script
+  try {
+    const grants = await getConnectGrants();
+    if (grants[id]) {
+      delete grants[id];
+      await setConnectGrants(grants);
+    }
+    const prompts = (await getConnectPrompts()).filter((p) => p.scriptId !== id);
+    await setConnectPrompts(prompts);
+  } catch (_) {
+    /* noop */
+  }
   await syncAll();
   return { ok: true, deleted: true };
 }
@@ -571,11 +874,126 @@ async function toggleScript(id, enabled) {
 }
 
 // ---------------------------------------------------------------------------
-// GM_xmlhttpRequest (fetch desde el service worker: sin restricciones CORS)
+// @connect: control de acceso a dominios externos
 // ---------------------------------------------------------------------------
+async function hostRuleFor(hosts, host) {
+  let h = String(host || '').toLowerCase();
+  while (h) {
+    if (Object.prototype.hasOwnProperty.call(hosts, h)) {
+      return hosts[h];
+    }
+    const idx = h.indexOf('.');
+    if (idx === -1) break;
+    h = h.slice(idx + 1);
+  }
+  return null;
+}
+
+async function connectAllowedFor(script, targetUrl, pageUrl) {
+  if (!script) return { ok: false, error: 'script desconocido' };
+  const host = hostOf(targetUrl);
+  if (!host) return { ok: false, error: 'connect_not_allowed' };
+  const grants = await getConnectGrants();
+  const g = grants[script.id] || {};
+  const hosts = g.hosts || {};
+  const rule = await hostRuleFor(hosts, host);
+  if (rule === 'forbid') return { ok: false, error: 'connect_forbidden:' + host, prompt: false };
+  const connects = script.connects || [];
+  let allowed = false;
+  if (ScriptDeckCore.available()) {
+    allowed = ScriptDeckCore.connectAllowed(connects, pageUrl || '', targetUrl);
+  } else {
+    allowed = connects.indexOf('*') !== -1;
+  }
+  if (!allowed && g.all === true) allowed = true;
+  if (!allowed && rule === 'allow') allowed = true;
+  if (!allowed) {
+    const key = script.id + '|' + host;
+    const exp = onceAllowedConnect.get(key) || 0;
+    if (exp > Date.now()) allowed = true;
+    else onceAllowedConnect.delete(key);
+  }
+  if (allowed) return { ok: true, host };
+  return { ok: false, error: 'connect_not_allowed:' + host, prompt: true, host };
+}
+
+async function ensureConnect(scriptId, targetUrl, pageUrl) {
+  const scripts = await getScriptsMap();
+  const script = scripts[scriptId];
+  if (!script) return { ok: false, error: 'script desconocido' };
+  const res = await connectAllowedFor(script, targetUrl, pageUrl);
+  if (res.ok) return { ok: true };
+  if (res.prompt) {
+    await addConnectPrompt(script, res.host, targetUrl, pageUrl);
+  }
+  return { ok: false, error: res.error };
+}
+
+async function addConnectPrompt(script, host, url, pageUrl) {
+  try {
+    const prompts = await getConnectPrompts();
+    if (prompts.some((p) => p.scriptId === script.id && p.host === host)) return;
+    prompts.push({
+      id: 'c:' + Date.now().toString(36) + ':' + Math.random().toString(36).slice(2, 6),
+      scriptId: script.id,
+      scriptName: script.name,
+      host,
+      url: String(url || ''),
+      pageUrl: String(pageUrl || ''),
+      at: Date.now()
+    });
+    await setConnectPrompts(prompts.slice(-30));
+  } catch (_) {
+    /* noop */
+  }
+}
+
+async function decideConnect(promptId, decision, domainOnly) {
+  const prompts = await getConnectPrompts();
+  const prompt = prompts.find((p) => p.id === promptId);
+  if (!prompt) return { ok: false, error: 'aviso no encontrado' };
+  const scripts = await getScriptsMap();
+  if (!scripts[prompt.scriptId]) return { ok: false, error: 'el script ya no existe' };
+  const grants = await getConnectGrants();
+  const g = grants[prompt.scriptId] || { all: false, hosts: {} };
+  g.hosts = g.hosts || {};
+  const host = prompt.host;
+  const key = prompt.scriptId + '|' + host;
+  if (decision === 'allow' || decision === 'allow-domain') {
+    const target = domainOnly ? host : host;
+    g.hosts[target] = 'allow';
+  } else if (decision === 'forbid' || decision === 'forbid-domain') {
+    g.hosts[host] = 'forbid';
+  } else if (decision === 'once') {
+    onceAllowedConnect.set(key, Date.now() + 120000);
+  }
+  grants[prompt.scriptId] = g;
+  await setConnectGrants(grants);
+  const rest = prompts.filter((p) => p.id !== promptId);
+  await setConnectPrompts(rest);
+  return { ok: true, decision, host };
+}
+
+// ---------------------------------------------------------------------------
+// XHR (fetch en el service worker)
+// ---------------------------------------------------------------------------
+function pushToSender(msg, sender, payload) {
+  try {
+    if (!sender || !sender.tab || sender.tab.id === undefined) return;
+    const out = Object.assign({}, payload);
+    if (msg && msg.sdChannel) out.ch = msg.sdChannel;
+    const p = chrome.tabs.sendMessage(sender.tab.id, out, { frameId: sender.frameId });
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (_) {
+    /* pestaña cerrada */
+  }
+}
+
 async function handleXhr(msg, sender) {
   const controller = new AbortController();
   xhrControllers.set(msg.id, controller);
+  const scriptId = msg.sdScriptId;
+  const pageUrl = (sender && sender.tab && sender.tab.url) || '';
 
   let timedOut = false;
   let timer = null;
@@ -586,36 +1004,15 @@ async function handleXhr(msg, sender) {
     }, msg.timeout);
   }
 
-  const reply = (payload) => {
-    try {
-      if (!sender.tab || sender.tab.id === undefined) return;
-      const p = chrome.tabs.sendMessage(
-        sender.tab.id,
-        Object.assign({ type: 'SD_XHR_RESULT', id: msg.id }, payload),
-        { frameId: sender.frameId }
-      );
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-    } catch (_) {
-      /* pestaña cerrada */
-    }
-  };
-
   try {
+    const gate = await ensureConnect(scriptId, msg.url, pageUrl);
+    if (!gate.ok) return { ok: false, error: gate.error };
+
     const headers = new Headers();
-    if (Array.isArray(msg.headers)) {
-      for (const h of msg.headers) {
-        if (h && h.name != null) {
-          try {
-            headers.set(String(h.name), String(h.value == null ? '' : h.value));
-          } catch (_) {
-            /* nombre inválido */
-          }
-        }
-      }
-    } else if (msg.headers && typeof msg.headers === 'object') {
+    if (msg.headers && typeof msg.headers === 'object') {
       for (const k of Object.keys(msg.headers)) {
         try {
-          headers.set(k, String(msg.headers[k]));
+          headers.set(k, String(msg.headers[k] == null ? '' : msg.headers[k]));
         } catch (_) {
           /* nombre inválido */
         }
@@ -625,34 +1022,84 @@ async function handleXhr(msg, sender) {
     const init = {
       method: msg.method || 'GET',
       headers,
-      redirect: 'follow',
+      redirect: msg.redirect === 'error' ? 'error' : msg.redirect === 'manual' ? 'manual' : 'follow',
       credentials: msg.anonymous ? 'omit' : 'include',
-      cache: 'no-store',
+      cache: msg.nocache ? 'no-store' : msg.revalidate ? 'no-cache' : 'default',
       signal: controller.signal
     };
     if (msg.data !== null && msg.data !== undefined && !/^(GET|HEAD)$/i.test(init.method)) {
-      init.body = msg.data;
+      if (msg.dataBase64) init.body = base64ToBytes(msg.data);
+      else init.body = msg.data;
     }
 
     const res = await fetch(msg.url, init);
-    const text = await res.text();
+
+    // @connect también se comprueba sobre la URL final tras redirecciones
+    if (res.url && res.url !== msg.url) {
+      const finalGate = await ensureConnect(scriptId, res.url, pageUrl);
+      if (!finalGate.ok) {
+        try {
+          controller.abort();
+        } catch (_) {
+          /* noop */
+        }
+        return { ok: false, error: finalGate.error };
+      }
+    }
+
     let responseHeaders = '';
     res.headers.forEach((value, key) => {
       responseHeaders += key + ': ' + value + '\r\n';
     });
-
-    reply({
+    const contentType = res.headers.get('content-type') || '';
+    const base = {
       ok: true,
       status: res.status,
       statusText: res.statusText || '',
       responseHeaders,
-      responseText: text,
-      finalUrl: res.url || msg.url
-    });
+      finalUrl: res.url || msg.url,
+      contentType
+    };
+    const rt = msg.responseType || 'text';
+    const binary = rt === 'arraybuffer' || rt === 'blob';
+
+    if (binary) {
+      const buf = await res.arrayBuffer();
+      return Object.assign(base, { responseBase64: bytesToBase64(new Uint8Array(buf)) });
+    }
+
+    if (msg.wantsProgress && res.body && typeof res.body.getReader === 'function') {
+      const total = Number(res.headers.get('content-length') || 0) || 0;
+      const reader = res.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          loaded += value.length;
+          if (msg.wantsProgress) {
+            pushToSender(msg, sender, { type: 'SD_XHR_PROGRESS', id: msg.id, loaded, total, lengthComputable: total > 0 });
+          }
+        }
+      }
+      const all = new Uint8Array(loaded);
+      let off = 0;
+      for (const c of chunks) {
+        all.set(c, off);
+        off += c.length;
+      }
+      const text = new TextDecoder('utf-8').decode(all);
+      return Object.assign(base, { responseText: text });
+    }
+
+    const text = await res.text();
+    return Object.assign(base, { responseText: text });
   } catch (err) {
-    if (timedOut) reply({ ok: false, error: 'timeout' });
-    else if (controller.signal.aborted) reply({ ok: false, error: 'abort' });
-    else reply({ ok: false, error: String((err && err.message) || err) });
+    if (timedOut) return { ok: false, error: 'timeout' };
+    if (controller.signal.aborted) return { ok: false, error: 'abort' };
+    return { ok: false, error: String((err && err.message) || err) };
   } finally {
     if (timer) clearTimeout(timer);
     xhrControllers.delete(msg.id);
@@ -660,7 +1107,7 @@ async function handleXhr(msg, sender) {
 }
 
 // ---------------------------------------------------------------------------
-// GM_download (vía chrome.downloads)
+// Descargas (chrome.downloads) con respuesta por promesa
 // ---------------------------------------------------------------------------
 function sanitizeFilename(name) {
   if (!name) return null;
@@ -669,46 +1116,30 @@ function sanitizeFilename(name) {
   return n;
 }
 
-function sendDownloadDone(waiter, payload) {
-  try {
-    const p = chrome.tabs.sendMessage(
-      waiter.tabId,
-      Object.assign({ type: 'SD_DOWNLOAD_DONE', id: waiter.id }, payload),
-      { frameId: waiter.frameId }
-    );
-    if (p && typeof p.catch === 'function') p.catch(() => {});
-  } catch (_) {
-    /* pestaña cerrada */
-  }
-}
-
-async function handleDownload(msg, sender) {
-  const notify = (payload) => {
+function handleDownload(msg, sender) {
+  return new Promise(async (resolve) => {
+    const pageUrl = (sender && sender.tab && sender.tab.url) || '';
     try {
-      if (!sender.tab || sender.tab.id === undefined) return;
-      const p = chrome.tabs.sendMessage(
-        sender.tab.id,
-        Object.assign({ type: 'SD_DOWNLOAD_DONE', id: msg.id }, payload),
-        { frameId: sender.frameId }
-      );
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-    } catch (_) {
-      /* noop */
+      const gate = await ensureConnect(msg.sdScriptId, msg.url, pageUrl);
+      if (!gate.ok) {
+        resolve({ ok: false, error: gate.error });
+        return;
+      }
+      const options = { url: msg.url, saveAs: !!msg.saveAs };
+      const fname = sanitizeFilename(msg.name);
+      if (fname) options.filename = fname;
+      const downloadId = await chrome.downloads.download(options);
+      downloadIdsById.set(msg.id, downloadId);
+      downloadWaiters.set(downloadId, {
+        id: msg.id,
+        tabId: sender && sender.tab && sender.tab.id,
+        frameId: sender && sender.frameId,
+        reply: resolve
+      });
+    } catch (e) {
+      resolve({ ok: false, error: errText(e) });
     }
-  };
-  try {
-    const options = { url: msg.url, saveAs: !!msg.saveAs };
-    const fname = sanitizeFilename(msg.name);
-    if (fname) options.filename = fname;
-    const downloadId = await chrome.downloads.download(options);
-    downloadWaiters.set(downloadId, {
-      id: msg.id,
-      tabId: sender.tab && sender.tab.id,
-      frameId: sender.frameId
-    });
-  } catch (e) {
-    notify({ ok: false, error: String((e && e.message) || e) });
-  }
+  });
 }
 
 chrome.downloads.onChanged.addListener((delta) => {
@@ -717,210 +1148,560 @@ chrome.downloads.onChanged.addListener((delta) => {
   if (!waiter) return;
   if (delta.state.current === 'complete') {
     downloadWaiters.delete(delta.id);
-    sendDownloadDone(waiter, { ok: true, downloadId: delta.id });
+    downloadIdsById.delete(waiter.id);
+    waiter.reply({ ok: true, downloadId: delta.id });
   } else if (delta.state.current === 'interrupted') {
     downloadWaiters.delete(delta.id);
-    sendDownloadDone(waiter, { ok: false, error: (delta.error && delta.error.current) || 'interrupted' });
+    downloadIdsById.delete(waiter.id);
+    waiter.reply({ ok: false, error: (delta.error && delta.error.current) || 'interrupted' });
   }
 });
 
 // ---------------------------------------------------------------------------
-// Mensajes (content scripts, user scripts y páginas de la extensión)
+// Pestañas GM (GM_getTab / GM_saveTab / GM_getTabs)
 // ---------------------------------------------------------------------------
-function handleMessage(msg, sender, sendResponse) {
-  if (!msg || typeof msg !== 'object') return false;
+const memTabStore = new Map();
 
-  // Peticiones de los shims (fire-and-forget con acuse para que sendMessage resuelva).
-  if (msg.type === 'SD_XHR') {
+async function tabStoreGet(scriptId) {
+  try {
+    if (chrome.storage.session) {
+      const key = 'sdTabs:' + scriptId;
+      const data = await chrome.storage.session.get(key);
+      return data && data[key] && typeof data[key] === 'object' ? data[key] : {};
+    }
+  } catch (_) {
+    /* noop */
+  }
+  return memTabStore.get(scriptId) || {};
+}
+
+async function tabStoreSet(scriptId, store) {
+  try {
+    if (chrome.storage.session) {
+      await chrome.storage.session.set({ ['sdTabs:' + scriptId]: store });
+      return;
+    }
+  } catch (_) {
+    /* noop */
+  }
+  memTabStore.set(scriptId, store);
+}
+
+// ---------------------------------------------------------------------------
+// Notificaciones (GM_notification)
+// ---------------------------------------------------------------------------
+function pushToTabFrame(tabId, frameId, ch, payload) {
+  try {
+    const out = Object.assign({}, payload);
+    if (ch) out.ch = ch;
+    const p = chrome.tabs.sendMessage(tabId, out, { frameId: frameId || 0 });
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (_) {
+    /* noop */
+  }
+}
+
+async function handleNotify(msg, sender) {
+  const id = String(msg.id || 'sd-notif-' + Date.now().toString(36));
+  const iconUrl = /^https?:\/\//i.test(msg.image || '') || /^data:image\//i.test(msg.image || '') ? msg.image : chrome.runtime.getURL(DEFAULT_ICON);
+  const options = {
+    type: 'basic',
+    iconUrl,
+    title: String(msg.title || 'ScriptDeck').slice(0, 120) || 'ScriptDeck',
+    message: String(msg.text || '').slice(0, 400) || ' ',
+    silent: !!msg.silent,
+    requireInteraction: false
+  };
+  const entry = {
+    tabId: sender && sender.tab ? sender.tab.id : null,
+    frameId: sender ? sender.frameId : 0,
+    ch: msg.sdChannel || '',
+    clicked: false,
+    timeoutTimer: null
+  };
+  notifications.set(id, entry);
+  if (msg.timeout > 0) {
+    entry.timeoutTimer = setTimeout(() => {
+      try {
+        chrome.notifications.clear(id);
+      } catch (_) {
+        /* noop */
+      }
+    }, msg.timeout);
+  }
+  try {
+    await chrome.notifications.create(id, options);
+  } catch (e) {
+    notifications.delete(id);
+    return { ok: false, error: errText(e) };
+  }
+  return { ok: true, id };
+}
+
+if (chrome.notifications) {
+  chrome.notifications.onClicked.addListener((notifId) => {
+    const entry = notifications.get(notifId);
+    if (!entry) return;
+    entry.clicked = true;
+    if (entry.timeoutTimer) clearTimeout(entry.timeoutTimer);
+    notifications.delete(notifId);
+    if (entry.tabId !== null && entry.tabId !== undefined) {
+      pushToTabFrame(entry.tabId, entry.frameId, entry.ch, { type: 'SD_NOTIFY_EVENT', id: notifId, event: 'click' });
+    }
     try {
-      sendResponse({ ok: true });
+      chrome.notifications.clear(notifId);
     } catch (_) {
       /* noop */
     }
-    handleXhr(msg, sender);
-    return false;
-  }
+  });
+  chrome.notifications.onClosed.addListener((notifId) => {
+    const entry = notifications.get(notifId);
+    if (!entry) return;
+    if (entry.timeoutTimer) clearTimeout(entry.timeoutTimer);
+    notifications.delete(notifId);
+    if (!entry.clicked && entry.tabId !== null && entry.tabId !== undefined) {
+      pushToTabFrame(entry.tabId, entry.frameId, entry.ch, { type: 'SD_NOTIFY_EVENT', id: notifId, event: 'close' });
+    }
+  });
+}
 
-  if (msg.type === 'SD_XHR_ABORT') {
+// ---------------------------------------------------------------------------
+// Comandos de menú (GM_registerMenuCommand) -> popup + menú contextual
+// ---------------------------------------------------------------------------
+async function rebuildContextMenus() {
+  if (!chrome.contextMenus) return;
+  if (menuRebuildQueued) {
+    menuRebuildPending = true;
+    return;
+  }
+  menuRebuildQueued = true;
+  try {
+    let activeTabId = null;
+    try {
+      const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      if (tabs && tabs[0]) activeTabId = tabs[0].id;
+    } catch (_) {
+      /* noop */
+    }
+    const items = [];
+    for (const [key, rec] of menuCommands) {
+      if (activeTabId !== null && rec.tabId !== activeTabId) continue;
+      items.push({ key, rec });
+    }
+    await new Promise((resolve) => {
+      try {
+        chrome.contextMenus.removeAll(() => resolve());
+      } catch (_) {
+        resolve();
+      }
+    });
+    contextMenuKeys.clear();
+    if (!items.length) return;
+    await new Promise((resolve) => {
+      chrome.contextMenus.create({ id: 'sd-menu-root', title: 'ScriptDeck', contexts: ['page', 'action', 'selection'] }, () => resolve());
+    });
+    for (const { key, rec } of items) {
+      const id = 'sd-cmd:' + key;
+      contextMenuKeys.set(id, key);
+      try {
+        chrome.contextMenus.create(
+          { id, parentId: 'sd-menu-root', title: rec.name + (rec.scriptName ? ' (' + rec.scriptName + ')' : ''), contexts: ['page', 'action', 'selection'] },
+          () => void chrome.runtime.lastError
+        );
+      } catch (_) {
+        /* noop */
+      }
+    }
+  } catch (e) {
+    console.error('[ScriptDeck] contextMenus', e);
+  } finally {
+    menuRebuildQueued = false;
+    if (menuRebuildPending) {
+      menuRebuildPending = false;
+      setTimeout(() => {
+        rebuildContextMenus().catch(() => {});
+      }, 60);
+    }
+  }
+}
+
+if (chrome.contextMenus) {
+  chrome.contextMenus.onClicked.addListener((info) => {
+    const key = contextMenuKeys.get(info.menuItemId);
+    if (!key) return;
+    const rec = menuCommands.get(key);
+    if (!rec) return;
+    pushToTabFrame(rec.tabId, rec.frameId, rec.ch, { type: 'SD_MENU_CLICK', cmdId: rec.cmdId });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Mensajes: tabla de handlers (todas las peticiones responden por sendResponse)
+// ---------------------------------------------------------------------------
+const HANDLERS = {
+  SD_XHR: (msg, sender) => handleXhr(msg, sender),
+
+  SD_XHR_ABORT: (msg) => {
     const controller = xhrControllers.get(msg.id);
     if (controller) {
       controller.abort();
       xhrControllers.delete(msg.id);
     }
-    try {
-      sendResponse({ ok: true });
-    } catch (_) {
-      /* noop */
-    }
-    return false;
-  }
+    return { ok: true };
+  },
 
-  if (msg.type === 'SD_DOWNLOAD') {
-    try {
-      sendResponse({ ok: true });
-    } catch (_) {
-      /* noop */
-    }
-    handleDownload(msg, sender);
-    return false;
-  }
+  SD_DOWNLOAD: (msg, sender) => handleDownload(msg, sender),
 
-  if (msg.type === 'SD_DOWNLOAD_ABORT') {
-    try {
-      sendResponse({ ok: true });
-    } catch (_) {
-      /* noop */
-    }
-    return false;
-  }
-
-  if (msg.type === 'SD_OPEN_TAB') {
-    chrome.tabs.create({ url: msg.url, active: msg.active !== false }).catch(() => {});
-    try {
-      sendResponse({ ok: true });
-    } catch (_) {
-      /* noop */
-    }
-    return false;
-  }
-
-  if (msg.type === 'SD_OPEN_MANAGER') {
-    (async () => {
-      try {
-        await chrome.tabs.create({ url: chrome.runtime.getURL('manager.html') });
-        sendResponse({ ok: true });
-      } catch (e) {
-        sendResponse({ ok: false, error: errText(e) });
-      }
-    })();
-    return true;
-  }
-
-  if (msg.type === 'SD_GET_STATE') {
-    (async () => {
-      try {
-        await ScriptDeckCore.ready;
-        const scripts = await getScriptsMap();
-        const runtime = await getRuntime();
-        const list = Object.values(scripts)
-          .map(summarize)
-          .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-        sendResponse({
-          ok: true,
-          apiAvailable: userScriptsApi() !== null,
-          runtime: {
-            apiAvailable: !!runtime.apiAvailable,
-            at: runtime.at || 0,
-            errors: runtime.errors || {}
-          },
-          scripts: list,
-          core: {
-            available: ScriptDeckCore.available(),
-            version: ScriptDeckCore.version(),
-            languages: ScriptDeckCore.languages()
-          },
-          extensionVersion: chrome.runtime.getManifest().version
-        });
-      } catch (e) {
-        sendResponse({ ok: false, error: errText(e) });
-      }
-    })();
-    return true;
-  }
-
-  if (msg.type === 'SD_GET_SCRIPT') {
-    (async () => {
-      try {
-        const scripts = await getScriptsMap();
-        const s = scripts[msg.id];
-        if (!s) {
-          sendResponse({ ok: false, error: 'script desconocido' });
-          return;
+  SD_DOWNLOAD_ABORT: (msg) => {
+    const dlId = downloadIdsById.get(msg.id);
+    if (dlId !== undefined) {
+      downloadIdsById.delete(msg.id);
+      const waiter = downloadWaiters.get(dlId);
+      if (waiter) {
+        downloadWaiters.delete(dlId);
+        try {
+          waiter.reply({ ok: false, error: 'abort' });
+        } catch (_) {
+          /* noop */
         }
-        sendResponse({ ok: true, script: s });
-      } catch (e) {
-        sendResponse({ ok: false, error: errText(e) });
       }
-    })();
-    return true;
-  }
-
-  if (msg.type === 'SD_SAVE_SCRIPT') {
-    (async () => {
       try {
-        const res = await saveScript(msg.payload || {});
-        sendResponse(res);
-      } catch (e) {
-        sendResponse({ ok: false, errors: [errText(e)], warnings: [] });
+        chrome.downloads.cancel(dlId).catch(() => {});
+      } catch (_) {
+        /* noop */
       }
-    })();
-    return true;
-  }
+    }
+    return { ok: true };
+  },
 
-  if (msg.type === 'SD_DELETE_SCRIPT') {
-    (async () => {
-      try {
-        sendResponse(await deleteScript(msg.id));
-      } catch (e) {
-        sendResponse({ ok: false, error: errText(e) });
+  SD_OPEN_TAB: async (msg, sender) => {
+    const url = String(msg.url || '');
+    if (!/^(https?|ftp|file):/i.test(url) && !/^chrome-extension:\/\//i.test(url)) return { ok: false, error: 'URL no permitida' };
+    const props = { url, active: msg.active !== false };
+    if (msg.insert && sender && sender.tab && sender.tab.index !== undefined) {
+      props.index = sender.tab.index + 1;
+      props.openerTabId = sender.tab.id;
+    }
+    const tab = await chrome.tabs.create(props);
+    if (msg.id) openTabOwners.set(String(msg.sdScriptId || '') + '|' + msg.id, tab.id);
+    return { ok: true, tabId: tab.id };
+  },
+
+  SD_TAB_CLOSE_BY_OWNER: (msg) => {
+    const key = String(msg.sdScriptId || '') + '|' + msg.id;
+    const tabId = openTabOwners.get(key);
+    if (tabId !== undefined) {
+      openTabOwners.delete(key);
+      chrome.tabs.remove(tabId).catch(() => {});
+    }
+    return { ok: true };
+  },
+
+  SD_TAB_CLOSE: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    try {
+      const tabs = await chrome.tabs.query({ windowId: sender.tab.windowId });
+      if (tabs.length <= 1) return { ok: false, error: 'no se puede cerrar la última pestaña' };
+      await chrome.tabs.remove(sender.tab.id);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
+
+  SD_TAB_FOCUS: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    try {
+      await chrome.tabs.update(sender.tab.id, { active: true });
+      if (sender.tab.windowId !== undefined) await chrome.windows.update(sender.tab.windowId, { focused: true }).catch(() => {});
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
+
+  SD_TAB_GET: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    const store = await tabStoreGet(msg.sdScriptId);
+    return { ok: true, tab: store[sender.tab.id] || {} };
+  },
+
+  SD_TAB_SAVE: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    const store = await tabStoreGet(msg.sdScriptId);
+    store[sender.tab.id] = msg.tab && typeof msg.tab === 'object' ? msg.tab : {};
+    await tabStoreSet(msg.sdScriptId, store);
+    return { ok: true };
+  },
+
+  SD_TAB_GET_ALL: async (msg) => {
+    const store = await tabStoreGet(msg.sdScriptId);
+    return { ok: true, tabs: store };
+  },
+
+  SD_NOTIFY: (msg, sender) => handleNotify(msg, sender),
+
+  SD_MENU_REGISTER: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    const scriptId = String(msg.sdScriptId || 'script');
+    const scripts = await getScriptsMap();
+    const script = scripts[scriptId];
+    const key = sender.tab.id + ':' + (sender.frameId || 0) + ':' + scriptId + ':' + msg.cmdId;
+    const docId = sender.documentId || '';
+    for (const [k, rec] of menuCommands) {
+      if (rec.tabId === sender.tab.id && rec.frameId === (sender.frameId || 0) && rec.scriptId === scriptId && rec.documentId !== docId) {
+        menuCommands.delete(k);
       }
-    })();
-    return true;
-  }
+    }
+    menuCommands.set(key, {
+      key,
+      tabId: sender.tab.id,
+      frameId: sender.frameId || 0,
+      documentId: docId,
+      scriptId,
+      scriptName: script ? script.name : '',
+      cmdId: msg.cmdId,
+      name: String(msg.name || 'Comando'),
+      title: String(msg.title || ''),
+      accessKey: String(msg.accessKey || ''),
+      autoClose: msg.autoClose !== false,
+      ch: msg.sdChannel || 'scriptdeck:' + scriptId
+    });
+    scheduleMenuRebuild();
+    return { ok: true, key };
+  },
 
-  if (msg.type === 'SD_TOGGLE') {
-    (async () => {
-      try {
-        sendResponse(await toggleScript(msg.id, !!msg.enabled));
-      } catch (e) {
-        sendResponse({ ok: false, error: errText(e) });
+  SD_MENU_UNREGISTER: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    const scriptId = String(msg.sdScriptId || 'script');
+    for (const [k, rec] of menuCommands) {
+      if (rec.tabId === sender.tab.id && rec.frameId === (sender.frameId || 0) && rec.scriptId === scriptId && rec.cmdId === msg.cmdId) {
+        menuCommands.delete(k);
       }
-    })();
-    return true;
-  }
+    }
+    scheduleMenuRebuild();
+    return { ok: true };
+  },
 
-  if (msg.type === 'SD_SYNC') {
-    (async () => {
-      try {
-        const runtime = await syncAll();
-        sendResponse({ ok: true, apiAvailable: !!runtime.apiAvailable, errors: runtime.errors || {} });
-      } catch (e) {
-        sendResponse({ ok: false, error: errText(e) });
-      }
-    })();
-    return true;
-  }
+  SD_MENU_INVOKE: async (msg) => {
+    const rec = menuCommands.get(msg.key);
+    if (!rec) return { ok: false, error: 'comando no disponible' };
+    pushToTabFrame(rec.tabId, rec.frameId, rec.ch, { type: 'SD_MENU_CLICK', cmdId: rec.cmdId });
+    return { ok: true };
+  },
 
-  if (msg.type === 'SD_FETCH_TEXT') {
-    (async () => {
-      try {
-        const url = String(msg.url || '');
-        if (!/^https?:\/\//i.test(url)) {
-          sendResponse({ ok: false, error: 'URL no válida (solo http/https)' });
-          return;
+  SD_AUDIO_SET_MUTE: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    try {
+      await chrome.tabs.update(sender.tab.id, { muted: !!msg.isMuted });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
+
+  SD_AUDIO_GET_STATE: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    try {
+      const tab = await chrome.tabs.get(sender.tab.id);
+      return {
+        ok: true,
+        state: {
+          isMuted: !!(tab.mutedInfo && tab.mutedInfo.muted),
+          muteReason: tab.mutedInfo && tab.mutedInfo.muted ? tab.mutedInfo.reason || 'extension' : undefined,
+          isAudible: !!tab.audible
         }
-        const text = await fetchText(url);
-        sendResponse({ ok: true, text });
-      } catch (e) {
-        sendResponse({ ok: false, error: errText(e) });
-      }
-    })();
-    return true;
-  }
+      };
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
 
-  return false;
+  SD_AUDIO_ADD_LISTENER: async (msg, sender) => {
+    if (!sender || !sender.tab) return { ok: false, error: 'sin pestaña' };
+    const listenerId = String(msg.listenerId || '');
+    if (!listenerId) return { ok: false, error: 'listener inválido' };
+    audioListeners.set(listenerId, {
+      listenerId,
+      tabId: sender.tab.id,
+      frameId: sender.frameId || 0,
+      ch: msg.sdChannel || 'scriptdeck:' + String(msg.sdScriptId || 'script'),
+      scriptId: String(msg.sdScriptId || '')
+    });
+    return { ok: true };
+  },
+
+  SD_AUDIO_REMOVE_LISTENER: async (msg) => {
+    if (msg.listenerId) audioListeners.delete(String(msg.listenerId));
+    return { ok: true };
+  },
+
+  SD_COOKIE_LIST: async (msg, sender) => {
+    const scripts = await getScriptsMap();
+    const script = scripts[msg.sdScriptId];
+    const details = msg.details || {};
+    const url = details.url || (sender && sender.tab && sender.tab.url) || '';
+    if (!script || !url || !matchesAny(script, url)) return { ok: false, error: 'not_allowed' };
+    const filter = {};
+    for (const k of ['url', 'name', 'domain', 'path', 'secure', 'session', 'storeId', 'partitionKey']) {
+      if (details[k] !== undefined) filter[k] = details[k];
+    }
+    if (!filter.url) filter.url = url;
+    try {
+      const cookies = await chrome.cookies.getAll(filter);
+      return { ok: true, cookies };
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
+
+  SD_COOKIE_SET: async (msg, sender) => {
+    const scripts = await getScriptsMap();
+    const script = scripts[msg.sdScriptId];
+    const details = Object.assign({}, msg.details || {});
+    const url = details.url || (sender && sender.tab && sender.tab.url) || '';
+    if (!script || !url || !matchesAny(script, url)) return { ok: false, error: 'not_allowed' };
+    const props = {};
+    for (const k of ['url', 'name', 'value', 'domain', 'path', 'secure', 'httpOnly', 'expirationDate', 'storeId', 'sameSite', 'firstPartyDomain', 'partitionKey']) {
+      if (details[k] !== undefined) props[k] = details[k];
+    }
+    if (!props.url) props.url = url;
+    try {
+      await chrome.cookies.set(props);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
+
+  SD_COOKIE_DELETE: async (msg, sender) => {
+    const scripts = await getScriptsMap();
+    const script = scripts[msg.sdScriptId];
+    const details = msg.details || {};
+    const url = details.url || (sender && sender.tab && sender.tab.url) || '';
+    if (!script || !url || !matchesAny(script, url)) return { ok: false, error: 'not_allowed' };
+    if (!details.name) return { ok: false, error: 'falta name' };
+    try {
+      await chrome.cookies.remove({ url, name: String(details.name), storeId: details.storeId, partitionKey: details.partitionKey });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
+
+  SD_CONNECT_DECIDE: async (msg) => {
+    if (!msg.promptId) return { ok: false, error: 'falta promptId' };
+    return await decideConnect(msg.promptId, String(msg.decision || 'once'), !!msg.domainOnly);
+  },
+
+  SD_OPEN_MANAGER: async () => {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('manager.html') });
+    return { ok: true };
+  },
+
+  SD_GET_STATE: async (msg) => {
+    await ScriptDeckCore.ready;
+    const scripts = await getScriptsMap();
+    const runtime = await getRuntime();
+    const prompts = await getConnectPrompts();
+    const list = Object.values(scripts)
+      .map(summarize)
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    let tabId = typeof msg.tabId === 'number' ? msg.tabId : null;
+    if (tabId === null) {
+      try {
+        const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        if (tabs && tabs[0]) tabId = tabs[0].id;
+      } catch (_) {
+        /* noop */
+      }
+    }
+    const menus = [];
+    for (const [key, rec] of menuCommands) {
+      if (tabId !== null && rec.tabId !== tabId) continue;
+      menus.push({ key, scriptId: rec.scriptId, scriptName: rec.scriptName, cmdId: rec.cmdId, name: rec.name, title: rec.title, accessKey: rec.accessKey, autoClose: rec.autoClose });
+    }
+    return {
+      ok: true,
+      apiAvailable: userScriptsApi() !== null,
+      runtime: {
+        apiAvailable: !!runtime.apiAvailable,
+        at: runtime.at || 0,
+        errors: runtime.errors || {}
+      },
+      scripts: list,
+      prompts,
+      menus,
+      core: {
+        available: ScriptDeckCore.available(),
+        version: ScriptDeckCore.version(),
+        languages: ScriptDeckCore.languages()
+      },
+      extensionVersion: chrome.runtime.getManifest().version
+    };
+  },
+
+  SD_GET_SCRIPT: async (msg) => {
+    const scripts = await getScriptsMap();
+    const s = scripts[msg.id];
+    if (!s) return { ok: false, error: 'script desconocido' };
+    return { ok: true, script: s };
+  },
+
+  SD_SAVE_SCRIPT: async (msg) => await saveScript(msg.payload || {}),
+
+  SD_DELETE_SCRIPT: async (msg) => await deleteScript(msg.id),
+
+  SD_TOGGLE: async (msg) => await toggleScript(msg.id, !!msg.enabled),
+
+  SD_SYNC: async () => {
+    const runtime = await syncAll();
+    return { ok: true, apiAvailable: !!runtime.apiAvailable, errors: runtime.errors || {} };
+  },
+
+  SD_FETCH_TEXT: async (msg) => {
+    const url = String(msg.url || '');
+    if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'URL no válida (solo http/https)' };
+    const text = await fetchText(url);
+    return { ok: true, text };
+  }
+};
+
+function scheduleMenuRebuild() {
+  rebuildContextMenus().catch(() => {});
 }
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  return handleMessage(msg, sender, sendResponse) === true;
-});
+function dispatchMessage(msg, sender, sendResponse) {
+  if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return false;
+  const handler = HANDLERS[msg.type];
+  if (!handler) return false;
+  Promise.resolve()
+    .then(() => handler(msg, sender || {}))
+    .then(
+      (result) => {
+        try {
+          sendResponse(result === undefined ? { ok: true } : result);
+        } catch (_) {
+          /* noop */
+        }
+      },
+      (err) => {
+        try {
+          sendResponse({ ok: false, error: errText(err) });
+        } catch (_) {
+          /* noop */
+        }
+      }
+    );
+  return true;
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => dispatchMessage(msg, sender, sendResponse));
 
 // Los mensajes de los scripts registrados con chrome.userScripts (mundo USER_SCRIPT)
 // llegan por onUserScriptMessage, no por onMessage.
 if (chrome.runtime.onUserScriptMessage) {
-  chrome.runtime.onUserScriptMessage.addListener((msg, sender, sendResponse) => {
-    return handleMessage(msg, sender, sendResponse) === true;
-  });
+  chrome.runtime.onUserScriptMessage.addListener((msg, sender, sendResponse) => dispatchMessage(msg, sender, sendResponse));
 }
 
 // ---------------------------------------------------------------------------
@@ -931,11 +1712,22 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
     .get(tabId)
     .then((tab) => updateBadge(tabId, tab.url || ''))
     .catch(() => {});
+  scheduleMenuRebuild();
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (tab && tab.active && (changeInfo.url || changeInfo.status === 'complete')) {
     updateBadge(tabId, changeInfo.url || tab.url || '');
+    scheduleMenuRebuild();
+  }
+  if (changeInfo.audible !== undefined || changeInfo.mutedInfo !== undefined) {
+    const muted = tab && tab.mutedInfo && tab.mutedInfo.muted ? tab.mutedInfo.reason || 'extension' : false;
+    const audible = !!(tab && tab.audible);
+    for (const l of audioListeners.values()) {
+      if (l.tabId === tabId) {
+        pushToTabFrame(l.tabId, l.frameId, l.ch, { type: 'SD_AUDIO_EVENT', listenerId: l.listenerId, muted, audible });
+      }
+    }
   }
 });
 
@@ -943,6 +1735,16 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   for (const [dlId, waiter] of downloadWaiters) {
     if (waiter.tabId === tabId) downloadWaiters.delete(dlId);
   }
+  for (const [k, rec] of menuCommands) {
+    if (rec.tabId === tabId) menuCommands.delete(k);
+  }
+  for (const [id, l] of audioListeners) {
+    if (l.tabId === tabId) audioListeners.delete(id);
+  }
+  for (const [key, tab] of openTabOwners) {
+    if (tab === tabId) openTabOwners.delete(key);
+  }
+  scheduleMenuRebuild();
 });
 
 chrome.runtime.onInstalled.addListener(() => {

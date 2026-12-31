@@ -100,6 +100,7 @@ body {
   const worldSelect = el('worldSelect');
   const enabledCheck = el('enabledCheck');
   const metaSummaryEl = el('metaSummary');
+  const connectPromptsEl = el('connectPrompts');
   const messagesEl = el('messages');
   const sourceEditor = el('sourceEditor');
   const saveStatusEl = el('saveStatus');
@@ -111,6 +112,7 @@ body {
   let coreOn = false;
   let apiAvailable = true;
   let scripts = [];
+  let prompts = [];
   let runtimeErrors = {};
   let selectedId = null;
   let draft = null; // { id, source, language, worldMode, enabled, sourceUrl, fileName }
@@ -181,6 +183,43 @@ body {
     apiBannerEl.hidden = !!apiAvailable;
   }
 
+  function renderConnectPrompts() {
+    connectPromptsEl.textContent = '';
+    if (!prompts.length) {
+      connectPromptsEl.hidden = true;
+      return;
+    }
+    connectPromptsEl.hidden = false;
+    for (const p of prompts) {
+      const row = document.createElement('div');
+      row.className = 'connect-prompt';
+      const text = document.createElement('div');
+      text.className = 'cp-text';
+      text.textContent = '«' + p.scriptName + '» quiere acceder a ' + p.host;
+      const url = document.createElement('span');
+      url.className = 'cp-url';
+      url.textContent = (p.pageUrl || '') + ' → ' + (p.url || '');
+      text.append(url);
+      const actions = document.createElement('div');
+      actions.className = 'cp-actions';
+      const mk = (label, decision) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-ghost';
+        b.textContent = label;
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          await send({ type: 'SD_CONNECT_DECIDE', promptId: p.id, decision });
+          await refreshState();
+        });
+        return b;
+      };
+      actions.append(mk('Permitir una vez', 'once'), mk('Permitir siempre', 'allow'), mk('Prohibir', 'forbid'));
+      row.append(text, actions);
+      connectPromptsEl.append(row);
+    }
+  }
+
   function renderHeader(state) {
     const coreVersion = (state && state.core && state.core.version) || '';
     const extVersion = (state && state.extensionVersion) || '';
@@ -197,10 +236,12 @@ body {
       return state;
     }
     scripts = Array.isArray(state.scripts) ? state.scripts.slice() : [];
+    prompts = Array.isArray(state.prompts) ? state.prompts.slice() : [];
     apiAvailable = state.apiAvailable !== false;
     runtimeErrors = (state.runtime && state.runtime.errors) || {};
     renderHeader(state);
     renderBanner();
+    renderConnectPrompts();
     renderList();
     if (selectedId && !scripts.some((s) => s.id === selectedId)) {
       showEmptyEditor();

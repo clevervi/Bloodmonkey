@@ -1,0 +1,155 @@
+namespace scriptdeck;
+
+// Comparación de versiones estilo semver ("1.2.3", "2.0.0-beta.1"): -1, 0 o 1.
+
+fn seg_end(s: str, start: u64) -> u64 {
+    let n: u64 = s.len()
+    let i: u64 = start
+    while i < n && s.byte(i) != '.' {
+        i += 1
+    }
+    i
+}
+
+fn is_all_digits(s: str) -> bool {
+    if s.len() == 0 {
+        return false
+    }
+    let i: u64 = 0
+    while i < s.len() {
+        if !is_digit(s.byte(i)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn strip_zeros(s: str) -> str {
+    let a: u64 = 0
+    while a + 1 < s.len() && s.byte(a) == '0' {
+        a += 1
+    }
+    s[a..s.len()]
+}
+
+fn cmp_bytes(a: str, b: str) -> i32 {
+    let n: u64 = if a.len() < b.len() { a.len() } else { b.len() }
+    let i: u64 = 0
+    while i < n {
+        let ca: u8 = a.byte(i)
+        let cb: u8 = b.byte(i)
+        if ca < cb {
+            return -1
+        }
+        if ca > cb {
+            return 1
+        }
+        i += 1
+    }
+    if a.len() < b.len() {
+        return -1
+    }
+    if a.len() > b.len() {
+        return 1
+    }
+    0
+}
+
+fn cmp_seg(a: str, b: str) -> i32 {
+    let sa = trim_str(a)
+    let sb = trim_str(b)
+    if is_all_digits(sa) && is_all_digits(sb) {
+        let da = strip_zeros(sa)
+        let db = strip_zeros(sb)
+        if da.len() != db.len() {
+            return if da.len() < db.len() { -1 } else { 1 }
+        }
+        return cmp_bytes(da, db)
+    }
+    cmp_bytes(sa, sb)
+}
+
+fn version_main(s: str) -> str {
+    let end: u64 = s.len()
+    if find_byte(s, '-', 0) is .Some(i) {
+        if i < end {
+            end = i
+        }
+    }
+    if find_byte(s, '+', 0) is .Some(i) {
+        if i < end {
+            end = i
+        }
+    }
+    if end > 1 && (s.byte(0) == 'v' || s.byte(0) == 'V') {
+        return s[1..end]
+    }
+    s[0..end]
+}
+
+fn version_pre(s: str) -> str {
+    if find_byte(s, '-', 0) is .Some(i) {
+        let end: u64 = s.len()
+        if find_byte(s, '+', i + 1) is .Some(j) {
+            end = j
+        }
+        return s[i + 1..end]
+    }
+    ""
+}
+
+pub fn version_cmp(a: str, b: str) -> i32 {
+    let ma = trim_str(a)
+    let mb = trim_str(b)
+    let main_a = version_main(ma)
+    let pre_a = version_pre(ma)
+    let main_b = version_main(mb)
+    let pre_b = version_pre(mb)
+    let ia: u64 = 0
+    let ib: u64 = 0
+    while ia < main_a.len() || ib < main_b.len() {
+        let sa: str = "0"
+        if ia < main_a.len() {
+            let ea = seg_end(main_a, ia)
+            sa = main_a[ia..ea]
+            ia = ea + 1
+        }
+        let sb: str = "0"
+        if ib < main_b.len() {
+            let eb = seg_end(main_b, ib)
+            sb = main_b[ib..eb]
+            ib = eb + 1
+        }
+        let c = cmp_seg(sa, sb)
+        if c != 0 {
+            return c
+        }
+    }
+    let has_a: bool = pre_a.len() > 0
+    let has_b: bool = pre_b.len() > 0
+    if has_a && !has_b {
+        return -1
+    }
+    if !has_a && has_b {
+        return 1
+    }
+    if has_a && has_b {
+        return cmp_bytes(pre_a, pre_b)
+    }
+    0
+}
+
+test "version_cmp_fn" {
+    assert version_cmp("1.0.0", "1.0.0") == 0
+    assert version_cmp("1.0.0", "1.0.1") == -1
+    assert version_cmp("1.2.0", "1.10.0") == -1
+    assert version_cmp("2.0", "1.9.9") == 1
+    assert version_cmp("1.0.0-beta", "1.0.0") == -1
+    assert version_cmp("1.0.0", "1.0.0-beta") == 1
+    assert version_cmp("1.0.0-beta", "1.0.0-beta") == 0
+    assert version_cmp("1.0", "1.0.0") == 0
+    assert version_cmp("v2.1", "2.1.0") == 0
+    assert version_cmp("1.2.3+build5", "1.2.3") == 0
+    assert version_cmp(" 1.0.0 ", "1.0.0") == 0
+}

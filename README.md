@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="ScriptDeck: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# ScriptDeck 2.1
+# ScriptDeck 2.2
 
 **ScriptDeck** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -66,11 +66,47 @@ El **popup** lista los scripts instalados con su estado, los que coinciden con l
 - `@require`: se descarga al guardar y se inyecta antes del código (con aviso si falla la descarga). `@resource` se reconoce pero no se usa.
 - `@noframes` desactiva `allFrames`; `@all-frames` lo activa.
 
-### APIs `GM_*`
+### APIs `GM_*` / `GM.*`
 
-Los shims (`shim.js` para `USER_SCRIPT`, `shim-main.js` + `bridge.js` para `MAIN`) implementan:
+La implementación compartida vive en `gm-core.js`; cada mundo aporta su transporte (`transport-user.js`
+en `USER_SCRIPT` con `chrome.runtime.sendMessage`/`onUserScriptMessage`, y `transport-main.js` +
+`bridge.js` en `MAIN` por `window.postMessage`). APIs disponibles:
 
-`GM_info`, `GM_getValue`, `GM_setValue`, `GM_deleteValue`, `GM_listValues`, `GM_addValueChangeListener`, `GM_removeValueChangeListener`, `GM_addStyle`, `GM_setClipboard`, `GM_openInTab`, `GM_download`, `GM_xmlhttpRequest` (con `onload`/`onerror`/`onabort`/`ontimeout`, cabeceras, `responseType: 'json'`), `unsafeWindow`.
+- **Almacenamiento**: `GM_getValue`, `GM_setValue`, `GM_deleteValue`, `GM_listValues`,
+  `GM_setValues`, `GM_getValues`, `GM_deleteValues`, `GM_addValueChangeListener`,
+  `GM_removeValueChangeListener` (y sus equivalentes `GM.getValue`… con promesas).
+- **DOM / utilidades**: `GM_addStyle`, `GM_addElement`, `GM_setClipboard`, `GM_log`, `GM_info`, `unsafeWindow`.
+- **Red y descargas**: `GM_xmlhttpRequest` (cabeceras, `context`, `timeout`, `anonymous`, `redirect`,
+  `nocache`/`revalidate`, `user`/`password`, body string/objeto JSON/`Blob`/`ArrayBuffer`/`URLSearchParams`,
+  `responseType` `text`/`json`/`arraybuffer`/`blob`/`document`, `onprogress`, `onloadstart`,
+  `onload`/`onerror`/`onabort`/`ontimeout`/`onreadystatechange`, `abort`), `GM_download`, `GM_openInTab`.
+- **Recursos**: `GM_getResourceText`, `GM_getResourceURL` (`@resource` descargado y guardado en base64).
+- **Interacción**: `GM_registerMenuCommand`, `GM_unregisterMenuCommand` (menú en el popup + menú
+  contextual «ScriptDeck»), `GM_notification` (notificaciones del navegador con `onclick`/`ondone`, `url`, `tag`).
+- **Pestañas / cookies / audio**: `GM_getTab`, `GM_saveTab`, `GM_getTabs`, `GM_cookie.list/set/delete`
+  (permiso `cookies` y acceso limitado a las URLs que el script matchea), `GM_audio.setMute/getState/addStateChangeListener/removeStateChangeListener`.
+- **Ventana**: `window.onurlchange` (SPA), `window.close`, `window.focus` (solo con `@grant`).
+- **Namespace `GM.*`**: `GM.info`, `GM.getValue`, `GM.setValue`, `GM.deleteValue`, `GM.listValues`,
+  `GM.getValues`, `GM.setValues`, `GM.deleteValues`, `GM.addValueChangeListener`,
+  `GM.removeValueChangeListener`, `GM.addStyle`, `GM.addElement`, `GM.setClipboard`, `GM.openInTab`,
+  `GM.download`, `GM.getResourceText`, `GM.getResourceUrl`, `GM.notification`, `GM.registerMenuCommand`,
+  `GM.unregisterMenuCommand`, `GM.getTab`, `GM.saveTab`, `GM.getTabs`, `GM.xmlHttpRequest`,
+  `GM.cookie.list/set/delete`, `GM.audio.*`, `GM.log`.
+
+### `@connect`, `@resource`, SRI y directivas nuevas (2.2)
+
+- **`@connect` aplicado**: `GM_xmlhttpRequest`, `GM_download` y `GM_cookie` solo acceden a los dominios
+  permitidos por el script (`@connect dominio`, subdominios, `self`, `localhost`, IP, `*`). Si un
+  script intenta otro dominio, la petición se bloquea con `connect_not_allowed:<host>` y el popup/Studio
+  muestra un aviso para **Permitir una vez / Permitir siempre / Prohibir** (la decisión se guarda por
+  script y dominio; también se comprueba la URL final tras redirecciones). Las reglas viven en Blood
+  (`connect_allows`).
+- **`@resource`**: se descarga al guardar y se expone con `GM_getResourceText` / `GM_getResourceURL`
+  (`data:` URL). **SRI**: `@require` y `@resource` aceptan `#sha256=…` / `#md5=…` (uno o varios,
+  separados por `,` o `;`); si el hash no coincide la instalación se rechaza.
+- **Directivas nuevas**: `@tag`, `@antifeature` (con variantes de idioma), `@sandbox raw|javascript|dom`,
+  `@unwrap`, `@run-in`, `@copyright`, `@icon64`, `@website`, `@source`, `@grant window.close|window.focus|window.onurlchange`.
+- **Permisos**: se añaden `notifications`, `cookies`, `alarms` y `contextMenus`.
 
 - El almacenamiento GM es síncrono y usa `localStorage` del origen con prefijo `__scriptdeck_gm__:<id>:`; el mismo formato en ambos mundos (mismo comportamiento que Tampermonkey cuando no hay almacenamiento privilegiado).
 - `GM_xmlhttpRequest` y `GM_download` se ejecutan en el service worker (`fetch` sin CORS y `chrome.downloads`). En `MAIN` pasan por `bridge.js`; en `USER_SCRIPT` van directos por mensajería de user scripts.
@@ -172,8 +208,9 @@ blood/            paquete Blood scriptdeck-core (fuente del núcleo)
 wasm/core.wasm    núcleo compilado (generado; se versiona para cargar la extensión tal cual)
 core.js           glue JS: carga del WASM y API síncrona (también para Node/CLI)
 background.js     service worker: storage, compilación, plan Blood, userScripts, puente, GM_* asíncrono, badge
-shim.js           APIs GM_* para scripts en mundo USER_SCRIPT
-shim-main.js      APIs GM_* para scripts en MAIN (storage por localStorage + postMessage)
+gm-core.js        implementación compartida de APIs GM_* / GM.* (storage, DOM, recursos, menú, notificaciones, cookies, audio, XHR)
+transport-user.js adaptador de transporte para USER_SCRIPT (sendMessage/onUserScriptMessage)
+transport-main.js adaptador de transporte para MAIN (window.postMessage)
 bridge.js         puente genérico ISOLATED para scripts en MAIN (se registra solo si hay scripts MAIN)
 manager.html/css/js  Studio: instalar, importar, editar, compilar y gestionar scripts
 popup.html/css/js interfaz del popup

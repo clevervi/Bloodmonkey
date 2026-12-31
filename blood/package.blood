@@ -2,7 +2,7 @@
 // Se usa desde el service worker, el popup, el Studio y el CLI (tools/sdcli.mjs).
 Package {
     name: "scriptdeck-core"
-    version: "2.1.0"
+    version: "2.2.0"
     src: "."
     entry: "scriptdeck.root"
     caps: []

@@ -7,7 +7,7 @@ namespace scriptdeck;
 //   - Devuelve `-n < 0`: `out` es pequeño; se necesitan `n` bytes.
 // El host (core.js / Node) asigna `out` con `blood_alloc` y lo libera al terminar.
 
-pub const CORE_VERSION: str = "2.1.0"
+pub const CORE_VERSION: str = "2.2.0"
 
 pub const OP_VERSION: u32 = 1
 pub const OP_PARSE_META: u32 = 2
@@ -15,6 +15,8 @@ pub const OP_PLAN: u32 = 3
 pub const OP_MATCH: u32 = 4
 pub const OP_LANGUAGES: u32 = 5
 pub const OP_PATTERN_VALID: u32 = 6
+pub const OP_CONNECT_ALLOWED: u32 = 7
+pub const OP_VERSION_CMP: u32 = 8
 pub const OP_TRANSPILE_TS: u32 = 20
 pub const OP_TRANSPILE_SCSS: u32 = 21
 pub const OP_PASSTHROUGH: u32 = 22
@@ -55,6 +57,43 @@ fn dispatch(op: u32, input: [u8]) -> str {
     if op == OP_PATTERN_VALID {
         let p = trim_str(text)
         return if valid_match_pattern(p) { "1".clone() } else { "0".clone() }
+    }
+    if op == OP_CONNECT_ALLOWED {
+        // Entrada: conectores separados por '\n', línea "--", page_url, target_url
+        let .Some(sep) = find_sub(text, "--\n", 0) else { return "0".clone() }
+        let left = text[0..sep]
+        let right = text[sep + 3..text.len()]
+        let .Some(nl) = find_byte(right, '\n', 0) else { return "0".clone() }
+        let page_url = right[0..nl]
+        let target_url = right[nl + 1..right.len()]
+        let conns = Vec.new<str>()
+        let i: u64 = 0
+        while i <= left.len() {
+            let e: u64 = match find_byte(left, '\n', i) {
+                .Some(x) => x,
+                .None => left.len()
+            }
+            let item = trim_str(left[i..e])
+            if item != "" {
+                conns.push(own(item))
+            }
+            if e >= left.len() {
+                break
+            }
+            i = e + 1
+        }
+        return if connect_allows(conns, page_url, target_url) { "1".clone() } else { "0".clone() }
+    }
+    if op == OP_VERSION_CMP {
+        let .Some(nl) = find_byte(text, '\n', 0) else { return "0".clone() }
+        let c = version_cmp(text[0..nl], text[nl + 1..text.len()])
+        if c < 0 {
+            return "-1".clone()
+        }
+        if c > 0 {
+            return "1".clone()
+        }
+        return "0".clone()
     }
     if op == OP_VALIDATE {
         let m = parse_meta(text)

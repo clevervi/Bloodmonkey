@@ -227,6 +227,48 @@ pub fn valid_match_pattern(pattern: str) -> bool {
     true
 }
 
+// ¿La URL `target_url` está permitida por las entradas `@connect` del script?
+// Acepta dominio (y subdominios), subdominio, IP, `self` (host de la página), `localhost` y `*`.
+pub fn connect_allows(connects: [str], page_url: str, target_url: str) -> bool {
+    let .Some(t) = parse_url(target_url) else { return false }
+    let target_host = lower_ascii(t.host)
+    if target_host == "" {
+        return false
+    }
+    let page_host: str = ""
+    if parse_url(page_url) is .Some(p) {
+        page_host = lower_ascii(p.host)
+    }
+    for c in connects {
+        let v = lower_ascii(trim_str(c))
+        if v == "" {
+            continue
+        }
+        if v == "*" {
+            return true
+        }
+        if v == "self" {
+            if page_host != "" && target_host == page_host {
+                return true
+            }
+            continue
+        }
+        if v == "localhost" {
+            if target_host == "localhost" || starts_with_str(target_host, "127.") || target_host == "::1" {
+                return true
+            }
+            continue
+        }
+        if target_host == v {
+            return true
+        }
+        if target_host.len() > v.len() + 1 && ends_with_str(target_host, v) && target_host.byte(target_host.len() - v.len() - 1) == '.' {
+            return true
+        }
+    }
+    false
+}
+
 // ¿La URL coincide con alguno de los patrones?
 pub fn match_any(patterns: [str], url: str) -> bool {
     for p in patterns {
@@ -292,6 +334,25 @@ test "valid_match_pattern_fn" {
     assert !valid_match_pattern("https://*foo.com/*")
     assert !valid_match_pattern("https:///*")
     assert valid_match_pattern("*://*/*")
+}
+
+test "connect_allows_fn" {
+    let page = "https://juego.example.com/nivel/1"
+    assert connect_allows(["api.ejemplo.com"], page, "https://api.ejemplo.com/v1")
+    assert connect_allows(["ejemplo.com"], page, "https://cdn.ejemplo.com/a.js")
+    assert connect_allows(["ejemplo.com"], page, "https://ejemplo.com/a")
+    assert !connect_allows(["ejemplo.com"], page, "https://ejemplo.com.evil.net/a")
+    assert !connect_allows(["ejemplo.com"], page, "https://otro.org/a")
+    assert !connect_allows([], page, "https://api.ejemplo.com/v1")
+    assert connect_allows(["*"], page, "https://cualquiera.org/x")
+    assert connect_allows(["self"], page, "https://juego.example.com/api")
+    assert !connect_allows(["self"], page, "https://example.com/api")
+    assert connect_allows(["localhost"], page, "http://localhost:8080/x")
+    assert connect_allows(["localhost"], page, "http://127.0.0.1:3000/x")
+    assert !connect_allows(["localhost"], page, "https://localhost.evil.com/x")
+    assert connect_allows(["8.8.8.8"], page, "https://8.8.8.8/dns")
+    assert !connect_allows(["8.8.8.8"], page, "https://1.1.1.1/dns")
+    assert connect_allows(["sub.ejemplo.com", "ejemplo.com"], page, "https://a.sub.ejemplo.com/x")
 }
 
 test "glob_match_fn" {

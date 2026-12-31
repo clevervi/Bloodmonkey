@@ -15,7 +15,10 @@
   const openExtensionsBtn = document.getElementById('openExtensions');
   const copyInstructionsBtn = document.getElementById('copyInstructions');
 
+  const promptsEl = document.getElementById('prompts');
   let scripts = [];
+  let prompts = [];
+  let menus = [];
   let currentUrl = '';
   let currentTabId = null;
   let apiAvailable = true;
@@ -74,6 +77,81 @@
 
   function renderBanner() {
     apiBannerEl.hidden = !!apiAvailable;
+  }
+
+  function renderPrompts() {
+    promptsEl.textContent = '';
+    if (!prompts.length) {
+      promptsEl.hidden = true;
+      return;
+    }
+    promptsEl.hidden = false;
+    for (const p of prompts) {
+      const card = document.createElement('div');
+      card.className = 'prompt';
+      const title = document.createElement('div');
+      title.className = 'prompt-title';
+      title.textContent = '«' + p.scriptName + '» quiere acceder a ' + p.host;
+      const sub = document.createElement('div');
+      sub.className = 'prompt-sub';
+      sub.textContent = p.url || '';
+      sub.title = p.url || '';
+      const actions = document.createElement('div');
+      actions.className = 'prompt-actions';
+      const mk = (label, decision, cls) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-sm ' + (cls || '');
+        b.textContent = label;
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          try {
+            await chrome.runtime.sendMessage({ type: 'SD_CONNECT_DECIDE', promptId: p.id, decision });
+          } catch (_) {
+            /* noop */
+          }
+          await loadState();
+          setHint(decision === 'forbid' ? 'Acceso prohibido' : 'Permiso guardado · reintenta la petición');
+        });
+        return b;
+      };
+      actions.append(mk('Permitir una vez', 'once'), mk('Permitir siempre', 'allow', 'btn-ghost'), mk('Prohibir', 'forbid', 'btn-danger'));
+      card.append(title, sub, actions);
+      promptsEl.append(card);
+    }
+  }
+
+  async function loadState() {
+    let state = null;
+    try {
+      state = await chrome.runtime.sendMessage({ type: 'SD_GET_STATE', tabId: currentTabId === null ? undefined : currentTabId });
+    } catch (e) {
+      state = { ok: false, error: String((e && e.message) || e) };
+    }
+    if (state && state.ok) {
+      scripts = Array.isArray(state.scripts) ? state.scripts : [];
+      prompts = Array.isArray(state.prompts) ? state.prompts : [];
+      menus = Array.isArray(state.menus) ? state.menus : [];
+      apiAvailable = state.apiAvailable !== false;
+      const runtimeErrors = (state.runtime && state.runtime.errors) || {};
+      for (const s of scripts) {
+        if (runtimeErrors[s.id]) s.warnings = (s.warnings || []).concat(['Error al registrar: ' + runtimeErrors[s.id]]);
+      }
+      if (subtitleEl && state.core && state.core.version) {
+        subtitleEl.textContent = 'Userscripts nativos · Blood ' + state.core.version;
+      }
+      renderBanner();
+      renderPrompts();
+      renderTabInfo();
+      renderList();
+      renderFooter();
+    } else {
+      renderBanner();
+      renderPrompts();
+      renderTabInfo();
+      renderList('No se pudo hablar con el service worker: ' + ((state && state.error) || 'sin respuesta'));
+      renderFooter();
+    }
   }
 
   function renderTabInfo() {
@@ -196,6 +274,29 @@
 
       info.append(nameEl, descEl, chips);
 
+      const scriptMenus = menus.filter((m) => m.scriptId === s.id);
+      if (scriptMenus.length) {
+        const box = document.createElement('div');
+        box.className = 'menu-commands';
+        for (const m of scriptMenus) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'menu-command';
+          b.textContent = m.name;
+          if (m.title) b.title = m.title;
+          b.addEventListener('click', async () => {
+            try {
+              const r = await chrome.runtime.sendMessage({ type: 'SD_MENU_INVOKE', key: m.key });
+              setHint(r && r.ok ? 'Comando «' + m.name + '» enviado' : 'El comando ya no está disponible');
+            } catch (_) {
+              setHint('No se pudo enviar el comando');
+            }
+          });
+          box.append(b);
+        }
+        info.append(box);
+      }
+
       const label = document.createElement('label');
       label.className = 'switch';
       const input = document.createElement('input');
@@ -299,33 +400,6 @@
       currentTabId = null;
       currentUrl = '';
     }
-
-    let state = null;
-    try {
-      state = await chrome.runtime.sendMessage({ type: 'SD_GET_STATE' });
-    } catch (e) {
-      state = { ok: false, error: String((e && e.message) || e) };
-    }
-
-    if (state && state.ok) {
-      scripts = Array.isArray(state.scripts) ? state.scripts : [];
-      apiAvailable = state.apiAvailable !== false;
-      const runtimeErrors = (state.runtime && state.runtime.errors) || {};
-      for (const s of scripts) {
-        if (runtimeErrors[s.id]) s.warnings = (s.warnings || []).concat(['Error al registrar: ' + runtimeErrors[s.id]]);
-      }
-      if (subtitleEl && state.core && state.core.version) {
-        subtitleEl.textContent = 'Userscripts nativos · Blood ' + state.core.version;
-      }
-      renderBanner();
-      renderTabInfo();
-      renderList();
-      renderFooter();
-    } else {
-      renderBanner();
-      renderTabInfo();
-      renderList('No se pudo hablar con el service worker: ' + ((state && state.error) || 'sin respuesta'));
-      renderFooter();
-    }
+    await loadState();
   })();
 })();
