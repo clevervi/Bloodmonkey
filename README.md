@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="ScriptDeck: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# ScriptDeck 2.2
+# ScriptDeck 2.3
 
 **ScriptDeck** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -141,6 +141,15 @@ node tools/sdcli.mjs compile typescript examples/hola.user.ts > hola.user.js
 node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 ```
 
+## Ciclo de vida de los scripts (2.3)
+
+- **Actualizaciones**: `@updateURL` / `@downloadURL` (`none` desactiva) + `chrome.alarms` con intervalo configurable (1–168 h, por defecto 12). El núcleo Blood compara versiones (`version_cmp`); si hay una nueva se guarda como pendiente, se notifica al navegador y el Studio muestra una barra con **Actualizar / Descartar**. Editar un script instalado desde URL lo marca como *modificado localmente* (se avisa antes de sobrescribir). Botón **Buscar actualizaciones** manual.
+- **Instalación con confirmación**: `install.html?url=…` muestra icono, nombre, versión, autor, descripción, `@match`, `@grant`, `@connect`, `@require`/`@resource`, avisos de `@antifeature` y el código fuente antes de instalar. Al navegar a una URL `.user.js`/`.user.css`/`.user.ts`/`.user.scss` (opción *Detectar URLs*), la pestaña se redirige a esa página. El menú contextual de enlaces añade **Instalar userscript con ScriptDeck**.
+- **Papelera y respaldos**: al eliminar, el script va a la **Papelera** (modo configurable: papelera o permanente) con **Restaurar / Eliminar / Vaciar**. **Exportar** descarga un JSON con scripts, ajustes y permisos `@connect`; **Importar** lo restaura.
+- **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
+- **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
+- **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
 ## Arquitectura: Blood → WASM + glue JS
 
 ```
@@ -215,6 +224,7 @@ bridge.js         puente genérico ISOLATED para scripts en MAIN (se registra so
 manager.html/css/js  Studio: instalar, importar, editar, compilar y gestionar scripts
 popup.html/css/js interfaz del popup
 examples/         ejemplos importables de TypeScript y SCSS
+install.html/css/js página de confirmación de instalación de usuarioscripts
 tools/            build_wasm.ps1, sdcli.mjs, validate.mjs
 icons/            iconos PNG de la extensión
 docs/             banner del README

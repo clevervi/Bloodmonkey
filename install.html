@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Instalar userscript · ScriptDeck</title>
+    <link rel="stylesheet" href="install.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="" width="34" height="34" />
+        <div>
+          <h1>ScriptDeck</h1>
+          <p>Instalación de userscript</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div id="loading" class="box">Descargando el userscript…</div>
+      <div id="error" class="box error" hidden></div>
+
+      <section id="card" class="card" hidden>
+        <div class="head">
+          <img id="icon" class="icon" src="icons/icon48.png" alt="" />
+          <div class="titles">
+            <h2 id="name">—</h2>
+            <p id="byline" class="byline"></p>
+          </div>
+          <span id="version" class="ver">v0.0.0</span>
+        </div>
+        <p id="description" class="desc"></p>
+        <div id="chips" class="chips"></div>
+        <div id="warnings" class="warnings" hidden></div>
+        <div id="danger" class="danger" hidden></div>
+
+        <details class="source">
+          <summary>Ver código fuente (<span id="sourceSize"></span>)</summary>
+          <pre id="source"></pre>
+        </details>
+
+        <div class="url-line">
+          Origen: <a id="originLink" href="#" target="_blank" rel="noreferrer noopener">—</a>
+        </div>
+
+        <div id="actions" class="actions">
+          <button id="installBtn" class="btn" type="button">Instalar</button>
+          <button id="cancelBtn" class="btn btn-ghost" type="button">Cancelar</button>
+        </div>
+        <div id="result" class="result" hidden></div>
+      </section>
+    </main>
+
+    <script src="core.js"></script>
+    <script src="install.js"></script>
+  </body>
+</html>

@@ -1225,6 +1225,15 @@
     /* noop */
   }
 
+  // Estadística de ejecución (nº de veces / última ejecución) para el Studio.
+  try {
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      ADAPTER.send('SD_SCRIPT_RUN', { url: location.href });
+    }
+  } catch (_) {
+    /* noop */
+  }
+
   try {
     const handlerVersion = META.handlerVersion || '0.0.0';
     const scriptInfo = {

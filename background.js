@@ -12,8 +12,20 @@ const STORE_CONNECT_GRANTS = 'connectGrants';
 const STORE_CONNECT_PROMPTS = 'connectPrompts';
 const BRIDGE_ID = 'sd-bridge';
 const USER_WORLD_ID = 'scriptdeck';
+const STORE_SETTINGS = 'settings';
+const STORE_TRASH = 'trash';
+const STORE_UPDATES = 'updates';
+const STORE_STATS = 'stats';
 const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
 const DEFAULT_ICON = 'icons/icon128.png';
+const DEFAULT_SETTINGS = {
+  autoReload: true,
+  urlDetection: true,
+  updateIntervalHours: 12,
+  trashMode: 'trash',
+  checkUpdatesOnStart: true
+};
+const UPDATE_ALARM = 'sd-update-check';
 
 const xhrControllers = new Map(); // id -> AbortController
 const downloadWaiters = new Map(); // downloadId -> { id, tabId, frameId, reply }
@@ -282,6 +294,81 @@ async function setConnectPrompts(prompts) {
   await chrome.storage.local.set({ [STORE_CONNECT_PROMPTS]: prompts });
 }
 
+async function getSettings() {
+  try {
+    const data = await chrome.storage.local.get(STORE_SETTINGS);
+    return Object.assign({}, DEFAULT_SETTINGS, data && data[STORE_SETTINGS] && typeof data[STORE_SETTINGS] === 'object' ? data[STORE_SETTINGS] : {});
+  } catch (_) {
+    return Object.assign({}, DEFAULT_SETTINGS);
+  }
+}
+
+async function saveSettings(patch) {
+  const cur = await getSettings();
+  const next = Object.assign({}, cur, patch || {});
+  next.updateIntervalHours = Math.min(168, Math.max(1, Number(next.updateIntervalHours) || 12));
+  next.trashMode = next.trashMode === 'permanent' ? 'permanent' : 'trash';
+  await chrome.storage.local.set({ [STORE_SETTINGS]: next });
+  setupUpdateAlarm(next).catch(() => {});
+  return next;
+}
+
+async function getTrash() {
+  try {
+    const data = await chrome.storage.local.get(STORE_TRASH);
+    return Array.isArray(data && data[STORE_TRASH]) ? data[STORE_TRASH] : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function setTrash(list) {
+  await chrome.storage.local.set({ [STORE_TRASH]: (list || []).slice(-40) });
+}
+
+async function getUpdates() {
+  try {
+    const data = await chrome.storage.local.get(STORE_UPDATES);
+    return data && data[STORE_UPDATES] && typeof data[STORE_UPDATES] === 'object' ? data[STORE_UPDATES] : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+async function setUpdates(map) {
+  await chrome.storage.local.set({ [STORE_UPDATES]: map || {} });
+}
+
+async function getStats() {
+  try {
+    const data = await chrome.storage.local.get(STORE_STATS);
+    return data && data[STORE_STATS] && typeof data[STORE_STATS] === 'object' ? data[STORE_STATS] : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+async function setStats(map) {
+  await chrome.storage.local.set({ [STORE_STATS]: map || {} });
+}
+
+function effectiveRunAt(s) {
+  const o = s.runAtOverride;
+  if (o && o !== 'auto') return o;
+  return s.runAt || 'document_start';
+}
+
+function effectiveWorld(s) {
+  if (s.kind === 'style') return 'USER_SCRIPT';
+  if (s.worldMode === 'main') return 'MAIN';
+  if (s.worldMode === 'isolated') return 'USER_SCRIPT';
+  return s.worldAuto || s.world || 'USER_SCRIPT';
+}
+
+function installPageUrl(targetUrl) {
+  return chrome.runtime.getURL('install.html') + '?url=' + encodeURIComponent(targetUrl || '');
+}
+
 function summarize(s) {
   return {
     id: s.id,
@@ -309,8 +396,11 @@ function summarize(s) {
     runIn: s.runIn || [],
     allFrames: !!s.allFrames,
     noframes: !!s.noframes,
-    world: s.world || 'USER_SCRIPT',
+    world: effectiveWorld(s),
     worldMode: s.worldMode || 'auto',
+    runAtOverride: s.runAtOverride || 'auto',
+    checkUpdates: s.checkUpdates !== false,
+    localModified: !!s.localModified,
     sandbox: s.sandbox || '',
     unwrap: !!s.unwrap,
     kind: s.kind || 'script',
@@ -490,6 +580,7 @@ async function doSyncAll() {
     /* noop */
   }
 
+  const effective = enabled.map((s) => Object.assign({}, s, { world: effectiveWorld(s), runAt: effectiveRunAt(s) }));
   if (us) {
     try {
       await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
@@ -499,7 +590,7 @@ async function doSyncAll() {
     let plan = [];
     try {
       plan = ScriptDeckCore.plan(
-        enabled.map((s) => ({
+        effective.map((s) => ({
           id: s.id,
           world: s.kind === 'style' ? 'USER_SCRIPT' : s.world,
           runAt: s.runAt,
@@ -524,7 +615,7 @@ async function doSyncAll() {
       const shims = await loadShimTexts();
       const handlerVersion = chrome.runtime.getManifest().version;
       const byRegId = {};
-      for (const s of enabled) byRegId['sd-' + s.id] = s;
+      for (const s of effective) byRegId['sd-' + s.id] = s;
       for (const reg of plan) {
         const s = byRegId[reg.id];
         if (!s) continue;
@@ -540,7 +631,7 @@ async function doSyncAll() {
   }
 
   // Puente fijo en ISOLATED solo si hay scripts MAIN habilitados.
-  const mainEnabled = enabled.filter((s) => s.kind !== 'style' && s.world === 'MAIN');
+  const mainEnabled = effective.filter((s) => s.kind !== 'style' && s.world === 'MAIN');
   const bridgeMatches = uniqueStrings(mainEnabled.reduce((acc, s) => acc.concat(s.matches || []), []));
   try {
     const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [BRIDGE_ID] });
@@ -790,11 +881,14 @@ async function saveScript(payload) {
     excludes: meta.excludes || [],
     excludeMatches,
     runAt: meta.runAt || 'document_start',
+    runAtOverride: existing && existing.runAtOverride ? existing.runAtOverride : 'auto',
     runIn,
     allFrames: !!meta.allFrames && !meta.noframes,
     noframes: !!meta.noframes,
     world: resolveWorld(meta, payload.worldMode || 'auto', kind),
+    worldAuto: resolveWorld(meta, 'auto', kind),
     worldMode: payload.worldMode || 'auto',
+    checkUpdates: existing && existing.checkUpdates !== undefined ? !!existing.checkUpdates : true,
     sandbox: meta.sandbox || '',
     unwrap: !!meta.unwrap,
     kind,
@@ -817,6 +911,20 @@ async function saveScript(payload) {
         : existing
           ? existing.sourceUrl || ''
           : '',
+    remoteSourceAtInstall: payload.fromUpdate
+      ? source
+      : payload.sourceUrl
+        ? source
+        : existing
+          ? existing.remoteSourceAtInstall || ''
+          : '',
+    localModified: payload.fromUpdate
+      ? false
+      : payload.sourceUrl
+        ? false
+        : existing && existing.remoteSourceAtInstall
+          ? source !== existing.remoteSourceAtInstall
+          : false,
     fileName: payload.fileName || (existing ? existing.fileName || '' : ''),
     enabled: payload.enabled !== undefined ? !!payload.enabled : existing ? !!existing.enabled : true,
     installedAt: existing ? existing.installedAt || now : now,
@@ -836,9 +944,11 @@ async function saveScript(payload) {
   };
 }
 
-async function deleteScript(id) {
+async function deleteScript(id, permanent) {
   const scripts = await getScriptsMap();
   if (!scripts[id]) return { ok: true, deleted: false };
+  const settings = await getSettings();
+  const record = scripts[id];
   delete scripts[id];
   await setScriptsMap(scripts);
   // limpiar permisos @connect y prompts del script
@@ -850,11 +960,40 @@ async function deleteScript(id) {
     }
     const prompts = (await getConnectPrompts()).filter((p) => p.scriptId !== id);
     await setConnectPrompts(prompts);
+    const updates = await getUpdates();
+    if (updates[id]) {
+      delete updates[id];
+      await setUpdates(updates);
+    }
   } catch (_) {
     /* noop */
   }
+  if (!permanent && settings.trashMode !== 'permanent') {
+    const trash = await getTrash();
+    trash.push({ id: record.id, deletedAt: Date.now(), script: record });
+    await setTrash(trash);
+  }
   await syncAll();
-  return { ok: true, deleted: true };
+  return { ok: true, deleted: true, trashed: !permanent && settings.trashMode !== 'permanent' };
+}
+
+async function reloadTabsForScript(script) {
+  try {
+    const settings = await getSettings();
+    if (!settings.autoReload) return 0;
+    const tabs = await chrome.tabs.query({});
+    let n = 0;
+    for (const tab of tabs) {
+      if (!tab.id || !/^https?:\/\//i.test(tab.url || '')) continue;
+      if (matchesAny(script, tab.url)) {
+        chrome.tabs.reload(tab.id).catch(() => {});
+        n++;
+      }
+    }
+    return n;
+  } catch (_) {
+    return 0;
+  }
 }
 
 async function toggleScript(id, enabled) {
@@ -864,6 +1003,7 @@ async function toggleScript(id, enabled) {
   scripts[id].updatedAt = Date.now();
   await setScriptsMap(scripts);
   const runtime = await syncAll();
+  await reloadTabsForScript(scripts[id]);
   return {
     ok: true,
     id,
@@ -871,6 +1011,187 @@ async function toggleScript(id, enabled) {
     registrationError: (runtime && runtime.errors && runtime.errors[id]) || '',
     apiAvailable: !!(runtime && runtime.apiAvailable)
   };
+}
+
+// ---------------------------------------------------------------------------
+// Actualizaciones (@updateURL / @downloadURL) y ajustes por script
+// ---------------------------------------------------------------------------
+async function setupUpdateAlarm(settings) {
+  try {
+    if (!chrome.alarms) return;
+    await chrome.alarms.clear(UPDATE_ALARM);
+    const hours = Math.min(168, Math.max(1, Number(settings && settings.updateIntervalHours) || 12));
+    chrome.alarms.create(UPDATE_ALARM, { delayInMinutes: 1, periodInMinutes: hours * 60 });
+  } catch (_) {
+    /* noop */
+  }
+}
+
+async function updateScriptSettings(id, patch) {
+  const scripts = await getScriptsMap();
+  const s = scripts[id];
+  if (!s) return { ok: false, error: 'script desconocido' };
+  if (patch && typeof patch === 'object') {
+    if (patch.runAtOverride !== undefined) {
+      const v = String(patch.runAtOverride || 'auto');
+      s.runAtOverride = ['auto', 'document_start', 'document_end', 'document_idle'].indexOf(v) !== -1 ? v : 'auto';
+    }
+    if (patch.worldMode !== undefined) {
+      const v = String(patch.worldMode || 'auto');
+      s.worldMode = ['auto', 'main', 'isolated'].indexOf(v) !== -1 ? v : 'auto';
+    }
+    if (patch.checkUpdates !== undefined) s.checkUpdates = !!patch.checkUpdates;
+  }
+  s.updatedAt = Date.now();
+  scripts[id] = s;
+  await setScriptsMap(scripts);
+  const runtime = await syncAll();
+  return {
+    ok: true,
+    id,
+    script: summarize(s),
+    registrationError: (runtime && runtime.errors && runtime.errors[id]) || ''
+  };
+}
+
+async function computeUpdatesFromNetwork(manual) {
+  const scripts = await getScriptsMap();
+  const updates = await getUpdates();
+  const settings = await getSettings();
+  let checked = 0;
+  let failed = 0;
+  for (const s of Object.values(scripts)) {
+    if (!s || s.kind === 'style') continue;
+    if (!manual && (s.enabled === false && !settings.checkUpdatesOnStart)) continue;
+    if (s.checkUpdates === false) continue;
+    const dl = s.download && s.download !== 'none' ? s.download : '';
+    const up = s.update && s.update !== 'none' ? s.update : '';
+    const feed = up || dl;
+    if (!feed) continue;
+    checked++;
+    try {
+      const text = await fetchText(feed);
+      const meta = ScriptDeckCore.parseMeta(text);
+      if (!meta || !meta.ok) {
+        failed++;
+        continue;
+      }
+      const cmp = ScriptDeckCore.versionCmp(meta.version || '0', s.version || '0');
+      if (cmp > 0) {
+        updates[s.id] = {
+          id: s.id,
+          name: meta.name || s.name,
+          currentVersion: s.version || '0',
+          version: meta.version || '0',
+          url: feed,
+          source: text,
+          localModified: !!s.localModified,
+          foundAt: Date.now()
+        };
+      } else if (updates[s.id]) {
+        delete updates[s.id];
+      }
+    } catch (_) {
+      failed++;
+    }
+  }
+  await setUpdates(updates);
+  const list = Object.values(updates);
+  if (list.length && !manual && chrome.notifications) {
+    try {
+      await chrome.notifications.create('sd-updates-' + Date.now(), {
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL(DEFAULT_ICON),
+        title: 'ScriptDeck',
+        message: list.length === 1 ? 'Actualización disponible: ' + list[0].name + ' v' + list[0].version : 'Hay ' + list.length + ' actualizaciones de userscripts disponibles',
+        silent: true
+      });
+    } catch (_) {
+      /* noop */
+    }
+  }
+  return { ok: true, checked, failed, updates: list };
+}
+
+async function applyUpdate(id) {
+  const updates = await getUpdates();
+  const u = updates[id];
+  if (!u) return { ok: false, error: 'no hay actualización para ese script' };
+  const scripts = await getScriptsMap();
+  const cur = scripts[id];
+  if (!cur) return { ok: false, error: 'el script ya no existe' };
+  const res = await saveScript({
+    id,
+    source: u.source,
+    language: cur.languageMode || 'auto',
+    worldMode: cur.worldMode || 'auto',
+    enabled: cur.enabled,
+    sourceUrl: cur.sourceUrl || u.url,
+    fileName: cur.fileName || '',
+    fromUpdate: true
+  });
+  if (res && res.ok) {
+    const ups = await getUpdates();
+    delete ups[id];
+    await setUpdates(ups);
+  }
+  return res;
+}
+
+async function exportAll() {
+  const scripts = await getScriptsMap();
+  const settings = await getSettings();
+  const grants = await getConnectGrants();
+  return {
+    ok: true,
+    data: {
+      format: 'scriptdeck-backup',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      extensionVersion: chrome.runtime.getManifest().version,
+      scripts: Object.values(scripts),
+      settings,
+      connectGrants: grants
+    }
+  };
+}
+
+async function importAll(data) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.scripts)) {
+    return { ok: false, error: 'El archivo no es un respaldo de ScriptDeck válido.' };
+  }
+  const scripts = await getScriptsMap();
+  let imported = 0;
+  for (const rec of data.scripts) {
+    if (!rec || typeof rec !== 'object' || !rec.name || typeof rec.source !== 'string') continue;
+    let id = typeof rec.id === 'string' && rec.id ? rec.id : null;
+    if (!id || scripts[id]) {
+      // si el id existe, sobrescribe; si no hay id, genera uno nuevo
+      if (!id) {
+        let found = null;
+        for (const s of Object.values(scripts)) {
+          if (s.name === rec.name && (s.namespace || '') === (rec.namespace || '')) found = s;
+        }
+        id = found ? found.id : newScriptId(scripts, rec.name);
+      }
+    }
+    const now = Date.now();
+    scripts[id] = Object.assign({}, rec, {
+      id,
+      worldAuto: rec.worldAuto || rec.world || 'USER_SCRIPT',
+      worldMode: rec.worldMode || 'auto',
+      runAtOverride: rec.runAtOverride || 'auto',
+      checkUpdates: rec.checkUpdates !== false,
+      installedAt: rec.installedAt || now,
+      updatedAt: now
+    });
+    imported++;
+  }
+  await setScriptsMap(scripts);
+  if (data.settings && typeof data.settings === 'object') await saveSettings(data.settings);
+  if (data.connectGrants && typeof data.connectGrants === 'object') await setConnectGrants(data.connectGrants);
+  await syncAll();
+  return { ok: true, imported };
 }
 
 // ---------------------------------------------------------------------------
@@ -1296,6 +1617,11 @@ async function rebuildContextMenus() {
       }
     });
     contextMenuKeys.clear();
+    try {
+      chrome.contextMenus.create({ id: 'sd-install-link', title: 'Instalar userscript con ScriptDeck', contexts: ['link'] }, () => void chrome.runtime.lastError);
+    } catch (_) {
+      /* noop */
+    }
     if (!items.length) return;
     await new Promise((resolve) => {
       chrome.contextMenus.create({ id: 'sd-menu-root', title: 'ScriptDeck', contexts: ['page', 'action', 'selection'] }, () => resolve());
@@ -1327,6 +1653,10 @@ async function rebuildContextMenus() {
 
 if (chrome.contextMenus) {
   chrome.contextMenus.onClicked.addListener((info) => {
+    if (info.menuItemId === 'sd-install-link' && info.linkUrl) {
+      chrome.tabs.create({ url: installPageUrl(info.linkUrl) }).catch(() => {});
+      return;
+    }
     const key = contextMenuKeys.get(info.menuItemId);
     if (!key) return;
     const rec = menuCommands.get(key);
@@ -1594,6 +1924,19 @@ const HANDLERS = {
     return await decideConnect(msg.promptId, String(msg.decision || 'once'), !!msg.domainOnly);
   },
 
+  SD_CONNECT_REVOKE: async (msg) => {
+    const grants = await getConnectGrants();
+    const g = grants[msg.scriptId];
+    if (!g) return { ok: true };
+    if (!msg.host || msg.host === '*') delete grants[msg.scriptId];
+    else {
+      if (g.hosts) delete g.hosts[msg.host];
+      grants[msg.scriptId] = g;
+    }
+    await setConnectGrants(grants);
+    return { ok: true };
+  },
+
   SD_OPEN_MANAGER: async () => {
     await chrome.tabs.create({ url: chrome.runtime.getURL('manager.html') });
     return { ok: true };
@@ -1621,9 +1964,29 @@ const HANDLERS = {
       if (tabId !== null && rec.tabId !== tabId) continue;
       menus.push({ key, scriptId: rec.scriptId, scriptName: rec.scriptName, cmdId: rec.cmdId, name: rec.name, title: rec.title, accessKey: rec.accessKey, autoClose: rec.autoClose });
     }
+    const settings = await getSettings();
+    const trash = (await getTrash()).map((t) => ({
+      id: t.id,
+      deletedAt: t.deletedAt,
+      name: (t.script && t.script.name) || t.id,
+      version: (t.script && t.script.version) || '',
+      kind: (t.script && t.script.kind) || 'script'
+    }));
+    const updates = Object.values(await getUpdates()).map((u) => ({
+      id: u.id,
+      name: u.name,
+      currentVersion: u.currentVersion,
+      version: u.version,
+      url: u.url,
+      localModified: !!u.localModified,
+      foundAt: u.foundAt || 0
+    }));
+    const stats = await getStats();
+    const connectGrants = await getConnectGrants();
     return {
       ok: true,
       apiAvailable: userScriptsApi() !== null,
+      connectGrants,
       runtime: {
         apiAvailable: !!runtime.apiAvailable,
         at: runtime.at || 0,
@@ -1632,6 +1995,10 @@ const HANDLERS = {
       scripts: list,
       prompts,
       menus,
+      trash,
+      updates,
+      stats,
+      settings,
       core: {
         available: ScriptDeckCore.available(),
         version: ScriptDeckCore.version(),
@@ -1650,9 +2017,73 @@ const HANDLERS = {
 
   SD_SAVE_SCRIPT: async (msg) => await saveScript(msg.payload || {}),
 
-  SD_DELETE_SCRIPT: async (msg) => await deleteScript(msg.id),
+  SD_DELETE_SCRIPT: async (msg) => await deleteScript(msg.id, !!msg.permanent),
 
   SD_TOGGLE: async (msg) => await toggleScript(msg.id, !!msg.enabled),
+
+  SD_SCRIPT_RUN: async (msg) => {
+    const id = String(msg.sdScriptId || '');
+    if (!id) return { ok: false };
+    const scripts = await getScriptsMap();
+    if (!scripts[id]) return { ok: false };
+    const stats = await getStats();
+    const cur = stats[id] || { runs: 0, lastRun: 0 };
+    cur.runs = (cur.runs || 0) + 1;
+    cur.lastRun = Date.now();
+    if (msg.url) cur.lastUrl = String(msg.url);
+    stats[id] = cur;
+    await setStats(stats);
+    return { ok: true };
+  },
+
+  SD_SAVE_SETTINGS: async (msg) => {
+    const settings = await saveSettings(msg.settings || {});
+    return { ok: true, settings };
+  },
+
+  SD_UPDATE_SCRIPT_SETTINGS: async (msg) => await updateScriptSettings(msg.id, msg.patch || {}),
+
+  SD_CHECK_UPDATES: async (msg) => await computeUpdatesFromNetwork(!!msg.manual),
+
+  SD_APPLY_UPDATE: async (msg) => await applyUpdate(msg.id),
+
+  SD_DISMISS_UPDATE: async (msg) => {
+    const ups = await getUpdates();
+    if (ups[msg.id]) {
+      delete ups[msg.id];
+      await setUpdates(ups);
+    }
+    return { ok: true };
+  },
+
+  SD_RESTORE_TRASH: async (msg) => {
+    const trash = await getTrash();
+    const idx = trash.findIndex((t) => t.id === msg.id);
+    if (idx === -1) return { ok: false, error: 'no está en la papelera' };
+    const item = trash.splice(idx, 1)[0];
+    await setTrash(trash);
+    const scripts = await getScriptsMap();
+    let id = item.script.id && !scripts[item.script.id] ? item.script.id : newScriptId(scripts, item.script.name);
+    scripts[id] = Object.assign({}, item.script, { id, updatedAt: Date.now() });
+    await setScriptsMap(scripts);
+    await syncAll();
+    return { ok: true, id };
+  },
+
+  SD_DELETE_TRASH: async (msg) => {
+    const trash = await getTrash();
+    await setTrash(trash.filter((t) => t.id !== msg.id));
+    return { ok: true };
+  },
+
+  SD_EMPTY_TRASH: async () => {
+    await setTrash([]);
+    return { ok: true };
+  },
+
+  SD_EXPORT_ALL: async () => await exportAll(),
+
+  SD_IMPORT_ALL: async (msg) => await importAll(msg.data),
 
   SD_SYNC: async () => {
     const runtime = await syncAll();
@@ -1716,6 +2147,14 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  // Detección de URLs de userscript: redirige a la página de instalación con confirmación.
+  if (tab && changeInfo.url && /^https?:\/\//i.test(changeInfo.url) && /\.user\.(js|ts|css|scss)(\?|#|$)/i.test(changeInfo.url)) {
+    getSettings()
+      .then((st) => {
+        if (st.urlDetection) chrome.tabs.update(tabId, { url: installPageUrl(changeInfo.url) }).catch(() => {});
+      })
+      .catch(() => {});
+  }
   if (tab && tab.active && (changeInfo.url || changeInfo.status === 'complete')) {
     updateBadge(tabId, changeInfo.url || tab.url || '');
     scheduleMenuRebuild();
@@ -1747,13 +2186,45 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   scheduleMenuRebuild();
 });
 
+if (chrome.alarms) {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm && alarm.name === UPDATE_ALARM) {
+      computeUpdatesFromNetwork(false).catch((e) => console.error('[ScriptDeck] updates', e));
+    }
+  });
+}
+
+if (chrome.notifications) {
+  chrome.notifications.onClicked.addListener((notifId) => {
+    if (String(notifId).indexOf('sd-updates-') !== 0) return;
+    try {
+      chrome.notifications.clear(notifId);
+    } catch (_) {
+      /* noop */
+    }
+    chrome.tabs.create({ url: chrome.runtime.getURL('manager.html') }).catch(() => {});
+  });
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   syncAll().catch((e) => console.error('[ScriptDeck] onInstalled', e));
+  getSettings()
+    .then(setupUpdateAlarm)
+    .catch((e) => console.error('[ScriptDeck] alarm', e));
 });
 
 chrome.runtime.onStartup.addListener(() => {
   syncAll().catch((e) => console.error('[ScriptDeck] onStartup', e));
+  getSettings()
+    .then((st) => {
+      setupUpdateAlarm(st).catch(() => {});
+      return computeUpdatesFromNetwork(false);
+    })
+    .catch(() => {});
 });
 
 // Al despertar el service worker, re-sincronizar (idempotente).
 syncAll().catch((e) => console.error('[ScriptDeck] sync inicial', e));
+getSettings()
+  .then(setupUpdateAlarm)
+  .catch(() => {});

@@ -101,6 +101,17 @@ body {
   const enabledCheck = el('enabledCheck');
   const metaSummaryEl = el('metaSummary');
   const connectPromptsEl = el('connectPrompts');
+  const updatesBarEl = el('updatesBar');
+  const panelEl = el('panel');
+  const runAtSelect = el('runAtSelect');
+  const checkUpdatesCheck = el('checkUpdatesCheck');
+  const scriptInfoEl = el('scriptInfo');
+  const checkUpdatesBtn = el('checkUpdates');
+  const openSettingsBtn = el('openSettings');
+  const openTrashBtn = el('openTrash');
+  const exportAllBtn = el('exportAll');
+  const importAllBtn = el('importAllBtn');
+  const importAllInput = el('importAll');
   const messagesEl = el('messages');
   const sourceEditor = el('sourceEditor');
   const saveStatusEl = el('saveStatus');
@@ -113,6 +124,12 @@ body {
   let apiAvailable = true;
   let scripts = [];
   let prompts = [];
+  let updates = [];
+  let trash = [];
+  let settings = {};
+  let stats = {};
+  let connectGrants = {};
+  let panelMode = '';
   let runtimeErrors = {};
   let selectedId = null;
   let draft = null; // { id, source, language, worldMode, enabled, sourceUrl, fileName }
@@ -220,6 +237,246 @@ body {
     }
   }
 
+  function renderUpdatesBar() {
+    updatesBarEl.textContent = '';
+    if (!updates.length) {
+      updatesBarEl.hidden = true;
+      return;
+    }
+    updatesBarEl.hidden = false;
+    const title = document.createElement('div');
+    title.className = 'ub-title';
+    title.textContent = 'Actualizaciones disponibles (' + updates.length + ')';
+    updatesBarEl.append(title);
+    for (const u of updates) {
+      const row = document.createElement('div');
+      row.className = 'ub-row';
+      const text = document.createElement('span');
+      text.className = 'ub-text';
+      text.textContent = u.name + ': v' + u.currentVersion + ' → v' + u.version + (u.localModified ? ' · modificado localmente (se sobrescribirá)' : '');
+      const apply = document.createElement('button');
+      apply.className = 'btn';
+      apply.type = 'button';
+      apply.textContent = 'Actualizar';
+      apply.addEventListener('click', async () => {
+        apply.disabled = true;
+        setStatus('Actualizando…');
+        const res = await send({ type: 'SD_APPLY_UPDATE', id: u.id });
+        if (res && res.ok) {
+          await refreshState();
+          await selectScript(res.id);
+          showMessages('ok', ['Actualizado a v' + res.script.version + '.']);
+        } else {
+          showMessages('error', (res && res.errors) || [(res && res.error) || 'No se pudo actualizar']);
+          setStatus('Error al actualizar', true);
+        }
+      });
+      const dismiss = document.createElement('button');
+      dismiss.className = 'btn btn-ghost';
+      dismiss.type = 'button';
+      dismiss.textContent = 'Descartar';
+      dismiss.addEventListener('click', async () => {
+        await send({ type: 'SD_DISMISS_UPDATE', id: u.id });
+        await refreshState();
+      });
+      row.append(text, apply, dismiss);
+      updatesBarEl.append(row);
+    }
+  }
+
+  function renderPanel() {
+    panelEl.textContent = '';
+    if (!panelMode) {
+      panelEl.hidden = true;
+      return;
+    }
+    panelEl.hidden = false;
+    const head = document.createElement('div');
+    head.className = 'panel-head';
+    const h = document.createElement('strong');
+    h.textContent = panelMode === 'settings' ? 'Ajustes' : 'Papelera (' + trash.length + ')';
+    const close = document.createElement('button');
+    close.className = 'btn btn-ghost';
+    close.type = 'button';
+    close.textContent = 'Cerrar';
+    close.addEventListener('click', () => {
+      panelMode = '';
+      renderPanel();
+    });
+    head.append(h, close);
+    panelEl.append(head);
+
+    if (panelMode === 'settings') {
+      const form = document.createElement('div');
+      form.className = 'settings-form';
+      const check = (label, key) => {
+        const l = document.createElement('label');
+        l.className = 'sf-check';
+        const i = document.createElement('input');
+        i.type = 'checkbox';
+        i.checked = settings[key] !== false;
+        i.dataset.key = key;
+        const s = document.createElement('span');
+        s.textContent = label;
+        l.append(i, s);
+        return l;
+      };
+      const intervalLabel = document.createElement('label');
+      intervalLabel.className = 'sf-field';
+      const il = document.createElement('span');
+      il.textContent = 'Intervalo de actualización (horas)';
+      const interval = document.createElement('input');
+      interval.type = 'number';
+      interval.min = '1';
+      interval.max = '168';
+      interval.value = String(settings.updateIntervalHours || 12);
+      interval.id = 'sfInterval';
+      intervalLabel.append(il, interval);
+      const trashLabel = document.createElement('label');
+      trashLabel.className = 'sf-field';
+      const tl = document.createElement('span');
+      tl.textContent = 'Al eliminar un script';
+      const trashSel = document.createElement('select');
+      trashSel.id = 'sfTrashMode';
+      for (const [v, t] of [['trash', 'Papelera (se puede restaurar)'], ['permanent', 'Eliminar permanentemente']]) {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = t;
+        if ((settings.trashMode || 'trash') === v) o.selected = true;
+        trashSel.append(o);
+      }
+      trashLabel.append(tl, trashSel);
+      const save = document.createElement('button');
+      save.className = 'btn';
+      save.type = 'button';
+      save.textContent = 'Guardar ajustes';
+      save.addEventListener('click', async () => {
+        const patch = {
+          autoReload: form.querySelector('[data-key="autoReload"]').checked,
+          urlDetection: form.querySelector('[data-key="urlDetection"]').checked,
+          checkUpdatesOnStart: form.querySelector('[data-key="checkUpdatesOnStart"]').checked,
+          updateIntervalHours: Number(interval.value) || 12,
+          trashMode: trashSel.value
+        };
+        await send({ type: 'SD_SAVE_SETTINGS', settings: patch });
+        await refreshState();
+        showMessages('ok', ['Ajustes guardados.']);
+      });
+      form.append(
+        check('Recargar pestañas automáticamente al activar/desactivar', 'autoReload'),
+        check('Detectar URLs .user.js y abrir la página de instalación', 'urlDetection'),
+        check('Buscar actualizaciones al iniciar el navegador', 'checkUpdatesOnStart'),
+        intervalLabel,
+        trashLabel,
+        save
+      );
+      panelEl.append(form);
+    } else if (panelMode === 'trash') {
+      if (!trash.length) {
+        const p = document.createElement('div');
+        p.className = 'muted small';
+        p.textContent = 'La papelera está vacía.';
+        panelEl.append(p);
+      } else {
+        const list = document.createElement('div');
+        list.className = 'trash-list';
+        for (const t of trash) {
+          const row = document.createElement('div');
+          row.className = 'trash-row';
+          const txt = document.createElement('span');
+          txt.textContent = t.name + ' v' + (t.version || '') + ' · eliminado ' + new Date(t.deletedAt).toLocaleString('es');
+          const restore = document.createElement('button');
+          restore.className = 'btn';
+          restore.type = 'button';
+          restore.textContent = 'Restaurar';
+          restore.addEventListener('click', async () => {
+            const res = await send({ type: 'SD_RESTORE_TRASH', id: t.id });
+            await refreshState();
+            if (res && res.ok) {
+              await selectScript(res.id);
+              showMessages('ok', ['Script restaurado.']);
+            }
+          });
+          const del = document.createElement('button');
+          del.className = 'btn btn-danger';
+          del.type = 'button';
+          del.textContent = 'Eliminar';
+          del.addEventListener('click', async () => {
+            await send({ type: 'SD_DELETE_TRASH', id: t.id });
+            await refreshState();
+          });
+          row.append(txt, restore, del);
+          list.append(row);
+        }
+        panelEl.append(list);
+      }
+      if (trash.length) {
+        const empty = document.createElement('button');
+        empty.className = 'btn btn-danger';
+        empty.type = 'button';
+        empty.textContent = 'Vaciar papelera';
+        empty.addEventListener('click', async () => {
+          if (!window.confirm('¿Vaciar la papelera? No se puede deshacer.')) return;
+          await send({ type: 'SD_EMPTY_TRASH' });
+          await refreshState();
+        });
+        panelEl.append(empty);
+      }
+    }
+  }
+
+  function renderScriptInfo() {
+    if (!draft || !draft.id) {
+      scriptInfoEl.hidden = true;
+      return;
+    }
+    const lines = [];
+    const st = stats[draft.id];
+    lines.push(st && st.runs ? 'Ejecuciones: ' + st.runs + ' · última: ' + new Date(st.lastRun).toLocaleString('es') : 'Ejecuciones: 0 (aún no se ha ejecutado)');
+    const summary = scripts.find((x) => x.id === draft.id);
+    if (summary && summary.localModified) lines.push('⚠ Modificado localmente: se sobrescribirá si aplicas una actualización.');
+    if (draft.sourceUrl) lines.push('Origen: ' + draft.sourceUrl);
+    const g = connectGrants[draft.id] || {};
+    const hosts = Object.keys(g.hosts || {});
+    scriptInfoEl.textContent = '';
+    const text = document.createElement('div');
+    text.textContent = lines.join(' · ');
+    scriptInfoEl.append(text);
+    if (g.all === true || hosts.length) {
+      const row = document.createElement('div');
+      row.className = 'grants-row';
+      const label = document.createElement('span');
+      label.textContent = 'Permisos @connect:';
+      row.append(label);
+      if (g.all === true) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'menu-command';
+        b.textContent = 'todos los dominios ✕';
+        b.title = 'Revocar permiso para todos los dominios';
+        b.addEventListener('click', async () => {
+          await send({ type: 'SD_CONNECT_REVOKE', scriptId: draft.id, host: '*' });
+          await refreshState();
+        });
+        row.append(b);
+      }
+      for (const host of hosts) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'menu-command';
+        b.textContent = host + ' (' + g.hosts[host] + ') ✕';
+        b.title = 'Revocar permiso';
+        b.addEventListener('click', async () => {
+          await send({ type: 'SD_CONNECT_REVOKE', scriptId: draft.id, host });
+          await refreshState();
+        });
+        row.append(b);
+      }
+      scriptInfoEl.append(row);
+    }
+    scriptInfoEl.hidden = false;
+  }
+
   function renderHeader(state) {
     const coreVersion = (state && state.core && state.core.version) || '';
     const extVersion = (state && state.extensionVersion) || '';
@@ -237,15 +494,24 @@ body {
     }
     scripts = Array.isArray(state.scripts) ? state.scripts.slice() : [];
     prompts = Array.isArray(state.prompts) ? state.prompts.slice() : [];
+    updates = Array.isArray(state.updates) ? state.updates.slice() : [];
+    trash = Array.isArray(state.trash) ? state.trash.slice() : [];
+    settings = state.settings && typeof state.settings === 'object' ? state.settings : {};
+    stats = state.stats && typeof state.stats === 'object' ? state.stats : {};
+    connectGrants = state.connectGrants && typeof state.connectGrants === 'object' ? state.connectGrants : {};
     apiAvailable = state.apiAvailable !== false;
     runtimeErrors = (state.runtime && state.runtime.errors) || {};
     renderHeader(state);
     renderBanner();
     renderConnectPrompts();
+    renderUpdatesBar();
+    renderPanel();
+    openTrashBtn.textContent = 'Papelera' + (trash.length ? ' (' + trash.length + ')' : '');
     renderList();
     if (selectedId && !scripts.some((s) => s.id === selectedId)) {
       showEmptyEditor();
     }
+    if (draft) renderScriptInfo();
     return state;
   }
 
@@ -418,11 +684,16 @@ body {
     langSelect.value = draft.language || 'auto';
     worldSelect.value = draft.worldMode || 'auto';
     enabledCheck.checked = draft.enabled !== false;
+    runAtSelect.value = draft.runAtOverride || 'auto';
+    runAtSelect.disabled = !draft.id;
+    checkUpdatesCheck.checked = draft.checkUpdates !== false;
+    checkUpdatesCheck.disabled = !draft.id;
     sourceEditor.value = draft.source || '';
     deleteBtn.disabled = !draft.id;
     updateMetaPreview();
     const lang = resolvedLanguage();
     worldSelect.disabled = lang === 'css' || lang === 'scss';
+    renderScriptInfo();
   }
 
   function newDraft(source, language, fileName, sourceUrl) {
@@ -432,6 +703,8 @@ body {
       source: source || JS_TEMPLATE,
       language: language || 'javascript',
       worldMode: 'auto',
+      runAtOverride: 'auto',
+      checkUpdates: true,
       enabled: true,
       sourceUrl: sourceUrl || '',
       fileName: fileName || ''
@@ -460,6 +733,8 @@ body {
       source: s.source || '',
       language: s.languageMode || 'auto',
       worldMode: s.worldMode || 'auto',
+      runAtOverride: s.runAtOverride || 'auto',
+      checkUpdates: s.checkUpdates !== false,
       enabled: !!s.enabled,
       sourceUrl: s.sourceUrl || '',
       fileName: s.fileName || ''
@@ -801,6 +1076,86 @@ body {
     setStatus(want ? 'Activado · recarga la página para aplicarlo' : 'Desactivado · recarga la página para aplicarlo');
     if (res.registrationError) showMessages('warn', ['✖ Error al registrar: ' + res.registrationError]);
     await refreshState();
+  });
+
+  runAtSelect.addEventListener('change', async () => {
+    if (!draft || !draft.id) return;
+    draft.runAtOverride = runAtSelect.value;
+    await send({ type: 'SD_UPDATE_SCRIPT_SETTINGS', id: draft.id, patch: { runAtOverride: runAtSelect.value } });
+    setStatus('@run-at guardado · recarga la página para aplicarlo');
+    await refreshState();
+  });
+
+  checkUpdatesCheck.addEventListener('change', async () => {
+    if (!draft || !draft.id) return;
+    draft.checkUpdates = checkUpdatesCheck.checked;
+    await send({ type: 'SD_UPDATE_SCRIPT_SETTINGS', id: draft.id, patch: { checkUpdates: checkUpdatesCheck.checked } });
+    setStatus('Ajuste de actualizaciones guardado');
+    await refreshState();
+  });
+
+  checkUpdatesBtn.addEventListener('click', async () => {
+    checkUpdatesBtn.disabled = true;
+    const old = checkUpdatesBtn.textContent;
+    checkUpdatesBtn.textContent = 'Buscando…';
+    const res = await send({ type: 'SD_CHECK_UPDATES', manual: true });
+    checkUpdatesBtn.disabled = false;
+    checkUpdatesBtn.textContent = old;
+    await refreshState();
+    if (res && res.ok) {
+      const lines = ['Revisados ' + res.checked + ' scripts con URL de actualización: ' + (res.updates ? res.updates.length : 0) + ' actualización(es) disponibles.'];
+      if (res.failed) lines.push('⚠ ' + res.failed + ' no se pudieron comprobar.');
+      showMessages(res.updates && res.updates.length ? 'ok' : 'warn', lines);
+    } else {
+      showMessages('error', [(res && res.error) || 'No se pudieron buscar actualizaciones']);
+    }
+  });
+
+  openSettingsBtn.addEventListener('click', () => {
+    panelMode = panelMode === 'settings' ? '' : 'settings';
+    renderPanel();
+  });
+
+  openTrashBtn.addEventListener('click', () => {
+    panelMode = panelMode === 'trash' ? '' : 'trash';
+    renderPanel();
+  });
+
+  exportAllBtn.addEventListener('click', async () => {
+    const res = await send({ type: 'SD_EXPORT_ALL' });
+    if (!res || !res.ok) {
+      showMessages('error', ['No se pudo exportar: ' + ((res && res.error) || 'error')]);
+      return;
+    }
+    const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'scriptdeck-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    showMessages('ok', ['Respaldo exportado (' + res.data.scripts.length + ' scripts).']);
+  });
+
+  importAllBtn.addEventListener('click', () => {
+    importAllInput.value = '';
+    importAllInput.click();
+  });
+
+  importAllInput.addEventListener('change', async () => {
+    const file = importAllInput.files && importAllInput.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const res = await send({ type: 'SD_IMPORT_ALL', data: parsed });
+      await refreshState();
+      if (res && res.ok) showMessages('ok', ['Respaldo importado: ' + res.imported + ' script(s).']);
+      else showMessages('error', ['No se pudo importar: ' + ((res && res.error) || 'error')]);
+    } catch (e) {
+      showMessages('error', ['El archivo no es un JSON válido: ' + String((e && e.message) || e)]);
+    }
   });
 
   saveBtn.addEventListener('click', saveDraft);

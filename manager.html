@@ -17,6 +17,12 @@
       </div>
       <div class="top-actions">
         <span id="coreBadge" class="badge">Blood —</span>
+        <button id="checkUpdates" class="btn btn-ghost" type="button" title="Buscar actualizaciones de los scripts con @updateURL/@downloadURL">Buscar actualizaciones</button>
+        <button id="openSettings" class="btn btn-ghost" type="button">Ajustes</button>
+        <button id="openTrash" class="btn btn-ghost" type="button">Papelera</button>
+        <button id="exportAll" class="btn btn-ghost" type="button" title="Exportar scripts, ajustes y permisos a un JSON">Exportar</button>
+        <button id="importAllBtn" class="btn btn-ghost" type="button" title="Importar un respaldo JSON">Importar</button>
+        <input id="importAll" type="file" accept=".json,application/json" hidden />
         <button id="reloadExt" class="btn btn-ghost" type="button" title="Recarga la extensión (necesario tras activar el permiso de user scripts)">Recargar ScriptDeck</button>
       </div>
     </header>
@@ -36,6 +42,8 @@
     </div>
 
     <div id="connectPrompts" class="connect-prompts" hidden></div>
+    <div id="updatesBar" class="updates-bar" hidden></div>
+    <div id="panel" class="panel" hidden></div>
 
     <main class="studio-layout">
       <aside class="sidebar">
@@ -111,13 +119,27 @@
                 <option value="isolated">Aislado</option>
               </select>
             </label>
+            <label>
+              <span>@run-at</span>
+              <select id="runAtSelect">
+                <option value="auto">Del script</option>
+                <option value="document_start">document-start</option>
+                <option value="document_end">document-end</option>
+                <option value="document_idle">document-idle</option>
+              </select>
+            </label>
             <label class="toggle-label">
               <input id="enabledCheck" type="checkbox" />
               <span>Activo</span>
             </label>
+            <label class="toggle-label">
+              <input id="checkUpdatesCheck" type="checkbox" />
+              <span>Buscar updates</span>
+            </label>
           </div>
 
           <div id="metaSummary" class="meta-summary"></div>
+          <div id="scriptInfo" class="script-info" hidden></div>
           <div id="messages" class="messages" hidden></div>
 
           <textarea id="sourceEditor" class="source-editor" spellcheck="false" wrap="off"
