@@ -612,6 +612,18 @@ fn en_lookup(s: str) -> str {
     if s == "Mapeo de teclas" {
         return "Key Mapping".clone()
     }
+    if s == "Modo de inclusión de Userscript @include:" {
+        return "Userscript @include Mode:".clone()
+    }
+    if s == "Tratar como @match" {
+        return "Treat like @match".clone()
+    }
+    if s == "Inseguro" {
+        return "Unsafe".clone()
+    }
+    if s == "Desactivado ignora @include; Tratar como @match lo interpreta como patrones de Chrome; Inseguro y Predeterminado mantienen el comportamiento clásico (comodines y regex)." {
+        return "Disabled ignores @include; Treat like @match interprets it as Chrome patterns; Unsafe and Default keep the classic behavior (globs and regex).".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }

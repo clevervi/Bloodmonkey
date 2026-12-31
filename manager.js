@@ -166,6 +166,7 @@ body {
   const sfConnectMode = $('sfConnectMode');
   const sfCookieAccess = $('sfCookieAccess');
   const sfSriMode = $('sfSriMode');
+  const sfIncludeMode = $('sfIncludeMode');
   const sfSandboxMode = $('sfSandboxMode');
   const sfDownloadMode = $('sfDownloadMode');
   const sfDownloadWhitelist = $('sfDownloadWhitelist');
@@ -3015,6 +3016,7 @@ body {
     if (sfConnectMode) sfConnectMode.value = ['off', 'casual', 'ask', 'strict', 'paranoid'].indexOf(settings.connectMode) !== -1 ? settings.connectMode : 'ask';
     if (sfCookieAccess) sfCookieAccess.value = ['all', '!httponly', 'off'].indexOf(settings.cookieAccess) !== -1 ? settings.cookieAccess : 'all';
     if (sfSriMode) sfSriMode.value = ['ignore', 'supported', 'given', 'enforce'].indexOf(settings.sriMode) !== -1 ? settings.sriMode : 'supported';
+    if (sfIncludeMode) sfIncludeMode.value = ['off', 'match', 'unsafe', 'default'].indexOf(settings.includeMode) !== -1 ? settings.includeMode : 'default';
     if (sfSandboxMode) sfSandboxMode.value = ['default', 'raw+', 'raw', 'dom'].indexOf(settings.sandboxMode) !== -1 ? settings.sandboxMode : 'default';
     // Descargas (estilo Tampermonkey)
     if (sfDownloadMode) sfDownloadMode.value = ['default', 'off', 'native', 'chrome'].indexOf(settings.downloadsMode) !== -1 ? settings.downloadsMode : 'default';
@@ -3061,6 +3063,7 @@ body {
           connectMode: sfConnectMode ? sfConnectMode.value : 'ask',
           cookieAccess: sfCookieAccess ? sfCookieAccess.value : 'all',
           sriMode: sfSriMode ? sfSriMode.value : 'supported',
+          includeMode: sfIncludeMode ? sfIncludeMode.value : 'default',
           sandboxMode: sfSandboxMode ? sfSandboxMode.value : 'default'
         },
         sfBlacklist ? { blacklist: sfBlacklist.value } : {},

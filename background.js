@@ -72,6 +72,7 @@ const DEFAULT_SETTINGS = {
   cookieAccess: 'all',
   sriMode: 'supported',
   sandboxMode: 'default',
+  includeMode: 'default',
   downloadsMode: 'default',
   downloadWhitelist: DEFAULT_DOWNLOAD_WHITELIST
 };
@@ -117,17 +118,45 @@ function patternToRegex(pattern) {
   return new RegExp('^' + schemeRe + '://' + hostRe + '(?::\\d+)?' + pathRe + '$', 'i');
 }
 
-function matchesScript(s, url) {
-  if (!url || !s || !Array.isArray(s.matches)) return false;
-  if (ScriptDeckCore.available()) {
-    return s.matches.some((p) => ScriptDeckCore.match(p, url));
+// «Modo de inclusión de Userscript @include» (off/match/unsafe/default): condiciones efectivas de un script.
+//   off     -> ignora @include por completo (solo @match / @exclude)
+//   match   -> @include válidos como @match; los @include con /regex/ se ignoran
+//   unsafe/default -> comportamiento clásico (patrones válidos + glob + regex)
+function effectiveConditions(s, mode) {
+  const m = mode === 'off' || mode === 'match' || mode === 'unsafe' ? mode : 'default';
+  const inc = s && Array.isArray(s.includes) ? s.includes : [];
+  const rawMatches = s && Array.isArray(s.matches) ? s.matches : [];
+  const regexIncludes = s && Array.isArray(s.regexIncludes) ? s.regexIncludes : [];
+  if (m === 'unsafe' || m === 'default') return { matches: rawMatches.slice(), regexIncludes: regexIncludes.slice() };
+  if (m === 'match') return { matches: rawMatches.slice(), regexIncludes: [] };
+  // off: quitar los patrones de @include que se fusionaron en matches al guardar
+  let valid = null;
+  try {
+    valid = (p) => ScriptDeckCore.validPattern(p);
+  } catch (_) {
+    valid = null;
   }
-  return s.matches.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
+  const incValid = inc.filter((p) => !parseRegexLiteral(p) && (valid ? valid(p) : !!patternToRegex(p)));
+  if (!incValid.length) return { matches: rawMatches.slice(), regexIncludes: [] };
+  const remove = {};
+  for (const p of incValid) remove[p] = true;
+  return { matches: rawMatches.filter((p) => !remove[p]), regexIncludes: [] };
+}
+
+function matchesScript(s, url, matches) {
+  const list = Array.isArray(matches) ? matches : s && Array.isArray(s.matches) ? s.matches : null;
+  if (!url || !s || !Array.isArray(list)) return false;
+  if (ScriptDeckCore.available()) {
+    return list.some((p) => ScriptDeckCore.match(p, url));
+  }
+  return list.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
 }
 
 function matchesAny(s, url) {
-  if (matchesScript(s, url)) return true;
-  if (s && Array.isArray(s.includes) && url && ScriptDeckCore.available()) {
+  if (!s || !url) return false;
+  const cond = effectiveConditions(s, currentIncludeMode);
+  if (matchesScript(s, url, cond.matches)) return true;
+  if ((currentIncludeMode === 'default' || currentIncludeMode === 'unsafe') && Array.isArray(s.includes) && ScriptDeckCore.available()) {
     return s.includes.some((p) => !parseRegexLiteral(p) && ScriptDeckCore.match(p, url));
   }
   return false;
@@ -158,7 +187,8 @@ function scriptMatchesUrl(s, url) {
     if (re && re.test(url)) return false;
   }
   if (matchesAny(s, url)) return true;
-  for (const raw of s.regexIncludes || []) {
+  const cond = effectiveConditions(s, currentIncludeMode);
+  for (const raw of cond.regexIncludes) {
     const re = parseRegexLiteral(raw);
     if (re && re.test(url)) return true;
   }
@@ -424,10 +454,12 @@ function parseBlacklistHosts(text) {
 }
 
 let currentSandboxMode = 'default'; // «Modo Sandbox» vigente (se actualiza con los ajustes)
+let currentIncludeMode = 'default'; // «Modo de inclusión de Userscript @include» vigente (off/match/unsafe/default)
 
 function applySettingsCache(st) {
   userBlacklist = parseBlacklistHosts(st && st.blacklist);
   currentSandboxMode = st && ['default', 'raw+', 'raw', 'dom'].indexOf(st.sandboxMode) !== -1 ? st.sandboxMode : 'default';
+  currentIncludeMode = st && ['off', 'match', 'unsafe', 'default'].indexOf(st.includeMode) !== -1 ? st.includeMode : 'default';
   return st;
 }
 
@@ -498,7 +530,7 @@ async function saveSettingsNow(patch) {
     let so = null;
     try {
       if (ScriptDeckCore && typeof ScriptDeckCore.securityOpts === 'function') {
-        so = ScriptDeckCore.securityOpts([next.pageFilterMode, next.pageWhitelist, next.pageBlacklist, next.connectMode, next.cookieAccess, next.sriMode, next.sandboxMode]);
+        so = ScriptDeckCore.securityOpts([next.pageFilterMode, next.pageWhitelist, next.pageBlacklist, next.connectMode, next.cookieAccess, next.sriMode, next.sandboxMode, next.includeMode]);
       }
     } catch (_) {
       so = null;
@@ -511,6 +543,7 @@ async function saveSettingsNow(patch) {
       next.cookieAccess = so.cookieAccess;
       next.sriMode = so.sriMode;
       next.sandboxMode = so.sandboxMode;
+      next.includeMode = so.includeMode;
     }
   }
   // Descargas (Modo de Descarga y lista blanca de extensiones) normalizadas en Blood (op 45).
@@ -1438,9 +1471,16 @@ async function doSyncAll() {
     /* noop */
   }
 
-  const effectiveAll = enabled.map((s) =>
-    Object.assign({}, s, { world: effectiveWorld(s), runAt: effectiveRunAt(s), matches: filterMatchesByPolicy(s.matches) })
-  );
+  const includeModeSync = ['off', 'match', 'unsafe', 'default'].indexOf(settingsSync.includeMode) !== -1 ? settingsSync.includeMode : 'default';
+  const effectiveAll = enabled.map((s) => {
+    const cond = effectiveConditions(s, includeModeSync);
+    return Object.assign({}, s, {
+      world: effectiveWorld(s),
+      runAt: effectiveRunAt(s),
+      matches: filterMatchesByPolicy(cond.matches),
+      regexIncludes: cond.regexIncludes
+    });
+  });
   // Los scripts @run-at context-menu no se registran: se ejecutan a mano desde el popup o el menú.
   const effective = effectiveAll.filter((s) => s.runAt !== 'context-menu');
   if (us) {
@@ -2093,7 +2133,8 @@ async function runContextMenuScript(id, tabId) {
   } catch (_) {
     pageGate = '';
   }
-  const code = buildCode(Object.assign({}, s, { world }), shims, handlerVersion, pageGate);
+  const cond = effectiveConditions(s, currentIncludeMode);
+  const code = buildCode(Object.assign({}, s, { world, matches: filterMatchesByPolicy(cond.matches), regexIncludes: cond.regexIncludes }), shims, handlerVersion, pageGate);
   const injection = { target: { tabId: tid }, js: [{ code }] };
   if (world === 'MAIN') {
     injection.world = 'MAIN';
@@ -3526,7 +3567,7 @@ const HANDLERS = {
     const settings = await saveSettings(patch);
     // Re-sincronizar si cambia algo que afecta al registro/compuerta de los scripts (lista negra, pausa global,
     // filtro de páginas o modo sandbox).
-    const syncKeys = ['blacklist', 'globalEnabled', 'pageFilterMode', 'pageWhitelist', 'pageBlacklist', 'sandboxMode'];
+    const syncKeys = ['blacklist', 'globalEnabled', 'pageFilterMode', 'pageWhitelist', 'pageBlacklist', 'sandboxMode', 'includeMode'];
     let syncChanged = false;
     for (const k of syncKeys) {
       if (JSON.stringify(before[k]) !== JSON.stringify(settings[k])) syncChanged = true;

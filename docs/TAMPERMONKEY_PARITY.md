@@ -574,3 +574,12 @@ Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Cod
 - Pruebas: Blood 66/66; `validate.mjs` 452; nueva UI 2.29 (18); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27 y UI 2.28 en verde.
 
 Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, textos dinámicos con variables, controles restantes de Seguridad (archivos locales, pestañas, incógnito, `@include`, lista negra remota), otros idiomas y port a Firefox.
+
+## Actualización 2.30.0 - Seguridad: Modo de inclusión de Userscript @include (Blood 3.5.0)
+
+- **Blood 3.5.0**: `OP_SECURITY_OPTS` (40) añade `includeMode` (off/match/unsafe/default); 4 cadenas i18n nuevas (317 en total).
+- **Configuración > Seguridad**: selector «Modo de inclusión de Userscript @include» con nota; por defecto Predeterminado.
+- **Service worker/popup**: `effectiveConditions()` aplica el modo al registro, al matching (`matchesAny`/`scriptMatchesUrl`), a la compuerta del código y al popup.
+- Pruebas: Blood 66/66; `validate.mjs` 457; nueva UI 2.30 (20); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28 y UI 2.29 en verde.
+
+Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, textos dinámicos con variables, otros controles de Seguridad (archivos locales, pestañas, incógnito, lista negra remota), otros idiomas y port a Firefox.

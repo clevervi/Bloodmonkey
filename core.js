@@ -975,7 +975,8 @@
     connect: ['off', 'casual', 'ask', 'strict', 'paranoid'],
     cookie: ['all', '!httponly', 'off'],
     sri: ['ignore', 'supported', 'given', 'enforce'],
-    sandbox: ['default', 'raw+', 'raw', 'dom']
+    sandbox: ['default', 'raw+', 'raw', 'dom'],
+    include: ['off', 'match', 'unsafe', 'default']
   };
 
   function secFlag(v, def) {
@@ -1034,7 +1035,8 @@
       connectMode: secPick(f(3), SECURITY_LISTS.connect, 'ask'),
       cookieAccess: secPick(f(4), SECURITY_LISTS.cookie, 'all'),
       sriMode: secPick(f(5), SECURITY_LISTS.sri, 'supported'),
-      sandboxMode: secPick(f(6), SECURITY_LISTS.sandbox, 'default')
+      sandboxMode: secPick(f(6), SECURITY_LISTS.sandbox, 'default'),
+      includeMode: secPick(f(7), SECURITY_LISTS.include, 'default')
     };
   }
 

@@ -593,6 +593,15 @@
                 <option value="enforce">Forzar</option>
               </select>
             </label>
+            <label class="sf-field"><span>Modo de inclusión de Userscript @include:</span>
+              <select id="sfIncludeMode">
+                <option value="off">Desactivado</option>
+                <option value="match">Tratar como @match</option>
+                <option value="unsafe">Inseguro</option>
+                <option value="default">Predeterminado</option>
+              </select>
+            </label>
+            <p class="muted small">Desactivado ignora @include; Tratar como @match lo interpreta como patrones de Chrome; Inseguro y Predeterminado mantienen el comportamiento clásico (comodines y regex).</p>
             <label class="sf-field adv-only"><span>Modo Sandbox:</span>
               <select id="sfSandboxMode">
                 <option value="default">Predeterminado</option>

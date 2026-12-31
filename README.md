@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.29
+# Tampermonkey (Bloodmonkey) 2.30
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,17 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.30: Seguridad > Modo de inclusión de Userscript @include (Blood 3.5.0)
+
+- **Núcleo Blood 3.5.0** (`wasm/core.wasm` recompilado, 66 tests): `blood/security.blood` `OP_SECURITY_OPTS` (40) añade `includeMode` (`off` / `match` / `unsafe` / `default`, por defecto `default`) a la normalización de Seguridad; i18n: 4 cadenas nuevas (317 en total).
+- **Configuración > Seguridad**: nuevo selector «Modo de inclusión de Userscript @include:» (Desactivado / Tratar como @match / Inseguro / Predeterminado) con nota explicativa; se guarda con el botón Guardar de la tarjeta y re-sincroniza los scripts.
+- **Comportamiento** (como Tampermonkey 5.5.1):
+  - `default` / `unsafe`: comportamiento clásico (@include válidos como @match y @include con `/regex/` mediante compuerta JS en tiempo de ejecución).
+  - `match`: los @include con `/regex/` se ignoran (sin registro amplio `*://*/*`); los @include válidos siguen funcionando.
+  - `off`: se ignoran todos los @include (solo @match/@exclude); un script que solo tenga @include deja de registrarse.
+  - Se aplica en el registro (`doSyncAll` → `effectiveConditions`), en el matching (`matchesAny`, `scriptMatchesUrl`), al generar el código (`buildCode` y compuerta regex, también en `@run-at context-menu` manual) y en el popup (matching de la pestaña actual).
+- Pruebas: `blood check` + **66** tests Blood; `validate.mjs` **457**; nueva UI 2.30 (**20**: normalización, registro por los 4 modos, matching en runtime y ejecución real en páginas locales con scripts @include regex/solo-@include); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30), UI 2.24 (57), UI 2.25 (50), UI 2.26 (37), UI 2.27 (23), UI 2.28 (15) y UI 2.29 (18) en verde.
 
 ## Bloodmonkey 2.29: Ayuda con el Mapeo de teclas completo e i18n de textos dinámicos (Blood 3.4.0)
 

@@ -127,6 +127,7 @@ pub fn security_opts_json(input: str) -> str {
     let ca = sc_pick(sc_field(input, 4), "all|!httponly|off", "all")
     let sri = sc_pick(sc_field(input, 5), "ignore|supported|given|enforce", "supported")
     let sb = sc_pick(sc_field(input, 6), "default|raw+|raw|dom", "default")
+    let im = sc_pick(sc_field(input, 7), "off|match|unsafe|default", "default")
     let b = std.bytes.Bytes.new()
     b.push_byte('{')
     push_kv_str(mut b, "pageFilterMode", pf)
@@ -142,6 +143,8 @@ pub fn security_opts_json(input: str) -> str {
     push_kv_str(mut b, "sriMode", sri)
     b.push_byte(',')
     push_kv_str(mut b, "sandboxMode", sb)
+    b.push_byte(',')
+    push_kv_str(mut b, "includeMode", im)
     b.push_byte('}')
     b.to_str() ?? "{}"
 }
@@ -300,6 +303,7 @@ test "seguridad: normaliza preferencias y listas de páginas" {
     assert find_sub(def, "\"cookieAccess\":\"all\"", 0).is_some()
     assert find_sub(def, "\"sriMode\":\"supported\"", 0).is_some()
     assert find_sub(def, "\"sandboxMode\":\"default\"", 0).is_some()
+    assert find_sub(def, "\"includeMode\":\"default\"", 0).is_some()
     let cus = security_opts_json("white${u}  *ejemplo.com/*  \n\n*otro.com/*\n*ejemplo.com/*${u}*stripe.com*\n/bank\\.tld/${u}strict${u}!httponly${u}enforce${u}dom")
     assert find_sub(cus, "\"pageFilterMode\":\"white\"", 0).is_some()
     assert find_sub(cus, "\"pageWhitelist\":\"*ejemplo.com/*\\n*otro.com/*\"", 0).is_some()
@@ -314,6 +318,10 @@ test "seguridad: normaliza preferencias y listas de páginas" {
     assert find_sub(bad, "\"cookieAccess\":\"all\"", 0).is_some()
     assert find_sub(bad, "\"sriMode\":\"supported\"", 0).is_some()
     assert find_sub(bad, "\"sandboxMode\":\"default\"", 0).is_some()
+    assert find_sub(bad, "\"includeMode\":\"default\"", 0).is_some()
+    let inc = security_opts_json("default${u}${u}${u}ask${u}all${u}supported${u}default${u}match")
+    assert find_sub(inc, "\"includeMode\":\"match\"", 0).is_some()
+    assert find_sub(security_opts_json("${u}${u}${u}${u}${u}${u}${u}nope"), "\"includeMode\":\"default\"", 0).is_some()
 }
 
 test "seguridad: compuerta del filtro de página" {

@@ -58,18 +58,36 @@
 
   function matches(s, url) {
     if (!url || !Array.isArray(s.matches)) return false;
+    // «Modo de inclusión de Userscript @include»: off ignora @include; match ignora los /regex/.
+    const mode = ['off', 'match', 'unsafe', 'default'].indexOf(popupSettings.includeMode) !== -1 ? popupSettings.includeMode : 'default';
     for (const raw of s.regexExcludes || []) {
       if (regexTest(raw, url)) return false;
     }
+    let list = s.matches;
+    if (mode === 'off' && Array.isArray(s.includes)) {
+      const hasCore = coreOn && Core && Core.available();
+      const incValid = s.includes.filter((p) => {
+        const t = String(p || '').trim();
+        if (/^\/.*\/[a-z]*$/i.test(t)) return false;
+        try {
+          return hasCore ? Core.validPattern(t) : !!patternToRegex(t);
+        } catch (_) {
+          return false;
+        }
+      });
+      if (incValid.length) list = s.matches.filter((p) => incValid.indexOf(p) === -1);
+    }
     let base = false;
     if (coreOn && Core && Core.available()) {
-      base = s.matches.some((p) => Core.match(p, url)) || (Array.isArray(s.includes) && s.includes.some((p) => Core.match(p, url)));
+      base = list.some((p) => Core.match(p, url)) || ((mode === 'default' || mode === 'unsafe') && Array.isArray(s.includes) && s.includes.some((p) => Core.match(p, url)));
     } else {
-      base = s.matches.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
+      base = list.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
     }
     if (base) return true;
-    for (const raw of s.regexIncludes || []) {
-      if (regexTest(raw, url)) return true;
+    if (mode === 'default' || mode === 'unsafe') {
+      for (const raw of s.regexIncludes || []) {
+        if (regexTest(raw, url)) return true;
+      }
     }
     return false;
   }
