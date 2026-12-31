@@ -83,6 +83,8 @@
               <option value="updated">Última modificación</option>
               <option value="enabled">Activados primero</option>
               <option value="sites">Número de sitios</option>
+              <option value="version">Versión</option>
+              <option value="size">Tamaño</option>
             </select>
             <select id="filterSelect" class="tm-select" title="Filtrar">
               <option value="all">Todos</option>
@@ -100,11 +102,11 @@
             </button></span>
             <span class="th-sel"><input type="checkbox" id="selectAll" title="Seleccionar todos" aria-label="Seleccionar todos los scripts" /></span>
             <span class="th-num" title="Número de fila">#</span>
-            <span>Habilitado</span>
+            <span class="th-sort" data-sort="enabled" id="thEnabled">Habilitado</span>
             <span></span>
             <span class="th-sort" data-sort="name" id="thName">Nombre</span>
-            <span class="th-ver">Versión</span>
-            <span class="th-size">Tamaño</span>
+            <span class="th-sort th-ver" data-sort="version" id="thVer">Versión</span>
+            <span class="th-sort th-size" data-sort="size" id="thSize">Tamaño</span>
             <span class="th-sort th-sites" data-sort="sites" id="thSites">Sitios</span>
             <span class="th-func">Funciones</span>
             <span class="th-home">Página de inicio</span>
@@ -246,6 +248,13 @@
                 <option value="permanent">Eliminar permanentemente</option>
               </select>
             </label>
+            <label class="sf-field"><span>Modo de configuración</span>
+              <select id="prefConfigMode">
+                <option value="novato">Novato</option>
+                <option value="principiante">Principiante</option>
+                <option value="avanzado">Avanzado</option>
+              </select>
+            </label>
             <div class="sf-actions"><button id="saveSettingsBtn" class="btn" type="button">Guardar ajustes</button></div>
           </div>
         </div>
@@ -287,7 +296,7 @@
             <label class="sf-check"><input type="checkbox" id="prefAutocomplete" /><span>Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)</span></label>
           </div>
           <p class="muted small">El editor usa CodeMirror: resaltado de sintaxis, numeración de líneas, coincidencia y cierre de llaves, buscar/reemplazar (Ctrl+F) y atajos de teclado.</p>
-          <div class="template-box">
+          <div class="template-box adv-only">
             <label class="sf-field">
               <span>Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada)</span>
               <textarea id="prefTemplate" class="template-area" spellcheck="false" placeholder="// ==UserScript==&#10;// @name         Mi script&#10;// @match        https://example.com/*&#10;// @grant        none&#10;// ==/UserScript=="></textarea>
@@ -296,7 +305,7 @@
           </div>
         </div>
 
-        <div class="tm-card">
+        <div class="tm-card adv-only">
           <h3>Integración MCP</h3>
           <p class="muted small">
             Conecta Bloodmonkey con <code>tools/scriptdeck-mcp.mjs</code> para que un asistente de IA pueda listar, leer, crear,
@@ -316,7 +325,7 @@
           </div>
         </div>
 
-        <div class="tm-card">
+        <div class="tm-card adv-only">
           <h3>Sincronización WebDAV</h3>
           <p class="muted small">
             Sube o descarga tu respaldo (scripts, ajustes y permisos) a un archivo JSON en un servidor WebDAV: Nextcloud, OwnCloud,

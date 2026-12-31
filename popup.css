@@ -614,3 +614,58 @@ body {
   margin-top: 5px;
   padding-left: 34px;
 }
+
+/* menú rápido del popup (estilo Tampermonkey): actualizaciones, nuevo script, utilidades, panel, ayuda */
+.pm-list {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-top: 1px solid var(--row-border);
+}
+
+.pm-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 33px;
+  padding: 0 12px;
+  background: var(--bg);
+  border: none;
+  border-bottom: 1px solid var(--row-border);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pm-row:hover {
+  background: var(--hover);
+}
+
+.pm-row svg {
+  flex: 0 0 auto;
+  color: #2f7ed8;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pm-row svg {
+    color: #7fb8f0;
+  }
+}
+
+.pm-row span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pm-row .pm-arrow {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}

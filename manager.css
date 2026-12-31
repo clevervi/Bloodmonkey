@@ -249,7 +249,38 @@ code {
   background: var(--tabbar);
   border: none;
   flex: 0 0 auto;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+}
+
+/* orejas curvas de la pestaña activa (como las pestañas de Tampermonkey) */
+.tm-tab {
+  position: relative;
+}
+
+.tm-tab.is-active::before,
+.tm-tab.is-active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--tab-active-bg);
+  pointer-events: none;
+}
+
+.tm-tab.is-active::before {
+  left: -7px;
+  border-width: 0 1px 1px 0;
+  border-bottom-right-radius: 6px;
+  box-shadow: 2px 2px 0 var(--tab-active-bg);
+}
+
+.tm-tab.is-active::after {
+  right: -7px;
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 6px;
+  box-shadow: -2px 2px 0 var(--tab-active-bg);
 }
 
 .tm-tabs-spacer {
@@ -2215,4 +2246,25 @@ html[data-theme='dark'] .feat-upd {
   .list-toolbar {
     padding: 8px 12px;
   }
+}
+
+/* modos de configuración (Novato / Principiante / Avanzado) como Tampermonkey */
+#viewSettings[data-mode='novato'] .adv-only,
+#viewSettings[data-mode='principiante'] .adv-only {
+  display: none !important;
+}
+
+/* estado vacío estilo Tampermonkey */
+.tm-list-empty .empty-row {
+  padding: 2px 0;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--name);
+  cursor: pointer;
+  text-decoration: underline;
 }

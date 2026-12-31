@@ -104,6 +104,9 @@ body {
   const thNameEl = $('thName');
   const thSitesEl = $('thSites');
   const thUpdatedEl = $('thUpdated');
+  const thVerEl = $('thVer');
+  const thSizeEl = $('thSize');
+  const thEnabledEl = $('thEnabled');
   const emSaveBtn = $('emSave');
   const emUndoBtn = $('emUndo');
   const emRedoBtn = $('emRedo');
@@ -149,6 +152,7 @@ body {
   const prefTabSize = $('prefTabSize');
   const prefWrap = $('prefWrap');
   const prefAutocomplete = $('prefAutocomplete');
+  const prefConfigMode = $('prefConfigMode');
   const mcpCodeInput = $('mcpCode');
   const mcpConnectBtn = $('mcpConnect');
   const mcpDisconnectBtn = $('mcpDisconnect');
@@ -218,7 +222,8 @@ body {
     fontSize: '13',
     tabSize: '2',
     wrap: false,
-    autocomplete: true
+    autocomplete: true,
+    configMode: 'avanzado'
   };
   try {
     const storedTheme = localStorage.getItem('sd-theme');
@@ -227,6 +232,8 @@ body {
     prefs.tabSize = localStorage.getItem('sd-tab') || '2';
     prefs.wrap = localStorage.getItem('sd-wrap') === '1';
     prefs.autocomplete = localStorage.getItem('sd-autocomplete') !== '0';
+    const storedMode = localStorage.getItem('sd-config-mode');
+    prefs.configMode = storedMode === 'novato' || storedMode === 'principiante' || storedMode === 'avanzado' ? storedMode : 'avanzado';
   } catch (_) {
     /* noop */
   }
@@ -371,6 +378,24 @@ body {
       /* noop */
     }
     applyEditorPrefs();
+  }
+
+  function applyConfigMode() {
+    const mode = prefs.configMode === 'novato' || prefs.configMode === 'principiante' ? prefs.configMode : 'avanzado';
+    const view = document.getElementById('viewSettings');
+    if (view) view.dataset.mode = mode;
+    if (prefConfigMode) prefConfigMode.value = mode;
+  }
+
+  function cmpVersion(a, b) {
+    const pa = String(a || '0').split(/[^0-9]+/).filter(Boolean).map(Number);
+    const pb = String(b || '0').split(/[^0-9]+/).filter(Boolean).map(Number);
+    const n = Math.max(pa.length, pb.length);
+    for (let i = 0; i < n; i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d) return d;
+    }
+    return String(a || '').localeCompare(String(b || ''));
   }
 
   // ---------------------------------------------------------------------------
@@ -644,6 +669,8 @@ body {
     if (sort === 'updated') list.sort((a, b) => ((b.updatedAt || 0) - (a.updatedAt || 0)) * sortDir || byName(a, b));
     else if (sort === 'enabled') list.sort((a, b) => (Number(!!b.enabled) - Number(!!a.enabled)) * sortDir || byName(a, b));
     else if (sort === 'sites') list.sort((a, b) => (siteCount(a) - siteCount(b)) * sortDir || byName(a, b));
+    else if (sort === 'version') list.sort((a, b) => cmpVersion(a.version, b.version) * sortDir || byName(a, b));
+    else if (sort === 'size') list.sort((a, b) => ((Number(a.size) || 0) - (Number(b.size) || 0)) * sortDir || byName(a, b));
     else list.sort((a, b) => byName(a, b) * sortDir);
     return list;
   }
@@ -656,7 +683,10 @@ body {
       selectAllEl.indeterminate = selCount > 0 && selCount < visible.length;
     }
     const arrows = [
+      [thEnabledEl, 'enabled'],
       [thNameEl, 'name'],
+      [thVerEl, 'version'],
+      [thSizeEl, 'size'],
       [thSitesEl, 'sites'],
       [thUpdatedEl, 'updated']
     ];
@@ -1036,10 +1066,21 @@ body {
     sidebarEmptyEl.hidden = scripts.length > 0;
     if (!scripts.length) {
       sidebarEmptyEl.textContent = '';
-      const p = document.createElement('p');
-      p.style.margin = '0 0 8px';
-      p.textContent = 'Aún no hay scripts instalados. Crea uno nuevo, importa un archivo o instálalo desde una URL.';
-      sidebarEmptyEl.append(p);
+      const r1 = document.createElement('div');
+      r1.className = 'empty-row';
+      r1.textContent = 'No hay ningún script instalado';
+      const r2 = document.createElement('div');
+      r2.className = 'empty-row';
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'link-btn';
+      link.textContent = 'Obtener algunos scripts…';
+      link.addEventListener('click', () => {
+        showView('utilities');
+        if (urlBoxEl) urlBoxEl.hidden = false;
+      });
+      r2.append(link);
+      sidebarEmptyEl.append(r1, r2);
     }
     const list = filteredScripts();
     if (scripts.length && !list.length) {
@@ -2144,6 +2185,7 @@ body {
       mcpStatusEl.textContent = mcp.connected ? 'Conectado (puerto ' + mcp.port + ')' : 'Desconectado' + (mcp.lastError ? ' · ' + mcp.lastError : '');
     }
     applyManagedSettingLocks();
+    applyConfigMode();
   }
 
   async function saveGlobalSettings() {
@@ -2259,7 +2301,7 @@ body {
     }
     renderList();
   }
-  for (const [el, key] of [[thNameEl, 'name'], [thSitesEl, 'sites'], [thUpdatedEl, 'updated']]) {
+  for (const [el, key] of [[thEnabledEl, 'enabled'], [thNameEl, 'name'], [thVerEl, 'version'], [thSizeEl, 'size'], [thSitesEl, 'sites'], [thUpdatedEl, 'updated']]) {
     if (el) el.addEventListener('click', () => sortByHeader(key));
   }
   if (selectAllEl) {
@@ -2544,6 +2586,17 @@ body {
   });
 
   prefTheme.addEventListener('change', () => applyTheme(prefTheme.value));
+  if (prefConfigMode) {
+    prefConfigMode.addEventListener('change', () => {
+      prefs.configMode = prefConfigMode.value === 'novato' || prefConfigMode.value === 'principiante' ? prefConfigMode.value : 'avanzado';
+      try {
+        localStorage.setItem('sd-config-mode', prefs.configMode);
+      } catch (_) {
+        /* noop */
+      }
+      applyConfigMode();
+    });
+  }
   prefFontSize.addEventListener('change', () => savePref('fontSize', prefFontSize.value));
   prefTabSize.addEventListener('change', () => savePref('tabSize', prefTabSize.value));
   prefWrap.addEventListener('change', () => savePref('wrap', prefWrap.checked));
@@ -2597,5 +2650,14 @@ body {
       }
     }
     await refreshState();
+    applyConfigMode();
+    try {
+      const params = new URLSearchParams(location.search);
+      const view = params.get('view');
+      if (view && ['installed', 'settings', 'utilities', 'about'].indexOf(view) !== -1) showView(view);
+      if (params.get('action') === 'new') newDraft(defaultTemplate(), 'javascript');
+    } catch (_) {
+      /* noop */
+    }
   })();
 })();

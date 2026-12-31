@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.14
+# Bloodmonkey 2.15
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,15 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.15: más UI/UX de Tampermonkey (orden por más columnas, modo de configuración, menú del popup y orejas de pestaña)
+
+- **Tabla**: cabeceras ordenables también para **Habilitado**, **Versión** (comparación numérica real: 1.2.0 < 1.10.0 < 2.0.0) y **Tamaño**, con flechas ▴/▾; nuevas opciones «Versión» y «Tamaño» en el selector de orden.
+- **Modo de configuración** (como Tampermonkey): selector **Novato / Principiante / Avanzado** en *Configuración → General* (persistido en `sd-config-mode` y aplicado al recargar). En Novato/Principiante se ocultan las secciones avanzadas (Integración MCP, Sincronización WebDAV y plantilla); en Avanzado se ve todo (por defecto Avanzado para no esconder funciones).
+- **Pestañas**: orejas curvas `::before`/`::after` en la pestaña activa, como las pestañas de Tampermonkey.
+- **Estado vacío**: filas centradas «No hay ningún script instalado» y enlace «Obtener algunos scripts…» (abre Utilidades con el cuadro de URL), como TM.
+- **Popup**: **menú rápido estilo Tampermonkey** debajo de la lista con filas de 33px e iconos: *Buscar actualizaciones de usuarioscripts* (muestra el resultado en el pie), *Crear un nuevo script…* (`manager.html?action=new`, abre el editor en borrador), *Utilidades ›* (`?view=utilities`), *Panel de control* y *Ayuda* (`?view=about`). El Studio lee `?view=` y `?action=new` al arrancar.
+- Pruebas: `validate.mjs` **356**; nueva UI 2.15 **21/21**; UI 2.12 (22/22), UI 2.13 (14/14) y regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37) en verde.
 
 ## Bloodmonkey 2.14: filas compactas y detalles finales de la UI de Tampermonkey
 

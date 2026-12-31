@@ -78,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.14.0', 'versión del manifest = 2.14.0');
+check(manifest.version === '2.15.0', 'versión del manifest = 2.15.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -424,6 +424,12 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   check(contains(read('manager.html'), 'id="filterBar" class="list-toolbar" hidden') && contains(read('manager.html'), 'th-funnel') && contains(manager, 'bar.hidden = !bar.hidden') && contains(mgrCss2, '.th-funnel .funnel-btn'), 'embudo en la cabecera de la tabla que despliega la barra de filtro/búsqueda (como Tampermonkey)');
   check(contains(mgrCss2, '.script-item .script-desc,') && contains(mgrCss2, '.script-item .script-meta,') && contains(mgrCss2, '.script-item .chip {\n  display: none;') && contains(manager, 'li.title = tipParts.join') && contains(manager, "addFeat('CTX'") && contains(manager, "addFeat('GES'"), 'filas compactas de una línea como Tampermonkey: descripción/metadatos en tooltip y estados en la columna Funciones (CTX/BODY/GES/↑)');
   check(contains(read('popup.css'), '.script .script-desc,') && contains(read('popup.css'), '.script .script-chips {\n  display: none;'), 'popup con filas compactas de estilo menú de Tampermonkey');
+  check(contains(manager, 'cmpVersion') && contains(manager, "sort === 'version'") && contains(manager, "sort === 'size'") && contains(read('manager.html'), 'id="thVer"') && contains(read('manager.html'), 'id="thSize"') && contains(read('manager.html'), 'id="thEnabled"') && contains(read('manager.html'), 'value="version"') && contains(read('manager.html'), 'value="size"'), 'UX estilo Tampermonkey: columnas Habilitado/Versión/Tamaño ordenables con flechas ▴▾');
+  check(contains(manager, 'applyConfigMode') && contains(manager, 'sd-config-mode') && contains(read('manager.html'), 'id="prefConfigMode"') && contains(read('manager.html'), 'value="novato"') && contains(read('manager.html'), 'value="avanzado"') && contains(read('manager.html'), 'adv-only') && contains(read('manager.css'), "#viewSettings[data-mode='novato'] .adv-only"), 'Modo de configuración (Novato / Principiante / Avanzado) como Tampermonkey: oculta MCP/WebDAV/plantilla en modos básicos');
+  const popHtml = read('popup.html');
+  const popJs = read('popup.js');
+  check(contains(popHtml, 'id="pmUpdates"') && contains(popHtml, 'id="pmNew"') && contains(popHtml, 'id="pmUtils"') && contains(popHtml, 'id="pmDashboard"') && contains(popHtml, 'id="pmHelp"') && contains(popJs, 'openManagerPage') && contains(popJs, "openManagerPage('action=new')") && contains(popJs, "openManagerPage('view=utilities')") && contains(read('manager.html'), 'id="navUtilities"'), 'popup estilo Tampermonkey: menú rápido (buscar actualizaciones, crear script, Utilidades, Panel de control, Ayuda) que abre el Studio en la vista correspondiente');
+  check(contains(manager, "No hay ningún script instalado") && contains(manager, 'Obtener algunos scripts…') && contains(manager, 'link-btn') && contains(read('manager.css'), '.tm-tab.is-active::before') && contains(read('manager.css'), '.link-btn'), 'estado vacío centrado y orejas curvas de la pestaña activa como Tampermonkey');
   check(contains(popCss, 'estética del popup clásico de Tampermonkey 5') && contains(popCss, 'prefers-color-scheme: dark') && contains(read('install.css'), 'estética de Tampermonkey 5') && contains(manager, 'patrón'), 'popup y página de instalación con estética de Tampermonkey 5');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
   check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "html[data-theme='dark']"), 'manager.js/css: tema claro/oscuro conmutables');

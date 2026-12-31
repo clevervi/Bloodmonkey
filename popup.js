@@ -502,7 +502,46 @@
     window.close();
   }
 
+  function openManagerPage(query) {
+    try {
+      const url = chrome.runtime.getURL('manager.html') + (query ? '?' + query : '');
+      chrome.tabs.create({ url }).catch(() => {});
+    } catch (_) {
+      /* noop */
+    }
+    window.close();
+  }
+
   openManagerBtn.addEventListener('click', openManager);
+
+  // Menú rápido del popup (estilo Tampermonkey)
+  const pmUpdates = document.getElementById('pmUpdates');
+  if (pmUpdates) {
+    pmUpdates.addEventListener('click', async () => {
+      setHint('Buscando actualizaciones…');
+      let res = null;
+      try {
+        res = await chrome.runtime.sendMessage({ type: 'SD_CHECK_UPDATES', manual: true });
+      } catch (e) {
+        res = { ok: false, error: String((e && e.message) || e) };
+      }
+      if (res && res.ok) {
+        const list = Array.isArray(res.updates) ? res.updates : [];
+        setHint(list.length ? 'Hay ' + list.length + ' actualización(es) disponibles en el Studio' : 'No hay actualizaciones nuevas');
+      } else {
+        setHint('No se pudo buscar actualizaciones: ' + ((res && res.error) || 'error'));
+      }
+    });
+  }
+  const pmNew = document.getElementById('pmNew');
+  if (pmNew) pmNew.addEventListener('click', () => openManagerPage('action=new'));
+  const pmUtils = document.getElementById('pmUtils');
+  if (pmUtils) pmUtils.addEventListener('click', () => openManagerPage('view=utilities'));
+  const pmDashboard = document.getElementById('pmDashboard');
+  if (pmDashboard) pmDashboard.addEventListener('click', () => openManagerPage(''));
+  const pmHelp = document.getElementById('pmHelp');
+  if (pmHelp) pmHelp.addEventListener('click', () => openManagerPage('view=about'));
+
 
   reloadBtn.addEventListener('click', async () => {
     if (currentTabId === null) return;
