@@ -608,6 +608,72 @@
     }
   });
 
+  // Idioma (i18n) del popup: traducciones en el núcleo Blood (OP_I18N); la clave es el texto original en español.
+  function popupLang() {
+    let p = 'es';
+    try {
+      p = localStorage.getItem('sd-lang') || 'es';
+    } catch (_) {
+      p = 'es';
+    }
+    if (p === 'en' || p === 'es') return p;
+    try {
+      return String(navigator.language || 'es').toLowerCase().indexOf('es') === 0 ? 'es' : 'en';
+    } catch (_) {
+      return 'es';
+    }
+  }
+
+  function applyPopupI18n() {
+    const lang = popupLang();
+    try {
+      document.documentElement.lang = lang;
+    } catch (_) {
+      /* noop */
+    }
+    if (!document.body) return;
+    const tr = (s) => {
+      if (!s || lang !== 'en') return s;
+      if (Core && typeof Core.translate === 'function') {
+        try {
+          const o = Core.translate(lang, s);
+          if (o) return o;
+        } catch (_) {
+          /* respaldo */
+        }
+      }
+      return s;
+    };
+    const skip = (el) => !!(el && el.closest && el.closest('#list, #prompts, #footerStatus, #footerHint, #tabInfo, #subtitle, #apiBanner'));
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const pe = node.parentElement;
+      if (!pe || skip(pe)) continue;
+      const tag = pe.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') continue;
+      const raw = node.nodeValue || '';
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (node.__sdI18nSrc === undefined) node.__sdI18nSrc = trimmed;
+      const out = tr(node.__sdI18nSrc);
+      const want = raw.replace(trimmed, () => out);
+      if (node.nodeValue !== want) node.nodeValue = want;
+    }
+    for (const el of document.querySelectorAll('[placeholder], [title], [aria-label]')) {
+      if (skip(el)) continue;
+      for (const attr of ['placeholder', 'title', 'aria-label']) {
+        const v = el.getAttribute(attr);
+        if (!v) continue;
+        const key = '__sdI18n_' + attr;
+        if (el[key] === undefined) el[key] = v;
+        const out = tr(el[key]);
+        if (out !== v) el.setAttribute(attr, out);
+      }
+    }
+  }
+
   (async () => {
     if (Core) {
       try {
@@ -629,5 +695,6 @@
       currentUrl = '';
     }
     await loadState();
+    applyPopupI18n();
   })();
 })();

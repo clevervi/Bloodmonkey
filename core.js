@@ -29,6 +29,7 @@
     FILTER_SORT: 18,
     ROW_INFO: 19,
     SITES: 23,
+    I18N: 24,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -497,6 +498,25 @@
     }
   }
 
+  // --- Traducciones de la interfaz (núcleo Blood 2.7+): la clave es el texto original en español ---
+  var i18nCache = {};
+
+  function translate(lang, text) {
+    var l = String(lang == null ? 'es' : lang).toLowerCase();
+    var s = String(text == null ? '' : text);
+    if (!s || l !== 'en') return s;
+    var ck = l + '\x1f' + s;
+    if (Object.prototype.hasOwnProperty.call(i18nCache, ck)) return i18nCache[ck];
+    var out = s;
+    if (ex) {
+      var raw = call(OP.I18N, l + '\x1f' + s);
+      if (raw !== null && raw !== '') out = raw;
+    }
+    if (Object.keys(i18nCache).length > 4000) i18nCache = {};
+    i18nCache[ck] = out;
+    return out;
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -673,6 +693,7 @@
     filterSort: filterSort,
     rowInfo: rowInfo,
     parseSites: parseSites,
+    translate: translate,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

@@ -492,3 +492,10 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **Blood 2.6.0**: nuevo `blood/sites.blood` con `OP_SITES` (23) → `Core.parseSites(patterns)` (comodines, subdominios, puertos, `<all_urls>`, regex con dominio, deduplicación sin `www.`), con respaldo JS en `core.js`.
 - **Studio**: `siteListFor` delega en Blood con caché por script (columna Sitios, avatares y conteo); `renderList()` omite la reconstrucción del DOM cuando la firma de filas no cambia; Ctrl+K no cierra el editor si hay un script abierto.
 - Pruebas: Blood 51/51; `validate.mjs` 370; UI 2.19 (19, con `parseSites`, Sitios desde Blood, ahorro de repintados y Ctrl+K en edición); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15 y UI 2.16 en verde.
+
+
+## Actualización 2.21.0 — i18n en Blood 2.7.0 (Español / English / Automático)
+
+- **Blood 2.7.0**: nuevo `blood/i18n.blood` con `OP_I18N` (24) → `Core.translate(lang, text)` (172 entradas es→en, caché en `core.js`, caída al texto original).
+- **Studio**: selector «Idioma:» (`#prefLang`) en Configuración → General (Español por defecto, English, Automático); `applyI18n()` traduce nodos de texto y atributos de las zonas estáticas recordando el original, y `tr()` se usa en los textos dinámicos (estado vacío, Detalles, almacenamiento GM, metadatos). El popup aplica el mismo idioma (`applyPopupI18n`).
+- Pruebas: Blood 52/52; `validate.mjs` 371; nueva UI 2.21 (16); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16 y UI 2.19 en verde.

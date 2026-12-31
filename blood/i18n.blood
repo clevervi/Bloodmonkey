@@ -1,0 +1,550 @@
+namespace scriptdeck;
+
+// Traducciones de la interfaz (i18n) en el núcleo Blood: la clave es el texto original en español.
+// OP_I18N (24): entrada "idioma\x1ftexto" -> texto traducido (para "es" o idiomas sin catálogo devuelve el texto).
+
+pub fn translate_text(input: str) -> str {
+    let .Some(sep) = find_byte(input, 0x1f, 0) else { return input.clone() }
+    let lang = lower_ascii(trim_str(input[0..sep]))
+    let text = input[sep + 1..input.len()]
+    if lang != "en" {
+        return own(text)
+    }
+    let hit = en_lookup(text)
+    if hit.len() > 0 {
+        return hit
+    }
+    own(text)
+}
+
+fn en_lookup(s: str) -> str {
+    if s == "Userscripts instalados" {
+        return "Installed userscripts".clone()
+    }
+    if s == "Configuración" {
+        return "Settings".clone()
+    }
+    if s == "Utilidades" {
+        return "Utilities".clone()
+    }
+    if s == "Ayuda" {
+        return "Help".clone()
+    }
+    if s == "Nombre (A–Z)" {
+        return "Name (A–Z)".clone()
+    }
+    if s == "Última modificación" {
+        return "Last modified".clone()
+    }
+    if s == "Activados primero" {
+        return "Enabled first".clone()
+    }
+    if s == "Número de sitios" {
+        return "Number of sites".clone()
+    }
+    if s == "Más ejecutados" {
+        return "Most executed".clone()
+    }
+    if s == "Versión" {
+        return "Version".clone()
+    }
+    if s == "Tamaño" {
+        return "Size".clone()
+    }
+    if s == "Todos" {
+        return "All".clone()
+    }
+    if s == "Activados" {
+        return "Enabled".clone()
+    }
+    if s == "Desactivados" {
+        return "Disabled".clone()
+    }
+    if s == "Con actualización" {
+        return "With update".clone()
+    }
+    if s == "Todas las etiquetas" {
+        return "All tags".clone()
+    }
+    if s == "Buscar scripts… (Ctrl+K)" {
+        return "Search scripts… (Ctrl+K)".clone()
+    }
+    if s == "Importar archivos…" {
+        return "Import files…".clone()
+    }
+    if s == "Habilitado" {
+        return "Enabled".clone()
+    }
+    if s == "Nombre" {
+        return "Name".clone()
+    }
+    if s == "Sitios" {
+        return "Sites".clone()
+    }
+    if s == "Funciones" {
+        return "Features".clone()
+    }
+    if s == "Página de inicio" {
+        return "Homepage".clone()
+    }
+    if s == "Última actualización" {
+        return "Last updated".clone()
+    }
+    if s == "Acciones" {
+        return "Actions".clone()
+    }
+    if s == "Aplicar esto a todos los scripts seleccionados:" {
+        return "Apply this to all selected scripts:".clone()
+    }
+    if s == "Habilitar" {
+        return "Enable".clone()
+    }
+    if s == "Deshabilitar" {
+        return "Disable".clone()
+    }
+    if s == "Exportar" {
+        return "Export".clone()
+    }
+    if s == "Eliminar" {
+        return "Delete".clone()
+    }
+    if s == "Aplicar" {
+        return "Apply".clone()
+    }
+    if s == "Editor" {
+        return "Editor".clone()
+    }
+    if s == "Archivo" {
+        return "File".clone()
+    }
+    if s == "Editar" {
+        return "Edit".clone()
+    }
+    if s == "Selección" {
+        return "Selection".clone()
+    }
+    if s == "Buscar" {
+        return "Search".clone()
+    }
+    if s == "Ir a" {
+        return "Go to".clone()
+    }
+    if s == "Desarrollador" {
+        return "Developer".clone()
+    }
+    if s == "Guardar" {
+        return "Save".clone()
+    }
+    if s == "Descartar cambios" {
+        return "Discard changes".clone()
+    }
+    if s == "Exportar…" {
+        return "Export…".clone()
+    }
+    if s == "Cerrar" {
+        return "Close".clone()
+    }
+    if s == "Deshacer" {
+        return "Undo".clone()
+    }
+    if s == "Rehacer" {
+        return "Redo".clone()
+    }
+    if s == "Cortar" {
+        return "Cut".clone()
+    }
+    if s == "Copiar" {
+        return "Copy".clone()
+    }
+    if s == "Pegar" {
+        return "Paste".clone()
+    }
+    if s == "Seleccionar todo" {
+        return "Select all".clone()
+    }
+    if s == "Alternar comentario" {
+        return "Toggle comment".clone()
+    }
+    if s == "Seleccionar línea" {
+        return "Select line".clone()
+    }
+    if s == "Comentar selección" {
+        return "Comment selection".clone()
+    }
+    if s == "Buscar…" {
+        return "Find…".clone()
+    }
+    if s == "Buscar siguiente" {
+        return "Find next".clone()
+    }
+    if s == "Buscar anterior" {
+        return "Find previous".clone()
+    }
+    if s == "Reemplazar…" {
+        return "Replace…".clone()
+    }
+    if s == "Ir a línea…" {
+        return "Go to line…".clone()
+    }
+    if s == "Ir al principio" {
+        return "Go to start".clone()
+    }
+    if s == "Ir al final" {
+        return "Go to end".clone()
+    }
+    if s == "Aumentar sangría" {
+        return "Indent more".clone()
+    }
+    if s == "Reducir sangría" {
+        return "Indent less".clone()
+    }
+    if s == "Mover línea arriba" {
+        return "Move line up".clone()
+    }
+    if s == "Mover línea abajo" {
+        return "Move line down".clone()
+    }
+    if s == "Eliminar línea" {
+        return "Delete line".clone()
+    }
+    if s == "Unir líneas" {
+        return "Join lines".clone()
+    }
+    if s == "Auto-indentar" {
+        return "Auto-indent".clone()
+    }
+    if s == "Detalles" {
+        return "Details".clone()
+    }
+    if s == "General" {
+        return "General".clone()
+    }
+    if s == "Ejecutar en:" {
+        return "Run at:".clone()
+    }
+    if s == "Lenguaje:" {
+        return "Language:".clone()
+    }
+    if s == "Predeterminado" {
+        return "Default".clone()
+    }
+    if s == "Página (MAIN)" {
+        return "Page (MAIN)".clone()
+    }
+    if s == "Aislado" {
+        return "Isolated".clone()
+    }
+    if s == "Automático" {
+        return "Automatic".clone()
+    }
+    if s == "Buscar actualizaciones" {
+        return "Check for updates".clone()
+    }
+    if s == "Etiquetas de script" {
+        return "Script tags".clone()
+    }
+    if s == "Etiquetas:" {
+        return "Tags:".clone()
+    }
+    if s == "Guardar etiquetas" {
+        return "Save tags".clone()
+    }
+    if s == "Almacenamiento GM" {
+        return "GM storage".clone()
+    }
+    if s == "Metadatos de la cabecera" {
+        return "Header metadata".clone()
+    }
+    if s == "Tamaño:" {
+        return "Size:".clone()
+    }
+    if s == "Última actualización:" {
+        return "Last updated:".clone()
+    }
+    if s == "UUID:" {
+        return "UUID:".clone()
+    }
+    if s == "Ejecuciones:" {
+        return "Executions:".clone()
+    }
+    if s == "Origen:" {
+        return "Source:".clone()
+    }
+    if s == "Aviso:" {
+        return "Warning:".clone()
+    }
+    if s == "Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página; también se incluyen en Exportar/WebDAV. Para editar o borrar una clave hace falta tener abierta una pestaña del sitio del script." {
+        return "No GM data synced yet. It updates automatically when the script runs on a page; it is also included in Export/WebDAV. To edit or delete a key an open tab of the script's site is required.".clone()
+    }
+    if s == "Modo de configuración:" {
+        return "Configuration mode:".clone()
+    }
+    if s == "Novato" {
+        return "Beginner".clone()
+    }
+    if s == "Principiante" {
+        return "Intermediate".clone()
+    }
+    if s == "Avanzado" {
+        return "Advanced".clone()
+    }
+    if s == "Idioma:" {
+        return "Language:".clone()
+    }
+    if s == "Español" {
+        return "Español".clone()
+    }
+    if s == "English" {
+        return "English".clone()
+    }
+    if s == "Automático (navegador)" {
+        return "Browser Default".clone()
+    }
+    if s == "Recargar pestañas automáticamente al activar o desactivar un script" {
+        return "Reload tabs automatically when enabling or disabling a script".clone()
+    }
+    if s == "Detectar URLs de userscript (.user.js/.ts/.css/.scss) y abrir la página de instalación" {
+        return "Detect userscript URLs (.user.js/.ts/.css/.scss) and open the installation page".clone()
+    }
+    if s == "Al eliminar un script:" {
+        return "When deleting a script:".clone()
+    }
+    if s == "Papelera (se puede restaurar)" {
+        return "Trash (can be restored)".clone()
+    }
+    if s == "Eliminar permanentemente" {
+        return "Delete permanently".clone()
+    }
+    if s == "Apariencia" {
+        return "Appearance".clone()
+    }
+    if s == "Diseño:" {
+        return "Theme:".clone()
+    }
+    if s == "Automático (sistema)" {
+        return "Automatic (system)".clone()
+    }
+    if s == "Claro (clásico)" {
+        return "Light (classic)".clone()
+    }
+    if s == "Oscuro" {
+        return "Dark".clone()
+    }
+    if s == "Tamaño de fuente del editor:" {
+        return "Editor font size:".clone()
+    }
+    if s == "Tabulación:" {
+        return "Indentation:".clone()
+    }
+    if s == "2 espacios" {
+        return "2 spaces".clone()
+    }
+    if s == "4 espacios" {
+        return "4 spaces".clone()
+    }
+    if s == "Ajustar líneas largas (word wrap)" {
+        return "Wrap long lines (word wrap)".clone()
+    }
+    if s == "Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)" {
+        return "Autocomplete for @ directives and GM APIs (Ctrl+Space)".clone()
+    }
+    if s == "Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada):" {
+        return "Template for «+ New script» (optional; if empty the built-in JavaScript template is used):".clone()
+    }
+    if s == "Guardar plantilla" {
+        return "Save template".clone()
+    }
+    if s == "Etiquetas" {
+        return "Tags".clone()
+    }
+    if s == "Etiquetas del sistema:" {
+        return "System tags:".clone()
+    }
+    if s == "Nueva etiqueta:" {
+        return "New tag:".clone()
+    }
+    if s == "Añadir" {
+        return "Add".clone()
+    }
+    if s == "Actualización de Userscript" {
+        return "Script Update".clone()
+    }
+    if s == "Intervalo de verificación:" {
+        return "Check interval:".clone()
+    }
+    if s == "Cada hora" {
+        return "Hourly".clone()
+    }
+    if s == "Cada 6 horas" {
+        return "Every 6 hours".clone()
+    }
+    if s == "Cada 12 horas" {
+        return "Every 12 hours".clone()
+    }
+    if s == "Cada Día" {
+        return "Daily".clone()
+    }
+    if s == "Cada semana" {
+        return "Weekly".clone()
+    }
+    if s == "Instalación automática" {
+        return "Automatic installation".clone()
+    }
+    if s == "Intervalo de comprobación (horas):" {
+        return "Check interval (hours):".clone()
+    }
+    if s == "Seguridad" {
+        return "Security".clone()
+    }
+    if s == "Lista negra de dominios (uno por línea o separados por comas; ningún userscript se ejecuta en ellos):" {
+        return "Domain blacklist (one per line or comma separated; no userscript runs on them):".clone()
+    }
+    if s == "Integración MCP" {
+        return "MCP integration".clone()
+    }
+    if s == "Código de conexión:" {
+        return "Connection code:".clone()
+    }
+    if s == "Conectar" {
+        return "Connect".clone()
+    }
+    if s == "Desconectar" {
+        return "Disconnect".clone()
+    }
+    if s == "Desconectado" {
+        return "Disconnected".clone()
+    }
+    if s == "Sincronización WebDAV" {
+        return "WebDAV sync".clone()
+    }
+    if s == "URL del archivo WebDAV:" {
+        return "WebDAV file URL:".clone()
+    }
+    if s == "Usuario:" {
+        return "User name:".clone()
+    }
+    if s == "Contraseña / token:" {
+        return "Password / token:".clone()
+    }
+    if s == "Subir ahora" {
+        return "Upload now".clone()
+    }
+    if s == "Descargar y fusionar" {
+        return "Download and merge".clone()
+    }
+    if s == "Incluir almacenamiento de scripts" {
+        return "Include script storage".clone()
+    }
+    if s == "Incluir configuración de Tampermonkey" {
+        return "Include Tampermonkey settings".clone()
+    }
+    if s == "Incluir recursos de scripts externos" {
+        return "Include external script resources".clone()
+    }
+    if s == "Nube" {
+        return "Cloud".clone()
+    }
+    if s == "Tipo:" {
+        return "Type:".clone()
+    }
+    if s == "WebDAV (Nextcloud, OwnCloud…)" {
+        return "WebDAV (Nextcloud, OwnCloud…)".clone()
+    }
+    if s == "Google Drive (no disponible)" {
+        return "Google Drive (not available)".clone()
+    }
+    if s == "Dropbox (no disponible)" {
+        return "Dropbox (not available)".clone()
+    }
+    if s == "OneDrive (no disponible)" {
+        return "OneDrive (not available)".clone()
+    }
+    if s == "Mostrar copias de seguridad" {
+        return "Show backups".clone()
+    }
+    if s == "Revocar token de acceso" {
+        return "Revoke access token".clone()
+    }
+    if s == "Importar desde archivo" {
+        return "Import from file".clone()
+    }
+    if s == "Copia de seguridad (.json):" {
+        return "Backup file (.json):".clone()
+    }
+    if s == "Userscripts (.js, .ts, .css, .scss):" {
+        return "Userscripts (.js, .ts, .css, .scss):".clone()
+    }
+    if s == "Zip" {
+        return "Zip".clone()
+    }
+    if s == "Importar desde URL" {
+        return "Import from URL".clone()
+    }
+    if s == "Instalar" {
+        return "Install".clone()
+    }
+    if s == "Cancelar" {
+        return "Cancel".clone()
+    }
+    if s == "Userscripts" {
+        return "Userscripts".clone()
+    }
+    if s == "Nuevo userscript" {
+        return "New userscript".clone()
+    }
+    if s == "Buscar actualizaciones ahora" {
+        return "Check for updates now".clone()
+    }
+    if s == "Abrir página de extensiones" {
+        return "Open extensions page".clone()
+    }
+    if s == "Papelera" {
+        return "Trash".clone()
+    }
+    if s == "Los scripts eliminados se guardan aquí si el modo de papelera está activo." {
+        return "Deleted scripts are kept here if trash mode is enabled.".clone()
+    }
+    if s == "No hay ningún script instalado" {
+        return "No script is installed".clone()
+    }
+    if s == "Obtener algunos scripts…" {
+        return "Get some scripts…".clone()
+    }
+    if s == "Ningún script coincide con el filtro de búsqueda." {
+        return "No script matches the search filter.".clone()
+    }
+    if s == "Buscar actualizaciones de usuarioscripts" {
+        return "Search for userscript updates".clone()
+    }
+    if s == "Crear un nuevo script…" {
+        return "Create a new script…".clone()
+    }
+    if s == "Panel de control" {
+        return "Dashboard".clone()
+    }
+    if s == "Filtrar scripts" {
+        return "Filter scripts".clone()
+    }
+    if s == "Nuevo script" {
+        return "New script".clone()
+    }
+    if s == "Volver al editor" {
+        return "Back to the editor".clone()
+    }
+    if s == "Cerrar" {
+        return "Close".clone()
+    }
+    "".clone()
+}
+
+test "translate_text: español, inglés y textos desconocidos" {
+    let u = ctl(0x1f)
+    assert translate_text("es${u}Configuración") == "Configuración"
+    assert translate_text("en${u}Configuración") == "Settings"
+    assert translate_text("en${u}Userscripts instalados") == "Installed userscripts"
+    assert translate_text("en${u}Última actualización") == "Last updated"
+    assert translate_text("en${u}Modo de configuración:") == "Configuration mode:"
+    assert translate_text("en${u}Nombre de mi script") == "Nombre de mi script"
+    assert translate_text("en${u}") == ""
+    assert translate_text("sin separador") == "sin separador"
+}

@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.20
+# Tampermonkey (Bloodmonkey) 2.21
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,14 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.21: i18n (Idioma) en el núcleo Blood 2.7.0 — interfaz en español e inglés
+
+- **Núcleo Blood 2.7.0** (`wasm/core.wasm` recompilado, 52 tests): nuevo `blood/i18n.blood` con `OP_I18N` (24) → `Core.translate(lang, text)` (con caché en `core.js`). La clave es el texto original en español y el catálogo (172 entradas) traduce al inglés; si no hay traducción o el idioma es `es`, devuelve el texto tal cual.
+- **Selector «Idioma:» en Configuración → General** (como Tampermonkey): `Español` (por defecto), `English` y `Automático (navegador)`; se guarda en `localStorage` (`sd-lang`) y se aplica al instante sin recargar.
+- **Interfaz traducida**: pestañas (Installed userscripts / Settings / Utilities / Help), cabecera de la tabla (Enabled, Name, Version, Size, Sites, Features, Homepage, Last updated, Actions), barra de filtro y orden (All / Enabled / Disabled / With update, All tags, Most executed…), acciones masivas, Configuración (General, Appearance, Tags, Script Update, Security, MCP integration, WebDAV sync y sus etiquetas/opciones), Utilidades (General, Cloud, Import from file, Zip, File, Import from URL, Userscripts, Trash), editor (subpestañas Editor/Settings, menú File/Edit/Selection/Search/Go to/Developer y sus entradas, Configuración del script: Details/General/Script tags y filas Size/Last updated/Executions), estado vacío y **popup** (Enabled y menú rápido).
+- La traducción se aplica recorriendo los nodos de texto y atributos (`placeholder`, `title`, `aria-label`) de las zonas estáticas, recordando el texto original para poder volver a español; los textos dinámicos propios usan `tr()`. Los avisos toast y la burbuja de Tam siguen en español (pendiente de la próxima pasada de i18n).
+- Pruebas: `blood check` + **52** tests Blood; `validate.mjs` **371**; nueva UI 2.21 (**16**: cambio es→en en Studio/editor/ajustes/utilidades/popup, persistencia y vuelta a es); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20) y UI 2.19 (19) en verde.
 
 ## Bloodmonkey 2.20: sitios de cada script en Blood 2.6.0, menos repintados y revisión de la 2.19
 

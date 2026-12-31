@@ -157,6 +157,7 @@ body {
   const prefWrap = $('prefWrap');
   const prefAutocomplete = $('prefAutocomplete');
   const prefConfigMode = $('prefConfigMode');
+  const prefLang = $('prefLang');
   const sfBlacklist = $('sfBlacklist');
   const saveSecurityBtn = $('saveSecurityBtn');
   const systemTagsBox = $('systemTagsBox');
@@ -257,7 +258,8 @@ body {
     tabSize: '2',
     wrap: false,
     autocomplete: true,
-    configMode: 'novato'
+    configMode: 'novato',
+    lang: 'es'
   };
   try {
     const storedTheme = localStorage.getItem('sd-theme');
@@ -268,6 +270,8 @@ body {
     prefs.autocomplete = localStorage.getItem('sd-autocomplete') !== '0';
     const storedMode = localStorage.getItem('sd-config-mode');
     prefs.configMode = storedMode === 'novato' || storedMode === 'principiante' || storedMode === 'avanzado' ? storedMode : 'novato';
+    const storedLang = localStorage.getItem('sd-lang');
+    prefs.lang = storedLang === 'en' || storedLang === 'auto' || storedLang === 'es' ? storedLang : 'es';
   } catch (_) {
     /* noop */
   }
@@ -412,6 +416,85 @@ body {
       /* noop */
     }
     applyEditorPrefs();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Idioma (i18n): las traducciones viven en el núcleo Blood (OP_I18N, Blood 2.7+).
+  // La clave es el texto original en español; si no hay traducción se deja tal cual.
+  // ---------------------------------------------------------------------------
+  function currentLang() {
+    const p = prefs.lang || 'es';
+    if (p === 'en' || p === 'es') return p;
+    try {
+      const nav = String(navigator.language || 'es').toLowerCase();
+      return nav.indexOf('es') === 0 ? 'es' : 'en';
+    } catch (_) {
+      return 'es';
+    }
+  }
+
+  function tr(text) {
+    const s = String(text == null ? '' : text);
+    if (!s) return s;
+    const lang = currentLang();
+    if (lang !== 'en') return s;
+    if (Core && typeof Core.translate === 'function') {
+      try {
+        const out = Core.translate(lang, s);
+        if (out) return out;
+      } catch (_) {
+        /* respaldo: texto original */
+      }
+    }
+    return s;
+  }
+
+  // Contenedores con texto estático traducible y zonas dinámicas que nunca se tocan.
+  const I18N_ALLOW = '.top, .tm-tabs, #filterBar, #listHead, #bulkBar, .detail-tabs, .editor-menubar, #dtabSettings .tm-card, #viewSettings, #viewUtilities, #viewAbout';
+  const I18N_SKIP = '#editorTab, #emInfo, #countBadge, #subtitle, #systemTagsBox, #trashPanel, #updatesBar, #connectPrompts, #mcpStatus, #webdavStatus, #bulkStatus, #tamBot, .CodeMirror, .toast';
+
+  function applyI18n() {
+    const lang = currentLang();
+    try {
+      document.documentElement.lang = lang;
+    } catch (_) {
+      /* noop */
+    }
+    if (prefLang) prefLang.value = prefs.lang || 'es';
+    if (!document.body) return;
+    const skip = (el) => !!(el && el.closest && el.closest(I18N_SKIP));
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const pe = node.parentElement;
+      if (!pe || skip(pe)) continue;
+      if (!pe.closest(I18N_ALLOW)) continue;
+      const tag = pe.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'NOSCRIPT') continue;
+      const raw = node.nodeValue || '';
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (node.__sdI18nSrc === undefined) node.__sdI18nSrc = trimmed;
+      const src = node.__sdI18nSrc;
+      const out = tr(src);
+      const want = raw.replace(trimmed, () => out);
+      if (node.nodeValue !== want) node.nodeValue = want;
+    }
+    for (const root of document.querySelectorAll(I18N_ALLOW)) {
+      if (skip(root)) continue;
+      for (const el of root.querySelectorAll('[placeholder], [title], [aria-label]')) {
+        if (skip(el)) continue;
+        for (const attr of ['placeholder', 'title', 'aria-label']) {
+          const v = el.getAttribute(attr);
+          if (!v) continue;
+          const key = '__sdI18n_' + attr;
+          if (el[key] === undefined) el[key] = v;
+          const out = tr(el[key]);
+          if (out !== v) el.setAttribute(attr, out);
+        }
+      }
+    }
   }
 
   function applyConfigMode() {
@@ -730,7 +813,7 @@ body {
     filterTagSelect.textContent = '';
     const all = document.createElement('option');
     all.value = '';
-    all.textContent = 'Todas las etiquetas';
+    all.textContent = tr('Todas las etiquetas');
     filterTagSelect.append(all);
     for (const tg of tags) {
       const o = document.createElement('option');
@@ -1246,13 +1329,13 @@ body {
       sidebarEmptyEl.textContent = '';
       const r1 = document.createElement('div');
       r1.className = 'empty-row';
-      r1.textContent = 'No hay ningún script instalado';
+      r1.textContent = tr('No hay ningún script instalado');
       const r2 = document.createElement('div');
       r2.className = 'empty-row';
       const link = document.createElement('button');
       link.type = 'button';
       link.className = 'link-btn';
-      link.textContent = 'Obtener algunos scripts…';
+      link.textContent = tr('Obtener algunos scripts…');
       link.addEventListener('click', () => {
         showView('utilities');
         if (urlBoxEl) urlBoxEl.hidden = false;
@@ -1281,7 +1364,7 @@ body {
     if (scripts.length && !list.length) {
       const p = document.createElement('li');
       p.className = 'tm-list-empty';
-      p.textContent = 'Ningún script coincide con el filtro de búsqueda.';
+      p.textContent = tr('Ningún script coincide con el filtro de búsqueda.');
       scriptListEl.append(p);
       updateListChrome();
       return;
@@ -1797,7 +1880,7 @@ body {
     metaTableEl.textContent = '';
     if (!draft) return;
     const title = document.createElement('h3');
-    title.textContent = 'Metadatos de la cabecera';
+    title.textContent = tr('Metadatos de la cabecera');
     metaTableEl.append(title);
     const meta = parseDraftMeta() || {};
     const lang = resolvedLanguage();
@@ -1857,13 +1940,13 @@ body {
     const summary = draft.id ? scripts.find((x) => x.id === draft.id) : null;
     const st = draft.id ? stats[draft.id] : null;
     const rows = [
-      ['Tamaño:', summary ? fmtSize(summary.size) : '—'],
-      ['Última actualización:', summary && summary.updatedAt ? fmtDate(summary.updatedAt) : '—'],
-      ['UUID:', draft.id || '—'],
-      ['Ejecuciones:', st && st.runs ? String(st.runs) + ' · última: ' + fmtDate(st.lastRun) : '0 (aún no se ha ejecutado)']
+      [tr('Tamaño:'), summary ? fmtSize(summary.size) : '—'],
+      [tr('Última actualización:'), summary && summary.updatedAt ? fmtDate(summary.updatedAt) : '—'],
+      [tr('UUID:'), draft.id || '—'],
+      [tr('Ejecuciones:'), st && st.runs ? String(st.runs) + ' · última: ' + fmtDate(st.lastRun) : '0 (aún no se ha ejecutado)']
     ];
-    if (draft.sourceUrl) rows.push(['Origen:', draft.sourceUrl]);
-    if (summary && summary.localModified) rows.push(['Aviso:', '⚠ Modificado localmente: se sobrescribirá si aplicas una actualización.']);
+    if (draft.sourceUrl) rows.push([tr('Origen:'), draft.sourceUrl]);
+    if (summary && summary.localModified) rows.push([tr('Aviso:'), '⚠ Modificado localmente: se sobrescribirá si aplicas una actualización.']);
     for (const [k, v] of rows) {
       const row = document.createElement('div');
       row.className = 'sf-field info-row';
@@ -1948,15 +2031,14 @@ body {
     if (!gmStorageEl) return;
     gmStorageEl.textContent = '';
     const h = document.createElement('h3');
-    h.textContent = 'Almacenamiento GM';
+    h.textContent = tr('Almacenamiento GM');
     gmStorageEl.append(h);
     const info = document.createElement('div');
     info.className = 'muted small';
     const data = draft && draft.id && gmValues[draft.id] ? gmValues[draft.id] : {};
     const origins = Object.keys(data);
     if (!origins.length) {
-      info.textContent =
-        'Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página; también se incluyen en Exportar/WebDAV. Para editar o borrar una clave hace falta tener abierta una pestaña del sitio del script.';
+      info.textContent = tr('Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página; también se incluyen en Exportar/WebDAV. Para editar o borrar una clave hace falta tener abierta una pestaña del sitio del script.');
       gmStorageEl.append(info);
       return;
     }
@@ -2094,7 +2176,7 @@ body {
     if (emSaveBtn) emSaveBtn.disabled = isManaged;
     if (emInfoEl) emInfoEl.textContent = 'CodeMirror · ' + langText(lang);
     const metaNow = parseDraftMeta() || {};
-    editorNameEl.textContent = draft.name || metaNow.name || (draft.id ? 'Script' : 'Nuevo script');
+    editorNameEl.textContent = draft.name || metaNow.name || (draft.id ? 'Script' : tr('Nuevo script'));
     if (editorAuthorEl) editorAuthorEl.textContent = (draft.author || metaNow.author) ? 'by ' + (draft.author || metaNow.author) : '';
     renderEditorTab();
     worldSelect.disabled = isManaged || lang === 'css' || lang === 'scss';
@@ -3105,6 +3187,20 @@ body {
       applyConfigMode();
     });
   }
+  if (prefLang) {
+    prefLang.addEventListener('change', () => {
+      prefs.lang = prefLang.value === 'en' || prefLang.value === 'auto' ? prefLang.value : 'es';
+      try {
+        localStorage.setItem('sd-lang', prefs.lang);
+      } catch (_) {
+        /* noop */
+      }
+      applyI18n();
+      refreshState().then(() => {
+        if (draft) renderEditor();
+      });
+    });
+  }
   prefFontSize.addEventListener('change', () => savePref('fontSize', prefFontSize.value));
   prefTabSize.addEventListener('change', () => savePref('tabSize', prefTabSize.value));
   prefWrap.addEventListener('change', () => savePref('wrap', prefWrap.checked));
@@ -3346,7 +3442,9 @@ body {
         coreOn = false;
       }
     }
+    applyI18n();
     await refreshState();
+    applyI18n();
     applyConfigMode();
     try {
       const params = new URLSearchParams(location.search);
