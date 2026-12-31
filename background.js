@@ -334,17 +334,27 @@ async function verifySri(bytes, hashSpec) {
 // ---------------------------------------------------------------------------
 // Almacenamiento
 // ---------------------------------------------------------------------------
+// Cachés en memoria del service worker para rutas calientes (cada XHR, descarga, cookie o SD_GET_STATE):
+// evitan leer chrome.storage.local una y otra vez. Se mantienen al día con las escrituras propias y con
+// chrome.storage.onChanged (importaciones, otros contextos, pruebas...).
+let scriptsCache = null;
+let settingsCache = null;
+let connectGrantsCache = null;
+
 async function getScriptsMap() {
+  if (scriptsCache) return scriptsCache;
   try {
     const data = await chrome.storage.local.get(STORE_SCRIPTS);
     const map = data && data[STORE_SCRIPTS];
-    return map && typeof map === 'object' ? map : {};
+    scriptsCache = map && typeof map === 'object' ? map : {};
+    return scriptsCache;
   } catch (_) {
     return {};
   }
 }
 
 async function setScriptsMap(map) {
+  scriptsCache = map && typeof map === 'object' ? map : {};
   await chrome.storage.local.set({ [STORE_SCRIPTS]: map });
 }
 
@@ -358,15 +368,18 @@ async function getRuntime() {
 }
 
 async function getConnectGrants() {
+  if (connectGrantsCache) return connectGrantsCache;
   try {
     const data = await chrome.storage.local.get(STORE_CONNECT_GRANTS);
-    return data && data[STORE_CONNECT_GRANTS] && typeof data[STORE_CONNECT_GRANTS] === 'object' ? data[STORE_CONNECT_GRANTS] : {};
+    connectGrantsCache = data && data[STORE_CONNECT_GRANTS] && typeof data[STORE_CONNECT_GRANTS] === 'object' ? data[STORE_CONNECT_GRANTS] : {};
+    return connectGrantsCache;
   } catch (_) {
     return {};
   }
 }
 
 async function setConnectGrants(grants) {
+  connectGrantsCache = grants && typeof grants === 'object' ? grants : {};
   await chrome.storage.local.set({ [STORE_CONNECT_GRANTS]: grants });
 }
 
@@ -419,9 +432,11 @@ function applySettingsCache(st) {
 }
 
 async function getSettings() {
+  if (settingsCache) return settingsCache;
   try {
     const data = await chrome.storage.local.get(STORE_SETTINGS);
-    return applySettingsCache(Object.assign({}, DEFAULT_SETTINGS, data && data[STORE_SETTINGS] && typeof data[STORE_SETTINGS] === 'object' ? data[STORE_SETTINGS] : {}));
+    settingsCache = applySettingsCache(Object.assign({}, DEFAULT_SETTINGS, data && data[STORE_SETTINGS] && typeof data[STORE_SETTINGS] === 'object' ? data[STORE_SETTINGS] : {}));
+    return settingsCache;
   } catch (_) {
     return applySettingsCache(Object.assign({}, DEFAULT_SETTINGS));
   }
@@ -514,9 +529,13 @@ async function saveSettingsNow(patch) {
     }
   }
   applySettingsCache(next);
+  settingsCache = next;
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
-  setupUpdateAlarm(next).catch(() => {});
-  scheduleMenuRebuild();
+  if (cur.updateIntervalHours !== next.updateIntervalHours) setupUpdateAlarm(next).catch(() => {});
+  // El menú contextual solo depende de sus 3 casillas: no se reconstruye en cada guardado de ajustes.
+  if (cur.contextMenuEnabled !== next.contextMenuEnabled || cur.contextMenuScripts !== next.contextMenuScripts || cur.contextMenuCommands !== next.contextMenuCommands) {
+    scheduleMenuRebuild();
+  }
   return next;
 }
 
@@ -1358,6 +1377,15 @@ function buildCode(s, shims, handlerVersion, pageGate) {
 // Sincronización: storage -> chrome.userScripts (+ bridge fijo para MAIN)
 // ---------------------------------------------------------------------------
 let syncInFlight = null;
+let lastRuntime = null;
+let lastBridgeSig = '';
+let lastMenuSig = '';
+let worldConfigured = false;
+let knownRegIds = null; // Set de ids 'sd-*' registrados actualmente (null = hay que reconciliar con chrome.userScripts.getScripts)
+const lastRegSigs = new Map(); // id de registro -> firma del último registro correcto (registro incremental)
+// Última sincronización (diagnóstico de rendimiento y pruebas): cuántos scripts se registraron/retiraron y cuánto tardó.
+let syncRunCount = 0;
+let lastSyncInfo = { at: 0, ms: 0, registered: 0, removed: 0, total: 0, runs: 0, apiAvailable: false };
 
 function syncAll() {
   if (!syncInFlight) {
@@ -1380,6 +1408,11 @@ function userScriptsApi() {
 }
 
 async function doSyncAll() {
+  const syncStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  syncRunCount++;
+  let regCount = 0;
+  let remCount = 0;
+  let desiredTotal = 0;
   try {
     await ScriptDeckCore.ready;
   } catch (_) {
@@ -1411,10 +1444,13 @@ async function doSyncAll() {
   // Los scripts @run-at context-menu no se registran: se ejecutan a mano desde el popup o el menú.
   const effective = effectiveAll.filter((s) => s.runAt !== 'context-menu');
   if (us) {
-    try {
-      await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
-    } catch (e) {
-      console.error('[Bloodmonkey] configureWorld falló', e);
+    if (!worldConfigured) {
+      try {
+        await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
+        worldConfigured = true;
+      } catch (e) {
+        console.error('[Bloodmonkey] configureWorld falló', e);
+      }
     }
     let plan = [];
     try {
@@ -1441,25 +1477,98 @@ async function doSyncAll() {
       console.error('[Bloodmonkey] plan Blood falló', e);
       plan = [];
     }
+    const handlerVersion = chrome.runtime.getManifest().version;
+    // Registro incremental: solo se (des)registran los scripts nuevos, cambiados o eliminados.
+    // Evita desregistrar y reinyectar TODOS los scripts cuando solo cambia uno; knownRegIds evita
+    // además pedir chrome.userScripts.getScripts() (que devuelve el código de todos) en cada sincronización.
     try {
-      await us.unregister();
-    } catch (_) {
-      /* noop */
-    }
-    if (plan.length) {
-      const shims = await loadShimTexts();
-      const handlerVersion = chrome.runtime.getManifest().version;
+      if (!knownRegIds) {
+        const existingRegs = (await us.getScripts()) || [];
+        knownRegIds = new Set(existingRegs.map((r) => r.id).filter((id) => String(id).indexOf('sd-') === 0));
+      }
       const byRegId = {};
       for (const s of effective) byRegId['sd-' + s.id] = s;
+      const desired = {};
+      for (const reg of plan) desired[reg.id] = reg;
+      desiredTotal = plan.length;
+      const removed = Array.from(knownRegIds).filter((id) => !desired[id]);
+      remCount = removed.length;
+      const toRegister = [];
       for (const reg of plan) {
         const s = byRegId[reg.id];
         if (!s) continue;
+        const sig = handlerVersion + '|' + pageGate + '|' + JSON.stringify(s);
+        if (lastRegSigs.get(reg.id) === sig && knownRegIds.has(reg.id)) continue;
+        toRegister.push({ reg, s, sig });
+      }
+      if (removed.length) {
         try {
-          const code = buildCode(s, shims, handlerVersion, pageGate);
-          await us.register([Object.assign({}, reg, { js: [{ code }] })]);
-        } catch (e) {
-          runtime.errors[s.id] = errText(e);
-          console.error('[Bloodmonkey] No se pudo registrar', s.id, e);
+          await us.unregister({ ids: removed });
+        } catch (_unregErr) {
+          await us.unregister();
+          lastRegSigs.clear();
+          knownRegIds = null;
+        }
+        for (const id of removed) {
+          lastRegSigs.delete(id);
+          if (knownRegIds) knownRegIds.delete(id);
+        }
+      }
+      if (toRegister.length) {
+        const shims = await loadShimTexts();
+        for (const item of toRegister) {
+          const { reg, s, sig } = item;
+          try {
+            if (knownRegIds && knownRegIds.has(reg.id)) {
+              try {
+                await us.unregister({ ids: [reg.id] });
+              } catch (_ign) {
+                /* si no existe, register lo reemplaza o falla abajo */
+              }
+              knownRegIds.delete(reg.id);
+            }
+            const code = buildCode(s, shims, handlerVersion, pageGate);
+            await us.register([Object.assign({}, reg, { js: [{ code }] })]);
+            regCount++;
+            lastRegSigs.set(reg.id, sig);
+            if (knownRegIds) knownRegIds.add(reg.id);
+          } catch (e) {
+            lastRegSigs.delete(reg.id);
+            runtime.errors[s.id] = errText(e);
+            console.error('[Bloodmonkey] No se pudo registrar', s.id, e);
+          }
+        }
+      }
+      // Si knownRegIds era desconocido y se reconcilió, queda inicializado
+      if (!knownRegIds) knownRegIds = new Set(plan.filter((r) => lastRegSigs.has(r.id)).map((r) => r.id));
+    } catch (e) {
+      // Respaldo: si getScripts() falla, comportamiento clásico (desregistrar todo y registrar de nuevo).
+      console.error('[Bloodmonkey] registro incremental falló; se re-registra todo', e);
+      lastRegSigs.clear();
+      knownRegIds = new Set();
+      desiredTotal = plan.length;
+      try {
+        await us.unregister();
+      } catch (_u) {
+        /* noop */
+      }
+      if (plan.length) {
+        const shims = await loadShimTexts();
+        const byRegId = {};
+        for (const s of effective) byRegId['sd-' + s.id] = s;
+        for (const reg of plan) {
+          const s = byRegId[reg.id];
+          if (!s) continue;
+          try {
+            const code = buildCode(s, shims, handlerVersion, pageGate);
+            await us.register([Object.assign({}, reg, { js: [{ code }] })]);
+            regCount++;
+            lastRegSigs.set(reg.id, handlerVersion + '|' + pageGate + '|' + JSON.stringify(s));
+            knownRegIds.add(reg.id);
+          } catch (e2) {
+            runtime.errors[s.id] = errText(e2);
+            console.error('[Bloodmonkey] No se pudo registrar', s.id, e2);
+          }
         }
       }
     }
@@ -1470,7 +1579,8 @@ async function doSyncAll() {
   const bridgeMatches = uniqueStrings(
     mainEnabled.reduce((acc, s) => acc.concat(s.matches || [], s.regexIncludes && s.regexIncludes.length ? ['*://*/*'] : []), [])
   );
-  try {
+  const bridgeSig = JSON.stringify([bridgeMatches, mainEnabled.some((s) => s.allFrames && !s.noframes)]);
+  if (bridgeSig !== lastBridgeSig) try {
     const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [BRIDGE_ID] });
     if (bridgeMatches.length) {
       const reg = {
@@ -1499,13 +1609,34 @@ async function doSyncAll() {
     } else if (existing && existing.length) {
       await chrome.scripting.unregisterContentScripts({ ids: [BRIDGE_ID] });
     }
+    lastBridgeSig = bridgeSig;
   } catch (e) {
     console.error('[Bloodmonkey] No se pudo registrar el puente MAIN', e);
   }
 
+  lastRuntime = runtime;
+  lastSyncInfo = {
+    at: Date.now(),
+    ms: Math.round(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - syncStart) * 10) / 10,
+    registered: regCount,
+    removed: remCount,
+    total: desiredTotal,
+    runs: syncRunCount,
+    apiAvailable: !!us
+  };
   await chrome.storage.local.set({ [STORE_RUNTIME]: runtime });
   await updateBadgeForActiveTab();
-  rebuildContextMenus().catch(() => {});
+  // El menú contextual solo se reconstruye si cambian sus casillas o los scripts @run-at context-menu.
+  const menuSig = JSON.stringify([
+    settingsSync.contextMenuEnabled !== false,
+    settingsSync.contextMenuScripts !== false,
+    settingsSync.contextMenuCommands !== false,
+    effectiveAll.filter((s) => s.enabled && s.kind !== 'style' && s.runAt === 'context-menu').map((s) => [s.id, s.name]).sort()
+  ]);
+  if (menuSig !== lastMenuSig) {
+    lastMenuSig = menuSig;
+    rebuildContextMenus().catch(() => {});
+  }
   return runtime;
 }
 
@@ -1831,7 +1962,13 @@ async function saveScript(payload) {
   };
   scripts[id] = record;
   await setScriptsMap(scripts);
-  const runtime = await syncAll();
+  // En importaciones en lote se pospone la (re)registración a un único SD_SYNC final (evita O(n²)).
+  let runtime = null;
+  if (payload.deferSync) {
+    runtime = lastRuntime || (await getRuntime());
+  } else {
+    runtime = await syncAll();
+  }
   return {
     ok: true,
     id,
@@ -3263,9 +3400,20 @@ const HANDLERS = {
 
   SD_GET_STATE: async (msg) => {
     await ScriptDeckCore.ready;
-    const scripts = await getScriptsMap();
-    const runtime = await getRuntime();
-    const prompts = await getConnectPrompts();
+    // Una sola lectura por lotes de chrome.storage.local (scripts/settings/connectGrants salen de la caché si están).
+    const cached = !!(scriptsCache && settingsCache && connectGrantsCache);
+    let data = {};
+    try {
+      const keys = cached
+        ? [STORE_RUNTIME, STORE_CONNECT_PROMPTS, STORE_TRASH, STORE_UPDATES, STORE_STATS, STORE_GM_VALUES]
+        : [STORE_SCRIPTS, STORE_RUNTIME, STORE_CONNECT_PROMPTS, STORE_SETTINGS, STORE_TRASH, STORE_UPDATES, STORE_STATS, STORE_CONNECT_GRANTS, STORE_GM_VALUES];
+      data = (await chrome.storage.local.get(keys)) || {};
+    } catch (_) {
+      data = {};
+    }
+    const scripts = scriptsCache || (data[STORE_SCRIPTS] && typeof data[STORE_SCRIPTS] === 'object' ? data[STORE_SCRIPTS] : {});
+    const runtime = data[STORE_RUNTIME] || { apiAvailable: false, errors: {}, at: 0 };
+    const prompts = Array.isArray(data[STORE_CONNECT_PROMPTS]) ? data[STORE_CONNECT_PROMPTS] : [];
     const list = Object.values(scripts)
       .map(summarize)
       .sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -3283,15 +3431,17 @@ const HANDLERS = {
       if (tabId !== null && rec.tabId !== tabId) continue;
       menus.push({ key, scriptId: rec.scriptId, scriptName: rec.scriptName, cmdId: rec.cmdId, name: rec.name, title: rec.title, accessKey: rec.accessKey, autoClose: rec.autoClose });
     }
-    const settings = await getSettings();
-    const trash = (await getTrash()).map((t) => ({
+    const settings = settingsCache || applySettingsCache(Object.assign({}, DEFAULT_SETTINGS, data[STORE_SETTINGS] && typeof data[STORE_SETTINGS] === 'object' ? data[STORE_SETTINGS] : {}));
+    const trashRaw = Array.isArray(data[STORE_TRASH]) ? data[STORE_TRASH] : [];
+    const trash = trashRaw.map((t) => ({
       id: t.id,
       deletedAt: t.deletedAt,
       name: (t.script && t.script.name) || t.id,
       version: (t.script && t.script.version) || '',
       kind: (t.script && t.script.kind) || 'script'
     }));
-    const updates = Object.values(await getUpdates()).map((u) => ({
+    const updatesRaw = data[STORE_UPDATES] && typeof data[STORE_UPDATES] === 'object' ? data[STORE_UPDATES] : {};
+    const updates = Object.values(updatesRaw).map((u) => ({
       id: u.id,
       name: u.name,
       currentVersion: u.currentVersion,
@@ -3300,9 +3450,9 @@ const HANDLERS = {
       localModified: !!u.localModified,
       foundAt: u.foundAt || 0
     }));
-    const stats = await getStats();
-    const connectGrants = await getConnectGrants();
-    const gmValues = await getGmValues();
+    const stats = data[STORE_STATS] && typeof data[STORE_STATS] === 'object' ? data[STORE_STATS] : {};
+    const connectGrants = connectGrantsCache || (data[STORE_CONNECT_GRANTS] && typeof data[STORE_CONNECT_GRANTS] === 'object' ? data[STORE_CONNECT_GRANTS] : {});
+    const gmValues = data[STORE_GM_VALUES] && typeof data[STORE_GM_VALUES] === 'object' ? data[STORE_GM_VALUES] : {};
     return {
       ok: true,
       apiAvailable: userScriptsApi() !== null,
@@ -3345,6 +3495,11 @@ const HANDLERS = {
   SD_TOGGLE: async (msg) => await toggleScript(msg.id, !!msg.enabled),
 
   SD_RUN_SCRIPT: async (msg) => await runContextMenuScript(msg.id, msg.tabId),
+
+  SD_SYNC: async () => {
+    const runtime = await syncAll();
+    return { ok: true, apiAvailable: !!(runtime && runtime.apiAvailable), errors: (runtime && runtime.errors) || {} };
+  },
 
   SD_SCRIPT_RUN: async (msg) => {
     const id = String(msg.sdScriptId || '');
@@ -3805,6 +3960,27 @@ try {
     readManagedRaw()
       .then((raw) => applyManagedPolicy(raw))
       .catch((e) => console.error('[Bloodmonkey] managed onChanged', e));
+  });
+} catch (_) {
+  /* noop */
+}
+
+// Mantener las cachés del SW sincronizadas con chrome.storage.local (escrituras de otros contextos o directas).
+try {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes) return;
+    if (changes[STORE_SCRIPTS]) {
+      const nv = changes[STORE_SCRIPTS].newValue;
+      scriptsCache = nv && typeof nv === 'object' ? nv : null;
+    }
+    if (changes[STORE_CONNECT_GRANTS]) {
+      const nv = changes[STORE_CONNECT_GRANTS].newValue;
+      connectGrantsCache = nv && typeof nv === 'object' ? nv : null;
+    }
+    if (changes[STORE_SETTINGS]) {
+      const nv = changes[STORE_SETTINGS].newValue;
+      settingsCache = nv && typeof nv === 'object' ? applySettingsCache(Object.assign({}, DEFAULT_SETTINGS, nv)) : null;
+    }
   });
 } catch (_) {
   /* noop */

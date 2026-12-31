@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.27
+# Tampermonkey (Bloodmonkey) 2.28
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,24 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.28: Rendimiento (cachés en el service worker, registro incremental e importación en lote)
+
+Revisión de rendimiento medida en Brave headless (misma máquina, perfil limpio) antes y después de optimizar. Sin cambios en Blood (sigue 3.3.0, 66 tests): todo el trabajo es en `background.js` y `manager.js`.
+
+- **Cachés en memoria del service worker** (`scripts`, `settings`, `connectGrants`): se actualizan con las escrituras propias y con `chrome.storage.onChanged` (importaciones, otros contextos o pruebas siguen siendo coherentes).
+  - `ensureConnect` (cada `GM_xmlhttpRequest`, `GM_download`, `GM_cookie`...): **3 lecturas de `chrome.storage.local` por operación → 0**; de ~0,6 ms a ~0,04 ms por comprobación.
+  - `SD_XHR` (30 peticiones locales encadenadas): **169,5 ms → 107,4 ms** (~37 % menos).
+  - `SD_GET_STATE`: **9 lecturas de storage → 1 llamada por lotes**; de ~6,0 ms a ~0,6–1,6 ms por llamada (el gestor lo pide en cada refresco).
+- **Registro incremental de `chrome.userScripts`**: antes cada sincronización hacía `unregister()` de todos y volvía a registrar/generar el código de todos; ahora solo se (des)registran los scripts nuevos, cambiados o eliminados (firma por script + `knownRegIds` en memoria).
+  - Editar 1 script entre 21: **~650 ms → ~32 ms** (solo se re-registra ese).
+  - Sincronización sin cambios: ~1–2,5 ms (0 registros, 0 bajas).
+  - `configureWorld` se llama una sola vez por instancia del SW; el puente MAIN solo se actualiza si cambian sus patrones; el menú contextual solo se reconstruye si cambian sus 3 casillas o los scripts `@run-at context-menu`.
+- **Importación en lote** (arrastrar/elegir varios archivos): los guardados usan `deferSync` y se hace un único `SD_SYNC` al final en lugar de una re-sincronización completa por archivo. 12 scripts: **987 ms → ~130–225 ms** (1 sola sincronización para los 12).
+- **Guardado de ajustes**: `setupUpdateAlarm` solo se reprograma si cambia el intervalo de actualización; el menú contextual no se toca al guardar ajustes ajenos.
+- **Comparación local con Tampermonkey 5.5.1** (mismo Brave headless, mismo script trivial `@grant none` `@run-at document-start`, servidor local; tiempo `performance.now()` al arrancar el script en la página): Tampermonkey 5.5.1 mediana ~200 ms (157–300 ms) frente a Scriptdesk 2.28 mediana ~47 ms (28–60 ms), unas 4 veces antes. Es una medición indicativa de arranque en página local, no un benchmark exhaustivo con scripts pesados.
+- Diagnóstico: `lastSyncInfo` (en el SW) expone `{ ms, registered, removed, total, runs }` de la última sincronización.
+- Pruebas: `blood check` + **66** tests Blood; `validate.mjs` **447**; nueva UI 2.28 (**15**: 0 lecturas de storage en rutas calientes, 1 por `SD_GET_STATE`, registro incremental, lote con `deferSync`, menú contextual condicional y umbrales amplios de latencia); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30), UI 2.24 (57), UI 2.25 (50), UI 2.26 (37) y UI 2.27 (23) en verde.
 
 ## Bloodmonkey 2.27: Descargas estilo Tampermonkey con Blood 3.3.0
 

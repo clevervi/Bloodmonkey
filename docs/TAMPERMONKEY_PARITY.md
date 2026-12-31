@@ -555,3 +555,13 @@ Pendiente: Descargas, sincronización OAuth (Drive/Dropbox/OneDrive), editor ext
 - Pruebas: Blood 66/66; `validate.mjs` 443; nueva UI 2.27 (23); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25 y UI 2.26 en verde.
 
 Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas, controles restantes de Seguridad (archivos locales, pestañas, incógnito, `@include`, lista negra remota), otros idiomas y port a Firefox.
+
+## Actualización 2.28.0 - Rendimiento (sin cambios en Blood 3.3.0)
+
+- **Cachés del SW** (`scripts`, `settings`, `connectGrants`) con invalidación por `chrome.storage.onChanged`: `ensureConnect` pasa de 3 lecturas de storage por operación a 0; `SD_GET_STATE` de 9 lecturas a 1 llamada por lotes (~6 ms → ~1 ms).
+- **Registro incremental** de `chrome.userScripts` (solo scripts nuevos, cambiados o eliminados; `knownRegIds` + firma por script), `configureWorld` una vez, puente MAIN y menú contextual condicionales.
+- **Importación en lote** con `deferSync` + un único `SD_SYNC` (12 scripts: ~987 ms → ~130–225 ms).
+- **Comparación local indicativa con Tampermonkey 5.5.1**: script trivial `@grant none` `@run-at document-start` en página local; arranque del script ~47 ms de mediana (Scriptdesk) frente a ~200 ms (Tampermonkey 5.5.1).
+- Pruebas: Blood 66/66; `validate.mjs` 447; nueva UI 2.28 (15); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26 y UI 2.27 en verde.
+
+Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas, controles restantes de Seguridad (archivos locales, pestañas, incógnito, `@include`, lista negra remota), otros idiomas y port a Firefox.

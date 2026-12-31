@@ -2780,7 +2780,7 @@ body {
         showMessages('warn', ['«' + file.name + '» no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar.']);
         return;
       }
-      const res = await send({ type: 'SD_SAVE_SCRIPT', payload: { source: text, language: detectLangFromName(file.name), fileName: file.name, enabled: true } });
+      const res = await send({ type: 'SD_SAVE_SCRIPT', payload: { source: text, language: detectLangFromName(file.name), fileName: file.name, enabled: true, deferSync: true } });
       if (res && res.ok) {
         saved.push(res);
         if (res.warnings && res.warnings.length) problems.push(...res.warnings.map((w) => file.name + ': ' + w));
@@ -2788,6 +2788,15 @@ body {
       } else {
         const errs = (res && res.errors) || [(res && res.error) || 'error'];
         problems.push(file.name + ': ' + errs.join(' '));
+      }
+    }
+    // Los scripts importados se registran todos de una vez (una sola re-sincronización en lugar de una por archivo).
+    if (saved.length) {
+      const syncRes = await send({ type: 'SD_SYNC' });
+      if (syncRes && syncRes.errors) {
+        for (const r of saved) {
+          if (syncRes.errors[r.id]) problems.push(((r.script && r.script.name) || r.id) + ': error al registrar: ' + syncRes.errors[r.id]);
+        }
       }
     }
     await refreshState();
