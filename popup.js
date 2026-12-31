@@ -171,6 +171,10 @@
       apiAvailable = state.apiAvailable !== false;
       globalEnabled = !(state.settings && state.settings.globalEnabled === false);
       renderGlobalEnabled();
+      {
+        const wrap = document.getElementById('pmSearchWrap');
+        if (wrap) wrap.hidden = !!(state.settings && state.settings.userSearch === 'off');
+      }
       const runtimeErrors = (state.runtime && state.runtime.errors) || {};
       for (const s of scripts) {
         if (runtimeErrors[s.id]) s.warnings = (s.warnings || []).concat(['Error al registrar: ' + runtimeErrors[s.id]]);
@@ -528,6 +532,23 @@
 
   openManagerBtn.addEventListener('click', openManager);
 
+  const pmSearchBtn = document.getElementById('pmSearch');
+  if (pmSearchBtn) {
+    pmSearchBtn.addEventListener('click', async () => {
+      let url = 'https://greasyfork.org/es/scripts';
+      try {
+        if (Core && typeof Core.searchUrl === 'function') url = Core.searchUrl('greasyfork', '') || url;
+      } catch (_) {
+        /* respaldo */
+      }
+      try {
+        await chrome.tabs.create({ url });
+        window.close();
+      } catch (_) {
+        /* noop */
+      }
+    });
+  }
   const pmEnabled = document.getElementById('pmEnabled');
   if (pmEnabled) {
     pmEnabled.addEventListener('click', async () => {

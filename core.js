@@ -30,6 +30,8 @@
     ROW_INFO: 19,
     SITES: 23,
     I18N: 24,
+    HELP: 25,
+    SEARCH_URL: 26,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -517,6 +519,40 @@
     return out;
   }
 
+  // --- Ayuda (tabla de atajos) y búsqueda de usuarioscripts en Blood 2.8+ ---
+  var KEYMAP_FB = [
+    ['Alt-Up', 'Mover línea hacia arriba', 'Move line up'], ['Alt-Down', 'Mover línea hacia abajo', 'Move line down'],
+    ['Ctrl-S', 'Guardar', 'Save'], ['Ctrl-Z', 'Deshacer', 'Undo'], ['Ctrl-Y', 'Rehacer', 'Redo'], ['Ctrl-F', 'Buscar', 'Find'],
+    ['Ctrl-Space', 'Autocompletar', 'Autocomplete'], ['Esc', 'Atrás o Cerrar', 'Back or close'], ['Ctrl-A', 'Seleccionar todo', 'Select all']
+  ];
+
+  // Tabla de atajos del editor para la pestaña Ayuda: [{ k, d }].
+  function keymap(platform, lang) {
+    var l = String(lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+    if (!ex) return KEYMAP_FB.map(function (x) { return { k: x[0], d: l === 'en' ? x[2] : x[1] }; });
+    var raw = call(OP.HELP, String(platform || 'windows') + '\x1f' + l);
+    if (raw === null) return KEYMAP_FB.map(function (x) { return { k: x[0], d: l === 'en' ? x[2] : x[1] }; });
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  // URL de búsqueda de usuarioscripts (Greasy Fork u OpenUserJS); '' si el proveedor no existe.
+  function searchUrl(provider, query) {
+    var p = String(provider || 'greasyfork').toLowerCase();
+    var q = String(query == null ? '' : query).trim();
+    if (!ex) {
+      if (p === 'greasyfork') return 'https://greasyfork.org/es/scripts' + (q ? '?q=' + encodeURIComponent(q) : '');
+      if (p === 'openuserjs') return 'https://openuserjs.org/scripts' + (q ? '?q=' + encodeURIComponent(q) : '');
+      return '';
+    }
+    var raw = call(OP.SEARCH_URL, p + '\x1f' + q);
+    return raw === null ? '' : raw;
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -694,6 +730,8 @@
     rowInfo: rowInfo,
     parseSites: parseSites,
     translate: translate,
+    keymap: keymap,
+    searchUrl: searchUrl,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.21
+# Tampermonkey (Bloodmonkey) 2.22
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,17 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.22: Ayuda estilo Tampermonkey (Mapeo de teclas), Búsqueda de Userscript y fila «Buscar nuevos scripts…» en el popup (Blood 2.8.0)
+
+- **Núcleo Blood 2.8.0** (`wasm/core.wasm` recompilado, 53 tests): nuevo `blood/help.blood` con:
+  - `OP_HELP` (25) → `Core.keymap('windows', lang)`: tabla de 34 atajos del editor (Alt-Up/Down, Ctrl-Space, F2…F8, Ctrl-S…) en español e inglés para la pestaña Ayuda.
+  - `OP_SEARCH_URL` (26) → `Core.searchUrl(provider, query)`: URL de búsqueda de usuarioscripts con el texto codificado (Greasy Fork / OpenUserJS).
+- **Ayuda como Tampermonkey 5.5.1**: primera tarjeta «Editor» con «Mapeo de teclas *windows*» y la tabla de atajos (teclas alineadas a la derecha, columna de descripción), generada desde Blood y regenerada al cambiar de idioma; debajo siguen los bloques de Atajos de teclado, Ayuda y funcionamiento y Acerca de (versión real y Blood).
+- **Configuración → Búsqueda de Userscript**: tarjeta nueva con «Integración de Búsqueda de Userscript:» y las 4 opciones de Tampermonkey (Desactivado / Al hacer clic / En el menú de acción / Añadir al texto de la insignia del icono), guardada en `settings.userSearch`.
+- **Popup**: nueva fila «Buscar nuevos scripts…» (33px, icono de lupa) como el popup de Tampermonkey 5.5.1; abre Greasy Fork en una pestaña nueva y se oculta cuando la integración está en «Desactivado».
+- **i18n**: nuevas cadenas traducidas en Blood (Userscript Search, Userscript Search integration, Disabled / On click / In the action menu / Add to icon badge text, Search for new scripts…, Key map, Keyboard shortcuts, Help and how it works).
+- Pruebas: `blood check` + **53** tests Blood; `validate.mjs` **373**; nueva UI 2.22 (**16**); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19) y UI 2.21 (16) en verde.
 
 ## Bloodmonkey 2.21: i18n (Idioma) en el núcleo Blood 2.7.0 — interfaz en español e inglés
 

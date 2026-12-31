@@ -1,0 +1,114 @@
+namespace scriptdeck;
+
+// Ayuda y búsqueda de usuarioscripts en el núcleo Blood:
+//   - keymap_json (OP_HELP, 25): tabla de atajos del editor para la pestaña Ayuda (es/en).
+//   - search_url_text (OP_SEARCH_URL, 26): URL de búsqueda de usuarioscripts (Greasy Fork) con el texto codificado.
+
+fn key_entry(mut b: std.bytes.Bytes, k: str, es: str, en: str, lang: str) {
+    if b.len() > 1 {
+        b.push_byte(',')
+    }
+    b.push_byte('{')
+    push_kv_str(mut b, "k", k)
+    b.push_byte(',')
+    push_kv_str(mut b, "d", if lang == "en" { en } else { es })
+    b.push_byte('}')
+}
+
+// Entrada: "windows\x1fidioma" -> JSON [{"k":"Alt-Up","d":"Mover línea hacia arriba"}, ...]
+pub fn keymap_json(input: str) -> str {
+    let f = fs_split(input, 0x1f)
+    let lang = lower_ascii(trim_str(if f.len() > 1 { f[1] } else { "es" }))
+    let b = std.bytes.Bytes.new()
+    b.push_byte('[')
+    key_entry(mut b, "Alt-Up", "Mover línea hacia arriba", "Move line up", lang)
+    key_entry(mut b, "Alt-Down", "Mover línea hacia abajo", "Move line down", lang)
+    key_entry(mut b, "Alt-Left", "Pestaña anterior", "Previous tab", lang)
+    key_entry(mut b, "Alt-Right", "Siguiente pestaña", "Next tab", lang)
+    key_entry(mut b, "Ctrl-Up", "Línea arriba", "Line up", lang)
+    key_entry(mut b, "Ctrl-Down", "Línea abajo", "Line down", lang)
+    key_entry(mut b, "Ctrl-Left", "Grupo izquierdo", "Left group", lang)
+    key_entry(mut b, "Ctrl-Right", "Grupo derecho", "Right group", lang)
+    key_entry(mut b, "F2", "Siguiente marcador", "Next bookmark", lang)
+    key_entry(mut b, "F3", "Buscar siguiente", "Find next", lang)
+    key_entry(mut b, "F4", "Buscar anterior", "Find previous", lang)
+    key_entry(mut b, "F8", "Siguiente problema", "Next problem", lang)
+    key_entry(mut b, "Ctrl-F2", "Seleccionar marcadores", "Select bookmarks", lang)
+    key_entry(mut b, "Ctrl-Alt-F2", "Alternar", "Toggle", lang)
+    key_entry(mut b, "Shift-F2", "Marcador anterior", "Previous bookmark", lang)
+    key_entry(mut b, "Shift-F3", "Buscar anterior", "Find previous", lang)
+    key_entry(mut b, "Shift-F8", "Problema anterior", "Previous problem", lang)
+    key_entry(mut b, "Shift-Ctrl-F2", "Limpiar todo", "Clear all", lang)
+    key_entry(mut b, "Ctrl-Backspace", "Eliminar hasta el Límite de Palabra Anterior", "Delete to previous word boundary", lang)
+    key_entry(mut b, "Ctrl-Delete", "Eliminar hasta el Siguiente Límite de Palabra", "Delete to next word boundary", lang)
+    key_entry(mut b, "Ctrl-Home", "Inicio del documento", "Start of document", lang)
+    key_entry(mut b, "Alt-Pause", "Siguiente tema", "Next theme", lang)
+    key_entry(mut b, "Ctrl-Space", "Autocompletar", "Autocomplete", lang)
+    key_entry(mut b, "Ctrl-End", "Fin del documento", "End of document", lang)
+    key_entry(mut b, "Esc", "Atrás o Cerrar", "Back or close", lang)
+    key_entry(mut b, "Tab", "Sangría", "Indent", lang)
+    key_entry(mut b, "Ctrl-A", "Seleccionar todo", "Select all", lang)
+    key_entry(mut b, "Ctrl-S", "Guardar", "Save", lang)
+    key_entry(mut b, "Ctrl-Z", "Deshacer", "Undo", lang)
+    key_entry(mut b, "Ctrl-Y", "Rehacer", "Redo", lang)
+    key_entry(mut b, "Ctrl-F", "Buscar", "Find", lang)
+    key_entry(mut b, "Shift-Ctrl-F", "Reemplazar", "Replace", lang)
+    key_entry(mut b, "Ctrl-/", "Alternar comentario", "Toggle comment", lang)
+    key_entry(mut b, "Alt-G", "Ir a línea", "Go to line", lang)
+    b.push_byte(']')
+    b.to_str() ?? "[]"
+}
+
+fn pct_encode(s: str) -> str {
+    let b = std.bytes.Bytes.new()
+    let hex = "0123456789ABCDEF"
+    let i: u64 = 0
+    while i < s.len() {
+        let c = s.byte(i)
+        let plain = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~'
+        if plain {
+            b.push_byte(c)
+        } else {
+            b.push_byte('%')
+            b.push_byte(hex.byte((c >> 4).to_u64()))
+            b.push_byte(hex.byte((c & 15).to_u64()))
+        }
+        i += 1
+    }
+    b.to_str() ?? ""
+}
+
+// Entrada: "proveedor\x1fconsulta". Salida: URL de búsqueda ("" si el proveedor no existe).
+pub fn search_url_text(input: str) -> str {
+    let .Some(sep) = find_byte(input, 0x1f, 0) else { return "".clone() }
+    let provider = lower_ascii(trim_str(input[0..sep]))
+    let query = trim_str(input[sep + 1..input.len()])
+    if provider == "greasyfork" {
+        if query.len() == 0 {
+            return "https://greasyfork.org/es/scripts".clone()
+        }
+        return "https://greasyfork.org/es/scripts?q=${pct_encode(query)}"
+    }
+    if provider == "openuserjs" {
+        if query.len() == 0 {
+            return "https://openuserjs.org/scripts".clone()
+        }
+        return "https://openuserjs.org/scripts?q=${pct_encode(query)}"
+    }
+    "".clone()
+}
+
+test "keymap_json y search_url_text" {
+    let u = ctl(0x1f)
+    let es = keymap_json("windows${u}es")
+    assert find_sub(es, "{\"k\":\"Alt-Up\",\"d\":\"Mover línea hacia arriba\"}", 0).is_some()
+    assert find_sub(es, "{\"k\":\"Ctrl-S\",\"d\":\"Guardar\"}", 0).is_some()
+    let en = keymap_json("windows${u}en")
+    assert find_sub(en, "{\"k\":\"Alt-Up\",\"d\":\"Move line up\"}", 0).is_some()
+    assert find_sub(en, "{\"k\":\"Ctrl-S\",\"d\":\"Save\"}", 0).is_some()
+    assert search_url_text("greasyfork${u}") == "https://greasyfork.org/es/scripts"
+    assert search_url_text("greasyfork${u}twitch chat") == "https://greasyfork.org/es/scripts?q=twitch%20chat"
+    assert search_url_text("greasyfork${u}a/b?c") == "https://greasyfork.org/es/scripts?q=a%2Fb%3Fc"
+    assert search_url_text("openuserjs${u}x y") == "https://openuserjs.org/scripts?q=x%20y"
+    assert search_url_text("nope${u}x") == ""
+}

@@ -708,3 +708,14 @@ body {
     color: #f08a86;
   }
 }
+
+/* fila «Buscar nuevos scripts…» (como el popup de Tampermonkey) */
+.pm-search {
+  border-top: 1px solid var(--row-border);
+}
+.pm-search[hidden] {
+  display: none;
+}
+.pm-search .pm-row svg {
+  color: var(--text);
+}

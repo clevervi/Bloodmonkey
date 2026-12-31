@@ -522,6 +522,36 @@ fn en_lookup(s: str) -> str {
     if s == "Panel de control" {
         return "Dashboard".clone()
     }
+    if s == "Búsqueda de Userscript" {
+        return "Userscript Search".clone()
+    }
+    if s == "Integración de Búsqueda de Userscript:" {
+        return "Userscript Search integration:".clone()
+    }
+    if s == "Desactivado" {
+        return "Disabled".clone()
+    }
+    if s == "Al hacer clic" {
+        return "On click".clone()
+    }
+    if s == "En el menú de acción" {
+        return "In the action menu".clone()
+    }
+    if s == "Añadir al texto de la insignia del icono" {
+        return "Add to icon badge text".clone()
+    }
+    if s == "Buscar nuevos scripts…" {
+        return "Search for new scripts…".clone()
+    }
+    if s == "Mapeo de teclas" {
+        return "Key map".clone()
+    }
+    if s == "Atajos de teclado" {
+        return "Keyboard shortcuts".clone()
+    }
+    if s == "Ayuda y funcionamiento" {
+        return "Help and how it works".clone()
+    }
     if s == "Filtrar scripts" {
         return "Filter scripts".clone()
     }

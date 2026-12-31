@@ -158,6 +158,9 @@ body {
   const prefAutocomplete = $('prefAutocomplete');
   const prefConfigMode = $('prefConfigMode');
   const prefLang = $('prefLang');
+  const helpKeymapRows = $('helpKeymapRows');
+  const sfUserSearch = $('sfUserSearch');
+  const saveUserSearchBtn = $('saveUserSearchBtn');
   const sfBlacklist = $('sfBlacklist');
   const saveSecurityBtn = $('saveSecurityBtn');
   const systemTagsBox = $('systemTagsBox');
@@ -538,7 +541,34 @@ body {
     aboutScripts.textContent = String(scripts.length);
   }
 
+  // Tabla de atajos de la pestaña Ayuda: los datos vienen del núcleo Blood (OP_HELP, Blood 2.8+).
+  function renderHelpKeymap() {
+    if (!helpKeymapRows) return;
+    helpKeymapRows.textContent = '';
+    let rows = [];
+    if (Core && typeof Core.keymap === 'function') {
+      try {
+        rows = Core.keymap('windows', currentLang()) || [];
+      } catch (_) {
+        rows = [];
+      }
+    }
+    for (const it of rows) {
+      const row = document.createElement('div');
+      row.className = 'help-km-row';
+      const k = document.createElement('span');
+      k.className = 'help-km-key';
+      k.textContent = it.k;
+      const d = document.createElement('span');
+      d.className = 'help-km-desc';
+      d.textContent = it.d;
+      row.append(k, d);
+      helpKeymapRows.append(row);
+    }
+  }
+
   function renderAbout() {
+    renderHelpKeymap();
     aboutExtVersion.textContent = extensionVersion || '—';
     aboutExtVersion2.textContent = extensionVersion || '—';
     aboutCore.textContent = (Core && Core.available() && Core.version()) || '—';
@@ -2567,6 +2597,7 @@ body {
       sfIntervalSelect.value = iv;
     }
     sfTrashMode.value = settings.trashMode === 'permanent' ? 'permanent' : 'trash';
+    if (sfUserSearch) sfUserSearch.value = ['off', 'click', 'action', 'badge'].indexOf(settings.userSearch) !== -1 ? settings.userSearch : 'click';
     if (sfBlacklist && document.activeElement !== sfBlacklist) sfBlacklist.value = settings.blacklist || '';
     renderSystemTags();
     prefTheme.value = prefs.theme;
@@ -3037,6 +3068,16 @@ body {
 
   saveSettingsBtn.addEventListener('click', saveGlobalSettings);
   if (saveUpdateBtn) saveUpdateBtn.addEventListener('click', saveGlobalSettings);
+  if (saveUserSearchBtn) {
+    saveUserSearchBtn.addEventListener('click', async () => {
+      const val = sfUserSearch && ['off', 'click', 'action', 'badge'].indexOf(sfUserSearch.value) !== -1 ? sfUserSearch.value : 'click';
+      saveUserSearchBtn.disabled = true;
+      const res = await send({ type: 'SD_SAVE_SETTINGS', settings: { userSearch: val } });
+      saveUserSearchBtn.disabled = false;
+      await refreshState();
+      toast(res && res.ok ? 'Búsqueda de Userscript guardada' : 'No se pudo guardar la búsqueda de Userscript', res && res.ok ? 'ok' : 'error');
+    });
+  }
 
   tagsSaveBtn.addEventListener('click', async () => {
     if (!draft || !draft.id) return;

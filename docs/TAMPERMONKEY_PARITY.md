@@ -499,3 +499,12 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **Blood 2.7.0**: nuevo `blood/i18n.blood` con `OP_I18N` (24) → `Core.translate(lang, text)` (172 entradas es→en, caché en `core.js`, caída al texto original).
 - **Studio**: selector «Idioma:» (`#prefLang`) en Configuración → General (Español por defecto, English, Automático); `applyI18n()` traduce nodos de texto y atributos de las zonas estáticas recordando el original, y `tr()` se usa en los textos dinámicos (estado vacío, Detalles, almacenamiento GM, metadatos). El popup aplica el mismo idioma (`applyPopupI18n`).
 - Pruebas: Blood 52/52; `validate.mjs` 371; nueva UI 2.21 (16); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16 y UI 2.19 en verde.
+
+
+## Actualización 2.22.0 — Ayuda estilo Tampermonkey, Búsqueda de Userscript y popup (Blood 2.8.0)
+
+- **Blood 2.8.0**: nuevo `blood/help.blood` con `OP_HELP` (25) → `Core.keymap(platform, lang)` (34 atajos es/en) y `OP_SEARCH_URL` (26) → `Core.searchUrl(provider, query)` (Greasy Fork / OpenUserJS, codificación percent).
+- **Ayuda**: tarjeta «Editor» con «Mapeo de teclas windows» y la tabla de atajos como Tampermonkey 5.5.1 (datos desde Blood, se regenera al cambiar de idioma); se conservan Atajos de teclado, Ayuda y funcionamiento y Acerca de (4 bloques).
+- **Configuración**: nueva tarjeta «Búsqueda de Userscript» con «Integración de Búsqueda de Userscript:» (Desactivado / Al hacer clic / En el menú de acción / Añadir al texto de la insignia del icono) guardada en `settings.userSearch`.
+- **Popup**: fila «Buscar nuevos scripts…» (#pmSearch, 33px) que abre Greasy Fork en una pestaña nueva; se oculta con la integración desactivada.
+- Pruebas: Blood 53/53; `validate.mjs` 373; nueva UI 2.22 (16); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19 y UI 2.21 en verde.

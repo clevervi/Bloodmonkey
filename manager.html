@@ -392,6 +392,21 @@
         </div>
 
         <div class="tm-card">
+          <h3>Búsqueda de Userscript</h3>
+          <div class="settings-form">
+            <label class="sf-field"><span>Integración de Búsqueda de Userscript:</span>
+              <select id="sfUserSearch">
+                <option value="off">Desactivado</option>
+                <option value="click">Al hacer clic</option>
+                <option value="action">En el menú de acción</option>
+                <option value="badge">Añadir al texto de la insignia del icono</option>
+              </select>
+            </label>
+            <div class="sf-actions"><button id="saveUserSearchBtn" class="btn" type="button">Guardar</button></div>
+          </div>
+        </div>
+
+        <div class="tm-card">
           <h3>Actualización de Userscript</h3>
           <div class="settings-form">
             <label class="sf-field"><span>Intervalo de verificación:</span>
@@ -556,6 +571,14 @@
 
       <!-- ============================ AYUDA ============================ -->
       <section id="viewAbout" class="view" hidden>
+        <div class="about-card help-keymap-card" id="helpKeymapCard">
+          <h3>Editor</h3>
+          <div class="help-keymap">
+            <div class="help-keymap-head"><span>Mapeo de teclas</span> <em>windows</em></div>
+            <div id="helpKeymapRows" class="help-keymap-rows"></div>
+          </div>
+        </div>
+
         <div class="about-card">
           <div class="about-head">
             <img src="icons/icon128.png" alt="" width="64" height="64" />
