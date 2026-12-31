@@ -174,6 +174,8 @@ Leyenda: ✅ lo tenemos · 🟡 parcial · ❌ falta · ➖ no aplica / desconti
 | Ajustes de "Content Script API" (Content Script / UserScripts API / Dynamic) | Sí | Solo dynamic (nuestro modelo) | ➖ (ya usamos el mejor) |
 | Modificar CSP de la página ("Add TM to CSP") para scripts que inyectan inline | Sí | No | ❌ (bajo impacto) |
 
+> **Actualización 2.25.0 (Blood 3.1.0)**: paridad de configuración con Tampermonkey 5.5.1: «Menú contextual» con sus 3 casillas (plan de menú en Blood: raíz Tampermonkey, grupos por script, comandos `GM_registerMenuCommand` y scripts `@run-at context-menu`), «Mostrar notificación de actualización» (Desactivado/Mostrar notificación/Abrir registro de cambios), «CSS Personalizado» aplicado al gestor y al popup (neutralizando `</style>` y con tope de 20 KB en Blood), «No me preguntes por actualizaciones de scripts sencillas» (las actualizaciones que solo cambian versión/código se instalan solas; las que añaden `@grant`/`@connect`/`@require`/`@resource`/`@match`/`@run-at`/mundo quedan pendientes con notificación) y «Ocultar notificación después de».
+
 ### 4.5 Sync, backup y despliegue
 
 | Capacidad | Tampermonkey | ScriptDeck 2.1 | Estado |
@@ -522,3 +524,12 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - Pruebas: Blood 55/55; `validate.mjs` 406; nueva UI 2.24 (57); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22 y UI 2.23 en verde.
 
 Pendiente: notificación de actualización configurable, menú contextual completo, Seguridad avanzada (@connect/sandbox/lista negra de páginas), Descargas, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas y port a Firefox.
+
+## Actualización 2.25.0 - Menú contextual, notificaciones de actualización y CSS Personalizado (Blood 3.1.0)
+
+- **Blood 3.1.0**: nuevos `blood/context.blood` y `blood/notify.blood` con `OP_CTX_PLAN` (34) → `Core.ctxMenuPlan`, `OP_NOTIFY_OPTS` (35) → `Core.notifyOpts`, `OP_UPDATE_DECIDE` (36) → `Core.updateDecide`, `OP_UPDATE_NOTIFY` (37) → `Core.updateNotify`, `OP_UPDATE_SIMPLE` (38) → `Core.updateSimple` y `OP_USER_CSS` (39) → `Core.userCss`; 22 cadenas i18n nuevas (251 en total). Cada wrapper de `core.js` tiene respaldo JS.
+- **Configuración**: nueva tarjeta «Menú contextual» (Habilitar menú contextual, Userscripts que usan @run-at context-menu, Comandos de menú de userscript), «Mostrar notificación de actualización» y «CSS Personalizado» en Apariencia, y «No me preguntes por actualizaciones de scripts sencillas» + «Ocultar notificación después de» en Actualización de Userscript.
+- **Service worker**: menú contextual reconstruido desde el plan de Blood (🛠️ grupo, 🔧 comando, ▶ script context-menu); notificaciones de actualizaciones de scripts con auto-cierre y respeto a «Mostrar notificación de actualización»; aviso de actualización de la propia extensión (notificación con clic a novedades o apertura directa de Acerca de); escrituras de ajustes serializadas.
+- Pruebas: Blood 60/60; `validate.mjs` 422; nueva UI 2.25 (50); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23 y UI 2.24 en verde.
+
+Pendiente: Seguridad avanzada (@connect/sandbox/lista negra de páginas), Descargas, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas y port a Firefox.

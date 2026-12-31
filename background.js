@@ -43,7 +43,14 @@ const DEFAULT_SETTINGS = {
   badgeColor: '#ee3131',
   faviconService: 'native',
   updateDisabled: false,
-  externalsInterval: 0
+  externalsInterval: 0,
+  updateNotification: 'changelog',
+  updateHideAfter: 60000,
+  silentScriptUpdate: true,
+  contextMenuEnabled: true,
+  contextMenuScripts: true,
+  contextMenuCommands: true,
+  userCss: ''
 };
 const UPDATE_ALARM = 'sd-update-check';
 
@@ -394,7 +401,20 @@ async function getSettings() {
   }
 }
 
-async function saveSettings(patch) {
+// Las escrituras de ajustes se serializan para que varios cambios seguidos (p. ej. varias casillas
+// de Menú contextual) no se pisen entre sí al leer/modificar/escribir en paralelo.
+let settingsSaveChain = Promise.resolve();
+function saveSettings(patch) {
+  const run = () => saveSettingsNow(patch);
+  const next = settingsSaveChain.then(run, run);
+  settingsSaveChain = next.then(
+    () => {},
+    () => {}
+  );
+  return next;
+}
+
+async function saveSettingsNow(patch) {
   const cur = await getSettings();
   const next = Object.assign({}, cur, patch || {});
   next.updateIntervalHours = Math.min(168, Math.max(1, Number(next.updateIntervalHours) || 12));
@@ -412,10 +432,59 @@ async function saveSettings(patch) {
     const iv = Number(next.externalsInterval);
     next.externalsInterval = iv === 1 || (Number.isFinite(iv) && iv >= 60000) ? Math.min(iv, 2678400000) : 0;
   }
+  // Notificaciones de actualizacion, menu contextual y CSS Personalizado (normalizados en Blood, op 35).
+  {
+    let no = null;
+    try {
+      if (ScriptDeckCore && typeof ScriptDeckCore.notifyOpts === 'function') {
+        no = ScriptDeckCore.notifyOpts([next.updateNotification, next.updateHideAfter, next.silentScriptUpdate, next.contextMenuEnabled, next.contextMenuScripts, next.contextMenuCommands, next.userCss]);
+      }
+    } catch (_) {
+      no = null;
+    }
+    if (no && typeof no === 'object') {
+      next.updateNotification = no.updateNotification;
+      next.updateHideAfter = Number(no.updateHideAfter) || 0;
+      next.silentScriptUpdate = !!no.silentScriptUpdate;
+      next.contextMenuEnabled = !!no.contextMenuEnabled;
+      next.contextMenuScripts = !!no.contextMenuScripts;
+      next.contextMenuCommands = !!no.contextMenuCommands;
+      next.userCss = String(no.userCss || '');
+    }
+  }
   applySettingsCache(next);
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
   setupUpdateAlarm(next).catch(() => {});
+  scheduleMenuRebuild();
   return next;
+}
+
+// Notificacion con auto-cierre opcional (0 = nunca). Devuelve el id.
+const notificationTimers = new Map();
+async function showTimedNotification(id, options, hideAfterMs) {
+  if (!chrome.notifications) return id;
+  try {
+    await chrome.notifications.create(id, Object.assign({ type: 'basic', iconUrl: chrome.runtime.getURL(DEFAULT_ICON), title: 'Tampermonkey', silent: true }, options || {}));
+  } catch (_) {
+    return id;
+  }
+  const ms = Math.max(0, Number(hideAfterMs) || 0);
+  if (ms > 0) {
+    try {
+      const timer = setTimeout(() => {
+        notificationTimers.delete(id);
+        try {
+          chrome.notifications.clear(id);
+        } catch (_) {
+          /* noop */
+        }
+      }, ms);
+      notificationTimers.set(id, timer);
+    } catch (_) {
+      /* noop */
+    }
+  }
+  return id;
 }
 
 // ---------------------------------------------------------------------------
@@ -1944,11 +2013,34 @@ async function computeUpdatesFromNetwork(manual) {
   }
   await setUpdates(updates);
   let list = Object.values(updates);
-  // «Instalación automática»: en las comprobaciones automáticas (no manuales) las actualizaciones
-  // encontradas se instalan solas; las que fallan se quedan como disponibles.
+  // «Instalación automática» + «No me preguntes por actualizaciones de scripts sencillas» (Blood, ops 36 y 38):
+  // las actualizaciones sencillas (mismos @grant/@connect/@require/@resource/@match/@run-at/mundo) se instalan
+  // solas si la instalación automática y el silencio están activos; las complejas quedan pendientes.
+  const updateSimpleOf = (u) => {
+    try {
+      const cur = scripts[u.id];
+      if (ScriptDeckCore && typeof ScriptDeckCore.updateSimple === 'function') return !!ScriptDeckCore.updateSimple((cur && cur.source) || '', u.source || '');
+    } catch (_) {
+      /* noop */
+    }
+    return false;
+  };
+  const updateDecideOf = (simple) => {
+    try {
+      if (ScriptDeckCore && typeof ScriptDeckCore.updateDecide === 'function') {
+        const d = ScriptDeckCore.updateDecide([manual ? '1' : '0', settings.checkUpdatesOnStart ? '1' : '0', settings.silentScriptUpdate !== false ? '1' : '0', simple ? '1' : '0']);
+        if (d && typeof d === 'object') return d;
+      }
+    } catch (_) {
+      /* noop */
+    }
+    return { ask: !manual, install: false };
+  };
   let installed = [];
-  if (!manual && settings.checkUpdatesOnStart && list.length) {
+  if (!manual && list.length) {
     for (const u of list) {
+      const d = updateDecideOf(updateSimpleOf(u));
+      if (!d.install) continue;
       try {
         const res = await applyUpdate(u.id);
         if (res && res.ok) installed.push({ id: u.id, name: u.name, version: u.version });
@@ -1963,22 +2055,17 @@ async function computeUpdatesFromNetwork(manual) {
   }
   if (!manual && chrome.notifications) {
     try {
-      if (list.length) {
-        await chrome.notifications.create('sd-updates-' + Date.now(), {
-          type: 'basic',
-          iconUrl: chrome.runtime.getURL(DEFAULT_ICON),
-          title: 'Tampermonkey',
-          message: list.length === 1 ? 'Actualización disponible: ' + list[0].name + ' v' + list[0].version : 'Hay ' + list.length + ' actualizaciones de userscripts disponibles',
-          silent: true
-        });
-      } else if (installed.length) {
-        await chrome.notifications.create('sd-updated-' + Date.now(), {
-          type: 'basic',
-          iconUrl: chrome.runtime.getURL(DEFAULT_ICON),
-          title: 'Tampermonkey',
-          message: installed.length === 1 ? 'Actualizado: ' + installed[0].name + ' v' + installed[0].version : 'Se actualizaron ' + installed.length + ' userscripts',
-          silent: true
-        });
+      let kind = 'none';
+      if (ScriptDeckCore && typeof ScriptDeckCore.updateNotify === 'function') {
+        kind = ScriptDeckCore.updateNotify([settings.updateNotification, list.length ? '1' : '0', installed.length ? '1' : '0', '0']);
+      }
+      const hideMs = Math.max(0, Number(settings.updateHideAfter) || 0);
+      if (kind === 'pending' && list.length) {
+        const message = list.length === 1 ? 'Actualización disponible: ' + list[0].name + ' v' + list[0].version : 'Hay ' + list.length + ' actualizaciones de userscripts disponibles';
+        await showTimedNotification('sd-updates-' + Date.now(), { message }, hideMs);
+      } else if (kind === 'installed' && installed.length) {
+        const message = installed.length === 1 ? 'Actualizado: ' + installed[0].name + ' v' + installed[0].version : 'Se actualizaron ' + installed.length + ' userscripts';
+        await showTimedNotification('sd-updated-' + Date.now(), { message }, hideMs);
       }
     } catch (_) {
       /* noop */
@@ -2579,6 +2666,7 @@ async function rebuildContextMenus() {
   }
   menuRebuildQueued = true;
   try {
+    const settings = await getSettings();
     let activeTabId = null;
     try {
       const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -2586,10 +2674,10 @@ async function rebuildContextMenus() {
     } catch (_) {
       /* noop */
     }
-    const items = [];
+    const entries = [];
     for (const [key, rec] of menuCommands) {
       if (activeTabId !== null && rec.tabId !== activeTabId) continue;
-      items.push({ key, rec });
+      entries.push(['cmd', '1', String(rec.scriptId || ''), String(rec.scriptName || ''), String(rec.key || key), String(rec.name || '')]);
     }
     // Scripts @run-at context-menu: se ofrecen para ejecutarlos a mano en la página activa.
     let runItems = [];
@@ -2599,6 +2687,16 @@ async function rebuildContextMenus() {
     } catch (_) {
       runItems = [];
     }
+    for (const s of runItems) entries.push(['run', '1', String(s.id || ''), String(s.name || ''), '', '']);
+    // El plan (grupos por script, etiquetas limpias, filtros y orden) lo construye el núcleo Blood (op 34).
+    const flags = [settings.contextMenuEnabled !== false, settings.contextMenuScripts !== false, settings.contextMenuCommands !== false];
+    let plan = null;
+    try {
+      if (ScriptDeckCore && typeof ScriptDeckCore.ctxMenuPlan === 'function') plan = ScriptDeckCore.ctxMenuPlan(flags, entries);
+    } catch (_) {
+      plan = null;
+    }
+    if (!plan || typeof plan !== 'object' || !Array.isArray(plan.items)) plan = { root: 'Tampermonkey', enabled: flags[0], items: [] };
     await new Promise((resolve) => {
       try {
         chrome.contextMenus.removeAll(() => resolve());
@@ -2607,33 +2705,26 @@ async function rebuildContextMenus() {
       }
     });
     contextMenuKeys.clear();
+    if (!plan.enabled) return;
     try {
       chrome.contextMenus.create({ id: 'sd-install-link', title: 'Instalar userscript con Tampermonkey', contexts: ['link'] }, () => void chrome.runtime.lastError);
     } catch (_) {
       /* noop */
     }
-    if (!items.length && !runItems.length) return;
+    if (!plan.items.length) return;
     await new Promise((resolve) => {
-      chrome.contextMenus.create({ id: 'sd-menu-root', title: 'Tampermonkey', contexts: ['page', 'action', 'selection'] }, () => resolve());
+      chrome.contextMenus.create({ id: 'sd-menu-root', title: String(plan.root || 'Tampermonkey'), contexts: ['page', 'action', 'selection'] }, () => resolve());
     });
-    for (const { key, rec } of items) {
-      const id = 'sd-cmd:' + key;
-      contextMenuKeys.set(id, key);
+    const ICONS = { group: '\uD83D\uDEE0\uFE0F ', command: '\uD83D\uDD27 ', run: '\u25B6 ' };
+    for (const it of plan.items) {
+      if (!it || !it.id) continue;
+      const kind = String(it.kind || '');
+      if (kind === 'command' && it.key) contextMenuKeys.set(String(it.id), String(it.key));
+      else if (kind === 'run' && it.scriptId) contextMenuKeys.set(String(it.id), 'run:' + String(it.scriptId));
+      const parentId = it.parent && String(it.parent) !== 'sd-menu-root' ? String(it.parent) : 'sd-menu-root';
       try {
         chrome.contextMenus.create(
-          { id, parentId: 'sd-menu-root', title: rec.name + (rec.scriptName ? ' (' + rec.scriptName + ')' : ''), contexts: ['page', 'action', 'selection'] },
-          () => void chrome.runtime.lastError
-        );
-      } catch (_) {
-        /* noop */
-      }
-    }
-    for (const s of runItems) {
-      const id = 'sd-run:' + s.id;
-      contextMenuKeys.set(id, 'run:' + s.id);
-      try {
-        chrome.contextMenus.create(
-          { id, parentId: 'sd-menu-root', title: 'Ejecutar: ' + s.name, contexts: ['page', 'action', 'selection'] },
+          { id: String(it.id), parentId, title: (ICONS[kind] || '') + String(it.title || ''), contexts: ['page', 'action', 'selection'] },
           () => void chrome.runtime.lastError
         );
       } catch (_) {
@@ -3374,23 +3465,80 @@ if (chrome.alarms) {
   });
 }
 
-if (chrome.notifications) {
-  chrome.notifications.onClicked.addListener((notifId) => {
-    if (String(notifId).indexOf('sd-updates-') !== 0) return;
+// Aviso de actualización de la propia extensión (Configuración > Apariencia > Mostrar notificación de actualización):
+//   off → nada; notification → notificación (5 min) cuyo clic abre las novedades; changelog → abre las novedades.
+function appChangelogUrl() {
+  return chrome.runtime.getURL('manager.html?view=about');
+}
+
+async function maybeNotifyAppUpdate(details) {
+  try {
+    if (!details || details.reason !== 'update') return { ok: false, skipped: 'no-update' };
+    const newV = chrome.runtime.getManifest().version;
+    const oldV = String(details.previousVersion || '');
+    if (oldV === newV) return { ok: false, skipped: 'same' };
+    const settings = await getSettings();
+    let kind = 'none';
+    try {
+      if (ScriptDeckCore && typeof ScriptDeckCore.updateNotify === 'function') kind = ScriptDeckCore.updateNotify([settings.updateNotification, '0', '0', '1']);
+    } catch (_) {
+      kind = 'none';
+    }
+    if (kind === 'notify') {
+      await showTimedNotification(
+        'sd-app-updated-' + Date.now(),
+        {
+          message: '¡Actualizado a la versión ' + newV + '!\nHaz clic aquí para ver los cambios recientes',
+          silent: false
+        },
+        300000
+      );
+      return { ok: true, action: 'notify', version: newV };
+    }
+    if (kind === 'open') {
+      await chrome.tabs.create({ url: appChangelogUrl() });
+      return { ok: true, action: 'open', version: newV };
+    }
+    return { ok: true, action: 'none', version: newV };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+// Clic en las notificaciones de actualizacion: scripts -> gestor; propia extension -> novedades (Acerca de).
+function handleNotificationClick(notifId) {
+  const id = String(notifId);
+  if (id.indexOf('sd-updates-') === 0 || id.indexOf('sd-updated-') === 0) {
     try {
       chrome.notifications.clear(notifId);
     } catch (_) {
       /* noop */
     }
     chrome.tabs.create({ url: chrome.runtime.getURL('manager.html') }).catch(() => {});
-  });
+    return 'manager';
+  }
+  if (id.indexOf('sd-app-updated-') === 0) {
+    try {
+      chrome.notifications.clear(notifId);
+    } catch (_) {
+      /* noop */
+    }
+    chrome.tabs.create({ url: appChangelogUrl() }).catch(() => {});
+    return 'changelog';
+  }
+  return '';
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+if (chrome.notifications) {
+  chrome.notifications.onClicked.addListener(handleNotificationClick);
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
   syncAll().catch((e) => console.error('[Bloodmonkey] onInstalled', e));
   getSettings()
     .then(setupUpdateAlarm)
     .catch((e) => console.error('[Bloodmonkey] alarm', e));
+  maybeNotifyAppUpdate(details).catch(() => {});
 });
 
 chrome.runtime.onStartup.addListener(() => {

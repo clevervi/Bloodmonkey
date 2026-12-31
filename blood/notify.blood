@@ -1,0 +1,378 @@
+namespace scriptdeck;
+
+// Notificaciones de actualización y política de actualización automática (estilo Tampermonkey 5.5.1):
+//   - notify_opts_json (OP_NOTIFY_OPTS, 35): normaliza las preferencias de notificaciones, menú
+//     contextual y CSS Personalizado.
+//   - update_decide_json (OP_UPDATE_DECIDE, 36): ¿instalar automáticamente una actualización o
+//     dejarla pendiente (preguntar)? según «Instalación automática», «No me preguntes por
+//     actualizaciones de scripts sencillas» y si la actualización es sencilla.
+//   - update_notify_text (OP_UPDATE_NOTIFY, 37): qué hacer con la notificación («off»,
+//     «notification», «changelog») para actualizaciones de scripts o de la propia extensión.
+//   - update_simple_text (OP_UPDATE_SIMPLE, 38): ¿la actualización de un script es sencilla?
+//     (mismos @grant, @connect, @require, @resource, @match/@include/@exclude, @run-at, mundo,
+//     sandbox y frames; añadir dependencias o permisos nuevos la convierte en compleja).
+
+fn nt_split(text: str, sep: u8) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        if i == text.len() || text.byte(i) == sep {
+            out.push(own(text[start..i]))
+            start = i + 1
+        }
+        i += 1
+    }
+    out
+}
+
+fn nt_field(rec: str, idx: u64) -> str {
+    let n: u64 = 0
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= rec.len() {
+        if i == rec.len() || rec.byte(i) == 0x1f {
+            if n == idx {
+                return rec[start..i]
+            }
+            n += 1
+            start = i + 1
+        }
+        i += 1
+    }
+    ""
+}
+
+fn nt_in(val: str, allowed: str) -> bool {
+    let parts = nt_split(allowed, '|')
+    let i: u64 = 0
+    while i < parts.len() {
+        if val == parts[i] {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+fn nt_pick(raw: str, allowed: str, def: str) -> str {
+    let v = lower_ascii(trim_str(raw))
+    if nt_in(v, allowed) {
+        return v
+    }
+    def.clone()
+}
+
+fn nt_flag(raw: str, def: bool) -> bool {
+    let v = lower_ascii(trim_str(raw))
+    if v == "1" || v == "true" || v == "on" || v == "yes" || v == "si" || v == "sí" {
+        return true
+    }
+    if v == "0" || v == "false" || v == "off" || v == "no" {
+        return false
+    }
+    def
+}
+
+// Decimal canónico (sin ceros a la izquierda) o "" si no es un número válido.
+fn nt_canon_dec(raw: str) -> str {
+    let t = trim_str(raw)
+    if t.len() == 0 {
+        return "".clone()
+    }
+    let b = std.bytes.Bytes.new()
+    let started = false
+    let i: u64 = 0
+    while i < t.len() {
+        let c = t.byte(i)
+        if c < '0' || c > '9' {
+            return "".clone()
+        }
+        if c != '0' || started {
+            started = true
+            b.push_byte(c)
+        }
+        i += 1
+    }
+    if !started {
+        return "0".clone()
+    }
+    b.to_str() ?? ""
+}
+
+// Campos (0x1f): updateNotification | updateHideAfter | silentScriptUpdate | contextMenuEnabled |
+// contextMenuScripts | contextMenuCommands | userCss
+pub fn notify_opts_json(input: str) -> str {
+    let mode = nt_pick(nt_field(input, 0), "off|notification|changelog", "changelog")
+    let hide_raw = nt_canon_dec(nt_field(input, 1))
+    let hide = if nt_in(hide_raw, "0|15000|30000|60000|300000|3600000") { hide_raw } else { "60000".clone() }
+    let silent = nt_flag(nt_field(input, 2), true)
+    let ctx_on = nt_flag(nt_field(input, 3), true)
+    let ctx_scripts = nt_flag(nt_field(input, 4), true)
+    let ctx_commands = nt_flag(nt_field(input, 5), true)
+    let css = user_css_clean(nt_field(input, 6))
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_kv_str(mut b, "updateNotification", mode)
+    b.push_byte(',')
+    push_kv_str(mut b, "updateHideAfter", hide)
+    b.push_byte(',')
+    push_kv_bool(mut b, "silentScriptUpdate", silent)
+    b.push_byte(',')
+    push_kv_bool(mut b, "contextMenuEnabled", ctx_on)
+    b.push_byte(',')
+    push_kv_bool(mut b, "contextMenuScripts", ctx_scripts)
+    b.push_byte(',')
+    push_kv_bool(mut b, "contextMenuCommands", ctx_commands)
+    b.push_byte(',')
+    push_kv_str(mut b, "userCss", css)
+    b.push_byte('}')
+    b.to_str() ?? "{}"
+}
+
+// Campos (0x1f): manual | autoInstall | silentSimple | simple
+// Salida: {"ask":bool,"install":bool}
+pub fn update_decide_json(input: str) -> str {
+    let manual = nt_flag(nt_field(input, 0), false)
+    let auto_install = nt_flag(nt_field(input, 1), true)
+    let silent = nt_flag(nt_field(input, 2), true)
+    let simple = nt_flag(nt_field(input, 3), false)
+    let install = !manual && auto_install && simple && silent
+    let ask = !manual && !install
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_kv_bool(mut b, "ask", ask)
+    b.push_byte(',')
+    push_kv_bool(mut b, "install", install)
+    b.push_byte('}')
+    b.to_str() ?? "{\"ask\":false,\"install\":false}"
+}
+
+// Campos (0x1f): notifyMode | hasPending | hasInstalled | selfUpdate
+// Salida: "none" | "pending" | "installed" | "notify" | "open"
+pub fn update_notify_text(input: str) -> str {
+    let mode = nt_pick(nt_field(input, 0), "off|notification|changelog", "changelog")
+    let pending = nt_flag(nt_field(input, 1), false)
+    let installed = nt_flag(nt_field(input, 2), false)
+    let self_update = nt_flag(nt_field(input, 3), false)
+    if self_update {
+        if mode == "off" {
+            return "none".clone()
+        }
+        if mode == "notification" {
+            return "notify".clone()
+        }
+        return "open".clone()
+    }
+    if mode == "off" {
+        return "none".clone()
+    }
+    if pending {
+        return "pending".clone()
+    }
+    if installed {
+        return "installed".clone()
+    }
+    "none".clone()
+}
+
+// Clave normalizada de una entrada de metadatos:
+//   mode 0 = minúsculas + trim, mode 1 = como 0 sin la parte "#..." (hash SRI), mode 2 = solo trim.
+fn nt_key(s: str, mode: u64) -> str {
+    let t = trim_str(s)
+    if mode == 1 {
+        let i: u64 = 0
+        while i < t.len() {
+            if t.byte(i) == '#' {
+                return own(lower_ascii(trim_str(t[0..i])))
+            }
+            i += 1
+        }
+        return own(lower_ascii(t))
+    }
+    if mode == 2 {
+        return own(t)
+    }
+    own(lower_ascii(t))
+}
+
+fn nt_list_eq(a: [str], b: [str], mode: u64) -> bool {
+    for x in a {
+        let k = nt_key(x, mode)
+        if k.len() == 0 {
+            continue
+        }
+        let found = false
+        for y in b {
+            if nt_key(y, mode) == k {
+                found = true
+            }
+        }
+        if !found {
+            return false
+        }
+    }
+    for y in b {
+        let k = nt_key(y, mode)
+        if k.len() == 0 {
+            continue
+        }
+        let found = false
+        for x in a {
+            if nt_key(x, mode) == k {
+                found = true
+            }
+        }
+        if !found {
+            return false
+        }
+    }
+    true
+}
+
+// Entrada: código antiguo + 0x1e + código nuevo. Salida: "1" (sencilla) o "0" (compleja).
+pub fn update_simple_text(input: str) -> str {
+    let recs = nt_split(input, 0x1e)
+    if recs.len() < 2 {
+        return "0".clone()
+    }
+    let a = parse_meta(recs[0])
+    let b = parse_meta(recs[1])
+    if !a.has_header || !b.has_header {
+        return "0".clone()
+    }
+    let same = true
+    if !nt_list_eq(a.grants, b.grants, 0) {
+        same = false
+    }
+    if !nt_list_eq(a.connects, b.connects, 0) {
+        same = false
+    }
+    if !nt_list_eq(a.reqs, b.reqs, 1) {
+        same = false
+    }
+    if !nt_list_eq(a.resources, b.resources, 1) {
+        same = false
+    }
+    if !nt_list_eq(a.matches, b.matches, 2) {
+        same = false
+    }
+    if !nt_list_eq(a.includes, b.includes, 2) {
+        same = false
+    }
+    if !nt_list_eq(a.excludes, b.excludes, 2) {
+        same = false
+    }
+    if !nt_list_eq(a.exclude_matches, b.exclude_matches, 2) {
+        same = false
+    }
+    if normalize_run_at(a.run_at_raw) != normalize_run_at(b.run_at_raw) {
+        same = false
+    }
+    if effective_world(a) != effective_world(b) {
+        same = false
+    }
+    if lower_ascii(trim_str(a.sandbox)) != lower_ascii(trim_str(b.sandbox)) {
+        same = false
+    }
+    if a.noframes != b.noframes || a.all_frames != b.all_frames {
+        same = false
+    }
+    if same { "1".clone() } else { "0".clone() }
+}
+
+test "notificaciones: preferencias normalizadas" {
+    let u = ctl(0x1f)
+    let def = notify_opts_json("")
+    assert find_sub(def, "\"updateNotification\":\"changelog\"", 0).is_some()
+    assert find_sub(def, "\"updateHideAfter\":\"60000\"", 0).is_some()
+    assert find_sub(def, "\"silentScriptUpdate\":true", 0).is_some()
+    assert find_sub(def, "\"contextMenuEnabled\":true", 0).is_some()
+    assert find_sub(def, "\"contextMenuScripts\":true", 0).is_some()
+    assert find_sub(def, "\"contextMenuCommands\":true", 0).is_some()
+    assert find_sub(def, "\"userCss\":\"\"", 0).is_some()
+    let cus = notify_opts_json("notification${u}15000${u}0${u}0${u}1${u}0${u}a{}b</style>c")
+    assert find_sub(cus, "\"updateNotification\":\"notification\"", 0).is_some()
+    assert find_sub(cus, "\"updateHideAfter\":\"15000\"", 0).is_some()
+    assert find_sub(cus, "\"silentScriptUpdate\":false", 0).is_some()
+    assert find_sub(cus, "\"contextMenuEnabled\":false", 0).is_some()
+    assert find_sub(cus, "\"contextMenuScripts\":true", 0).is_some()
+    assert find_sub(cus, "\"contextMenuCommands\":false", 0).is_some()
+    assert find_sub(cus, "a{}b<\\\\/style>c", 0).is_some()
+    let bad = notify_opts_json("nope${u}12345${u}x${u}y${u}${u}${u}${u}")
+    assert find_sub(bad, "\"updateNotification\":\"changelog\"", 0).is_some()
+    assert find_sub(bad, "\"updateHideAfter\":\"60000\"", 0).is_some()
+    assert find_sub(bad, "\"silentScriptUpdate\":true", 0).is_some()
+    assert find_sub(bad, "\"contextMenuScripts\":true", 0).is_some()
+    let zero = notify_opts_json("off${u}0${u}1${u}1${u}1${u}1${u}")
+    assert find_sub(zero, "\"updateHideAfter\":\"0\"", 0).is_some()
+    assert find_sub(zero, "\"updateNotification\":\"off\"", 0).is_some()
+}
+
+test "actualizaciones: decisión de instalar/preguntar y notificación" {
+    let u = ctl(0x1f)
+    // Automática + sencilla + silenciosa → instalar sin preguntar
+    let a = update_decide_json("0${u}1${u}1${u}1")
+    assert find_sub(a, "\"ask\":false", 0).is_some()
+    assert find_sub(a, "\"install\":true", 0).is_some()
+    // Compleja → queda pendiente (preguntar)
+    let b = update_decide_json("0${u}1${u}1${u}0")
+    assert find_sub(b, "\"ask\":true", 0).is_some()
+    assert find_sub(b, "\"install\":false", 0).is_some()
+    // Sencilla pero «No me preguntes…» desactivado → preguntar
+    let c = update_decide_json("0${u}1${u}0${u}1")
+    assert find_sub(c, "\"ask\":true", 0).is_some()
+    assert find_sub(c, "\"install\":false", 0).is_some()
+    // Comprobación manual → no instala ni pregunta
+    let d = update_decide_json("1${u}1${u}1${u}1")
+    assert find_sub(d, "\"ask\":false", 0).is_some()
+    assert find_sub(d, "\"install\":false", 0).is_some()
+    // Instalación automática desactivada → no instala, queda pendiente
+    let e = update_decide_json("0${u}0${u}1${u}1")
+    assert find_sub(e, "\"ask\":true", 0).is_some()
+    assert find_sub(e, "\"install\":false", 0).is_some()
+
+    // Notificación de actualizaciones de scripts
+    assert update_notify_text("changelog${u}1${u}0${u}0") == "pending"
+    assert update_notify_text("notification${u}1${u}1${u}0") == "pending"
+    assert update_notify_text("changelog${u}0${u}1${u}0") == "installed"
+    assert update_notify_text("off${u}1${u}1${u}0") == "none"
+    assert update_notify_text("off${u}0${u}0${u}0") == "none"
+    // Actualización de la propia extensión
+    assert update_notify_text("off${u}0${u}0${u}1") == "none"
+    assert update_notify_text("notification${u}0${u}0${u}1") == "notify"
+    assert update_notify_text("changelog${u}0${u}0${u}1") == "open"
+}
+
+test "actualizaciones: detección de actualización sencilla" {
+    let r = ctl(0x1e)
+    let base = "// ==UserScript==\n// @name Demo\n// @version 1.0\n// @match https://ejemplo.com/*\n// @grant GM_getValue\n// @connect api.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js\n// @run-at document-start\n// ==/UserScript==\ncode();\n"
+    let sameMeta = "// ==UserScript==\n// @name Demo\n// @version 1.1\n// @match https://ejemplo.com/*\n// @grant GM_getValue\n// @connect api.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js#sha256=abc\n// @run-at document-start\n// ==/UserScript==\ncode2();\n"
+    assert update_simple_text("${base}${r}${sameMeta}") == "1"
+    // Nuevo @require → compleja
+    let newReq = "// ==UserScript==\n// @name Demo\n// @version 1.1\n// @match https://ejemplo.com/*\n// @grant GM_getValue\n// @connect api.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js\n// @require https://otro.ejemplo.com/x.js\n// @run-at document-start\n// ==/UserScript==\ncode2();\n"
+    assert update_simple_text("${base}${r}${newReq}") == "0"
+    // Nuevo @grant → compleja
+    let newGrant = "// ==UserScript==\n// @name Demo\n// @version 1.1\n// @match https://ejemplo.com/*\n// @grant GM_getValue\n// @grant GM_xmlhttpRequest\n// @connect api.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js\n// @run-at document-start\n// ==/UserScript==\ncode2();\n"
+    assert update_simple_text("${base}${r}${newGrant}") == "0"
+    // Nuevo @connect → compleja
+    let newConnect = "// ==UserScript==\n// @name Demo\n// @version 1.1\n// @match https://ejemplo.com/*\n// @grant GM_getValue\n// @connect api.ejemplo.com\n// @connect otro.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js\n// @run-at document-start\n// ==/UserScript==\ncode2();\n"
+    assert update_simple_text("${base}${r}${newConnect}") == "0"
+    // Nuevo @match → compleja
+    let newMatch = "// ==UserScript==\n// @name Demo\n// @version 1.1\n// @match https://ejemplo.com/*\n// @match https://otro.com/*\n// @grant GM_getValue\n// @connect api.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js\n// @run-at document-start\n// ==/UserScript==\ncode2();\n"
+    assert update_simple_text("${base}${r}${newMatch}") == "0"
+    // Cambio de @run-at → compleja
+    let newRunAt = "// ==UserScript==\n// @name Demo\n// @version 1.1\n// @match https://ejemplo.com/*\n// @grant GM_getValue\n// @connect api.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js\n// @run-at document-end\n// ==/UserScript==\ncode2();\n"
+    assert update_simple_text("${base}${r}${newRunAt}") == "0"
+    // Cambio de mundo (@grant none → MAIN) → compleja
+    let mainSrc = "// ==UserScript==\n// @name Demo\n// @version 1.0\n// @match https://ejemplo.com/*\n// @grant none\n// ==/UserScript==\ncode();\n"
+    assert update_simple_text("${base}${r}${mainSrc}") == "0"
+    // Sin cabecera nueva → compleja
+    assert update_simple_text("${base}${r}code();") == "0"
+    // Sin separador → compleja
+    assert update_simple_text("solo-uno") == "0"
+    // Orden distinto de @grant/@require no importa
+    let reordered = "// ==UserScript==\n// @name Demo\n// @version 1.2\n// @grant GM_setValue\n// @grant GM_getValue\n// @match https://ejemplo.com/*\n// @connect api.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js\n// @run-at document-start\n// ==/UserScript==\ncode();\n"
+    let twoGrants = "// ==UserScript==\n// @name Demo\n// @version 1.0\n// @match https://ejemplo.com/*\n// @grant GM_getValue\n// @grant GM_setValue\n// @connect api.ejemplo.com\n// @require https://cdn.ejemplo.com/lib.js\n// @run-at document-start\n// ==/UserScript==\ncode();\n"
+    assert update_simple_text("${twoGrants}${r}${reordered}") == "1"
+}

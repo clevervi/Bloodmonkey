@@ -171,6 +171,7 @@
       menus = Array.isArray(state.menus) ? state.menus : [];
       apiAvailable = state.apiAvailable !== false;
       popupSettings = state.settings && typeof state.settings === 'object' ? state.settings : {};
+      applyPopupUserCss(popupSettings.userCss);
       globalEnabled = popupSettings.globalEnabled !== false;
       renderGlobalEnabled();
       {
@@ -682,7 +683,23 @@
     }
   }
 
-  function applyPopupI18n() {
+  // CSS Personalizado (Configuración > Apariencia): reglas del usuario aplicadas al popup.
+function applyPopupUserCss(css) {
+  const text = String(css || '');
+  let el = document.getElementById('sd-user-css');
+  if (!text) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('style');
+    el.id = 'sd-user-css';
+    document.head.append(el);
+  }
+  el.textContent = text;
+}
+
+function applyPopupI18n() {
     const lang = popupLang();
     try {
       document.documentElement.lang = lang;

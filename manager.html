@@ -368,6 +368,16 @@
                 <option value="16">16 px</option>
               </select>
             </label>
+            <label class="sf-field"><span>Mostrar notificación de actualización:</span>
+              <select id="prefUpdateNotify">
+                <option value="off">Desactivado</option>
+                <option value="notification">Mostrar notificación</option>
+                <option value="changelog">Abrir registro de cambios</option>
+              </select>
+            </label>
+            <label class="sf-field sf-field-wide adv-only"><span>CSS Personalizado:</span>
+              <textarea id="prefUserCss" class="template-area user-css-area" spellcheck="false" placeholder="/* Reglas CSS para la interfaz de Tampermonkey */"></textarea>
+            </label>
             <label class="sf-field adv-only"><span>Servicio de Favicon:</span>
               <select id="prefFavicon">
                 <option value="native">Nativo</option>
@@ -478,6 +488,15 @@
           </div>
         </div>
 
+        <div class="tm-card adv-only" id="contextMenuCard">
+          <h3>Menú contextual</h3>
+          <div class="settings-form">
+            <label class="sf-check"><input type="checkbox" id="sfCtxEnabled" /><span>Habilitar menú contextual</span></label>
+            <label class="sf-check"><input type="checkbox" id="sfCtxScripts" /><span>Userscripts que usan @run-at context-menu</span></label>
+            <label class="sf-check"><input type="checkbox" id="sfCtxCommands" /><span>Comandos de menú de userscript</span></label>
+          </div>
+        </div>
+
         <div class="tm-card">
           <h3>Búsqueda de Userscript</h3>
           <div class="settings-form">
@@ -507,6 +526,17 @@
             </label>
             <label class="sf-check"><input type="checkbox" id="sfCheckOnStart" /><span>Instalación automática</span></label>
             <label class="sf-check adv-only"><input type="checkbox" id="sfUpdateDisabled" /><span>Actualizar scripts deshabilitados</span></label>
+            <label class="sf-check adv-only"><input type="checkbox" id="sfSilentUpdate" /><span>No me preguntes por actualizaciones de scripts sencillas</span></label>
+            <label class="sf-field adv-only"><span>Ocultar notificación después de:</span>
+              <select id="sfHideAfter">
+                <option value="0">Nunca</option>
+                <option value="15000">15 Segundos</option>
+                <option value="30000">30 Segundos</option>
+                <option value="60000">1 Minuto</option>
+                <option value="300000">5 Minutos</option>
+                <option value="3600000">1 Hora</option>
+              </select>
+            </label>
             <label class="sf-field adv-only"><span>Intervalo de comprobación (horas):</span><input type="number" id="sfInterval" min="1" max="168" /></label>
             <div class="sf-actions"><button id="saveUpdateBtn" class="btn" type="button">Guardar</button></div>
           </div>

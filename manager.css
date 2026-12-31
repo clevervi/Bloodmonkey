@@ -2352,6 +2352,12 @@ html[data-theme='dark'] .paused-bar strong {
   font-size: 12px;
 }
 
+.user-css-area {
+  min-height: 80px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
 .system-tags {
   display: flex;
   flex-wrap: wrap;

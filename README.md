@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.24
+# Tampermonkey (Bloodmonkey) 2.25
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,22 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.25: Menú contextual, notificaciones de actualización y CSS Personalizado con Blood 3.1.0
+
+- **Núcleo Blood 3.1.0** (`wasm/core.wasm` recompilado, 60 tests): nuevos `blood/context.blood` y `blood/notify.blood` con:
+  - `OP_CTX_PLAN` (34) → `Core.ctxMenuPlan(...)`: plan del menú contextual (raíz Tampermonkey, grupos por script, comandos con la etiqueta sin el prefijo del script, scripts `@run-at context-menu` y filtros de las 3 casillas).
+  - `OP_NOTIFY_OPTS` (35) → `Core.notifyOpts(...)`: normaliza notificación de actualización (off/notification/changelog), ocultar notificación tras (0/15/30 s, 1/5 min, 1 h), silencio de actualizaciones sencillas, las 3 casillas del Menú contextual y el CSS Personalizado.
+  - `OP_UPDATE_DECIDE` (36) → `Core.updateDecide(...)`: ¿instalar una actualización automáticamente o dejarla pendiente? (automática + sencilla + silenciosa → instalar; compleja o no silenciosa → pendiente; comprobación manual → nada).
+  - `OP_UPDATE_NOTIFY` (37) → `Core.updateNotify(...)`: qué hacer con la notificación (scripts: pendientes/instaladas/ninguna; propia extensión: off/notification/changelog).
+  - `OP_UPDATE_SIMPLE` (38) → `Core.updateSimple(old, new)`: una actualización es sencilla si no cambian `@grant`, `@connect`, `@require`/`@resource` (los hashes SRI no cuentan), `@match`/`@include`/`@exclude`, `@run-at`, mundo, sandbox ni frames.
+  - `OP_USER_CSS` (39) → `Core.userCss(css)`: limpia el CSS Personalizado (sin caracteres de control, neutraliza `</style`, tope 20000 bytes sin partir UTF-8).
+  - i18n: 22 cadenas nuevas es→en (251 en total).
+- **Configuración > Menú contextual** (avanzado, como TM 5.5.1): «Habilitar menú contextual», «Userscripts que usan @run-at context-menu» y «Comandos de menú de userscript» (activadas por defecto). `background.js` reconstruye el menú desde el plan de Blood: raíz Tampermonkey, enlace «Instalar userscript con Tampermonkey», grupos 🛠️ con comandos 🔧 y scripts ▶; el clic ejecuta el script `@run-at context-menu` o el comando `GM_registerMenuCommand`.
+- **Configuración > Apariencia**: «Mostrar notificación de actualización» (Desactivado / Mostrar notificación / Abrir registro de cambios; por defecto Abrir registro) y «CSS Personalizado» (avanzado). Al actualizar la extensión se notifica «¡Actualizado a la versión X!» (clic → novedades) o se abre directamente el registro de cambios (Acerca de). El CSS se guarda en `settings.userCss` y se aplica al gestor y al popup (`#sd-user-css`).
+- **Configuración > Actualización de Userscript**: «No me preguntes por actualizaciones de scripts sencillas» (activado por defecto) y «Ocultar notificación después de» (Nunca, 15/30 s, 1/5 min, 1 h; por defecto 1 minuto). Las actualizaciones sencillas se instalan solas si «Instalación automática» y el silencio están activos; las complejas (nuevos permisos, dependencias o patrones) quedan pendientes con notificación. La notificación respeta «Mostrar notificación de actualización» y se auto-cierra según «Ocultar notificación después de».
+- **Ajustes serializados**: las escrituras de ajustes en el service worker se encadenan para que varios cambios seguidos (p. ej. varias casillas) no se pisen entre sí.
+- Pruebas: `blood check` + **60** tests Blood; `validate.mjs` **422**; nueva UI 2.25 (**50**); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30) y UI 2.24 (57) en verde.
 
 ## Bloodmonkey 2.24: Editor estilo Tampermonkey 5.5.1 (Configuración > Editor, temas, keymaps y guardado) con Blood 3.0.0
 

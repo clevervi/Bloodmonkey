@@ -357,6 +357,72 @@ fn en_lookup(s: str) -> str {
     if s == "Preferencias del editor guardadas" {
         return "Editor preferences saved".clone()
     }
+    if s == "Desactivado" {
+        return "Disabled".clone()
+    }
+    if s == "Mostrar notificación" {
+        return "Show notification".clone()
+    }
+    if s == "Abrir registro de cambios" {
+        return "Open changelog".clone()
+    }
+    if s == "Mostrar notificación de actualización:" {
+        return "Show update notification:".clone()
+    }
+    if s == "CSS Personalizado:" {
+        return "Custom CSS:".clone()
+    }
+    if s == "Menú contextual" {
+        return "Context Menu".clone()
+    }
+    if s == "Habilitar menú contextual" {
+        return "Enable context menu".clone()
+    }
+    if s == "Userscripts que usan @run-at context-menu" {
+        return "Userscripts using @run-at context-menu".clone()
+    }
+    if s == "Comandos de menú de userscript" {
+        return "Script menu commands".clone()
+    }
+    if s == "No me preguntes por actualizaciones de scripts sencillas" {
+        return "Don't ask me for simple script updates".clone()
+    }
+    if s == "Ocultar notificación después de:" {
+        return "Hide notification after:".clone()
+    }
+    if s == "15 Segundos" {
+        return "15 Seconds".clone()
+    }
+    if s == "30 Segundos" {
+        return "30 Seconds".clone()
+    }
+    if s == "1 Minuto" {
+        return "1 Minute".clone()
+    }
+    if s == "5 Minutos" {
+        return "5 Minutes".clone()
+    }
+    if s == "1 Hora" {
+        return "1 Hour".clone()
+    }
+    if s == "Notificación de actualización guardada" {
+        return "Update notification saved".clone()
+    }
+    if s == "No se pudo guardar la notificación de actualización" {
+        return "Could not save the update notification".clone()
+    }
+    if s == "CSS Personalizado guardado" {
+        return "Custom CSS saved".clone()
+    }
+    if s == "No se pudo guardar el CSS Personalizado" {
+        return "Could not save Custom CSS".clone()
+    }
+    if s == "Menú contextual guardado" {
+        return "Context menu saved".clone()
+    }
+    if s == "No se pudo guardar el Menú contextual" {
+        return "Could not save the context menu".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }

@@ -7,7 +7,7 @@ namespace scriptdeck;
 //   - Devuelve `-n < 0`: `out` es pequeño; se necesitan `n` bytes.
 // El host (core.js / Node) asigna `out` con `blood_alloc` y lo libera al terminar.
 
-pub const CORE_VERSION: str = "3.0.0"
+pub const CORE_VERSION: str = "3.1.0"
 
 pub const OP_VERSION: u32 = 1
 pub const OP_PARSE_META: u32 = 2
@@ -38,6 +38,12 @@ pub const OP_EXT_DUE: u32 = 29
 pub const OP_POPUP_ORDER: u32 = 31
 pub const OP_EDITOR_PREFS: u32 = 32
 pub const OP_EDITOR_OPTS: u32 = 33
+pub const OP_CTX_PLAN: u32 = 34
+pub const OP_NOTIFY_OPTS: u32 = 35
+pub const OP_UPDATE_DECIDE: u32 = 36
+pub const OP_UPDATE_NOTIFY: u32 = 37
+pub const OP_UPDATE_SIMPLE: u32 = 38
+pub const OP_USER_CSS: u32 = 39
 pub const OP_TRANSPILE_TS: u32 = 20
 pub const OP_TRANSPILE_SCSS: u32 = 21
 pub const OP_PASSTHROUGH: u32 = 22
@@ -181,6 +187,24 @@ fn dispatch(op: u32, input: [u8]) -> str {
     }
     if op == OP_EDITOR_OPTS {
         return editor_opts_json()
+    }
+    if op == OP_CTX_PLAN {
+        return ctx_menu_plan_json(text)
+    }
+    if op == OP_NOTIFY_OPTS {
+        return notify_opts_json(text)
+    }
+    if op == OP_UPDATE_DECIDE {
+        return update_decide_json(text)
+    }
+    if op == OP_UPDATE_NOTIFY {
+        return update_notify_text(text)
+    }
+    if op == OP_UPDATE_SIMPLE {
+        return update_simple_text(text)
+    }
+    if op == OP_USER_CSS {
+        return user_css_clean(text)
     }
     if op == OP_VALIDATE {
         let m = parse_meta(text)

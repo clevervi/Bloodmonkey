@@ -38,6 +38,12 @@
     POPUP_ORDER: 31,
     EDITOR_PREFS: 32,
     EDITOR_OPTS: 33,
+    CTX_PLAN: 34,
+    NOTIFY_OPTS: 35,
+    UPDATE_DECIDE: 36,
+    UPDATE_NOTIFY: 37,
+    UPDATE_SIMPLE: 38,
+    USER_CSS: 39,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -727,6 +733,235 @@
     return out;
   }
 
+  // --- Menú contextual, notificaciones de actualización y CSS Personalizado (Blood 3.1+; ops 34-39) ---
+  var NOTIFY_OPTS_LIST = ['off', 'notification', 'changelog'];
+  var HIDE_AFTER_LIST = ['0', '15000', '30000', '60000', '300000', '3600000'];
+
+  function cssCleanFallback(text) {
+    var s = String(text == null ? '' : text);
+    var out = '';
+    var bytes = 0;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      var code = s.charCodeAt(i);
+      if (ch === '\r') {
+        if (s.charAt(i + 1) === '\n') i++;
+        ch = '\n';
+      } else if (code < 0x20 && ch !== '\n' && ch !== '\t') {
+        continue;
+      }
+      if (s.substr(i, 7).toLowerCase() === '</style') {
+        ch = '<\\/style';
+        i += 6;
+      }
+      var add = enc.encode(ch).length;
+      if (bytes + add > 20000) break;
+      out += ch;
+      bytes += add;
+    }
+    return out.trim();
+  }
+
+  // CSS Personalizado limpio (sin `</style`, sin caracteres de control, tope 20000 bytes).
+  function userCss(text) {
+    var raw = call(OP.USER_CSS, String(text == null ? '' : text));
+    if (raw !== null && raw !== undefined) return raw;
+    return cssCleanFallback(text);
+  }
+
+  function flagText(v, def) {
+    if (v === undefined || v === null || v === '') return def ? '1' : '0';
+    if (typeof v === 'boolean') return v ? '1' : '0';
+    var s = String(v).trim().toLowerCase();
+    if (s === '1' || s === 'true' || s === 'on' || s === 'yes' || s === 'si' || s === 's\u00ed') return '1';
+    if (s === '0' || s === 'false' || s === 'off' || s === 'no') return '0';
+    return def ? '1' : '0';
+  }
+
+  // Normaliza notificaciones de actualización, menú contextual y CSS Personalizado (OP_NOTIFY_OPTS -> JSON).
+  function notifyOpts(fields) {
+    var parts = Array.isArray(fields) ? fields.map(function (x) { return x == null ? '' : String(x); }) : String(fields == null ? '' : fields).split('\x1f');
+    var raw = call(OP.NOTIFY_OPTS, parts.join('\x1f'));
+    if (raw) {
+      try {
+        return JSON.parse(raw);
+      } catch (_) {
+        /* respaldo */
+      }
+    }
+    var f = function (i) { return parts[i] === undefined || parts[i] === null ? '' : String(parts[i]).trim(); };
+    var mode = NOTIFY_OPTS_LIST.indexOf(f(0).toLowerCase()) !== -1 ? f(0).toLowerCase() : 'changelog';
+    var hide = /^[0-9]+$/.test(f(1)) ? String(parseInt(f(1), 10)) : '';
+    if (HIDE_AFTER_LIST.indexOf(hide) === -1) hide = '60000';
+    return {
+      updateNotification: mode,
+      updateHideAfter: hide,
+      silentScriptUpdate: flagText(f(2), true) === '1',
+      contextMenuEnabled: flagText(f(3), true) === '1',
+      contextMenuScripts: flagText(f(4), true) === '1',
+      contextMenuCommands: flagText(f(5), true) === '1',
+      userCss: cssCleanFallback(parts[6] === undefined ? '' : parts[6])
+    };
+  }
+
+  function ctxLabelFallback(scriptName, cmdName) {
+    var sn = String(scriptName || '').trim();
+    var cn = String(cmdName || '').trim();
+    if (!sn || !cn || cn.indexOf(sn) !== 0) return cn;
+    var rest = cn.slice(sn.length).replace(/^[ \-:+\/]+/, '').trim();
+    return rest || cn;
+  }
+
+  // Plan del menú contextual (OP_CTX_PLAN -> JSON): flags [enabled, scriptsOn, commandsOn] y
+  // entradas [kind, enabled, scriptId, scriptName, key, cmdName].
+  function ctxMenuPlan(flags, entries) {
+    var fl = Array.isArray(flags) ? flags : [flags === undefined ? true : flags, true, true];
+    var fstr = [flagText(fl[0], true), flagText(fl[1], true), flagText(fl[2], true)].join('\x1f');
+    var list = [];
+    for (var n = 0; n < (entries || []).length; n++) {
+      var e = entries[n];
+      if (Array.isArray(e)) list.push(e.slice(0, 6).map(function (x) { return x == null ? '' : String(x); }));
+    }
+    var input = fstr + '\x1e' + list.map(function (r) { return r.join('\x1f'); }).join('\x1e');
+    var raw = call(OP.CTX_PLAN, input);
+    if (raw) {
+      try {
+        return JSON.parse(raw);
+      } catch (_) {
+        /* respaldo */
+      }
+    }
+    // Respaldo JS sin WASM
+    var enabled = flagText(fl[0], true) === '1';
+    var scriptsOn = flagText(fl[1], true) === '1';
+    var commandsOn = flagText(fl[2], true) === '1';
+    var items = [];
+    if (enabled) {
+      var isOn = function (r) { return String(r[1] === undefined ? '1' : r[1]).trim().toLowerCase() !== '0'; };
+      var groups = [];
+      var i, j;
+      for (i = 0; i < list.length; i++) {
+        var r = list[i];
+        if (r[0] !== 'cmd' || !commandsOn || !isOn(r)) continue;
+        if (groups.indexOf(r[2]) !== -1) continue;
+        groups.push(r[2]);
+        items.push({ id: 'sd-ctx-grp:' + r[2], parent: 'sd-menu-root', kind: 'group', title: r[3], scriptId: r[2], key: '' });
+        for (j = 0; j < list.length; j++) {
+          var r2 = list[j];
+          if (r2[0] === 'cmd' && isOn(r2) && r2[2] === r[2]) {
+            items.push({ id: 'sd-cmd:' + r2[4], parent: 'sd-ctx-grp:' + r[2], kind: 'command', title: ctxLabelFallback(r2[3], r2[5]), scriptId: r2[2], key: r2[4] });
+          }
+        }
+      }
+      if (scriptsOn) {
+        for (i = 0; i < list.length; i++) {
+          var rr = list[i];
+          if (rr[0] === 'run' && isOn(rr)) {
+            items.push({ id: 'sd-run:' + rr[2], parent: 'sd-menu-root', kind: 'run', title: rr[3], scriptId: rr[2], key: '' });
+          }
+        }
+      }
+    }
+    return { root: 'Tampermonkey', enabled: enabled, items: items };
+  }
+
+  function flagsToInput(parts) {
+    return parts.map(function (x) { return x === undefined || x === null ? '' : String(x); }).join('\x1f');
+  }
+
+  // ¿Instalar automáticamente una actualización o dejarla pendiente? (OP_UPDATE_DECIDE -> {ask, install})
+  function updateDecide(fields) {
+    var parts = Array.isArray(fields) ? fields : String(fields == null ? '' : fields).split('\x1f');
+    var raw = call(OP.UPDATE_DECIDE, flagsToInput(parts));
+    if (raw) {
+      try {
+        return JSON.parse(raw);
+      } catch (_) {
+        /* respaldo */
+      }
+    }
+    var manual = flagText(parts[0], false) === '1';
+    var autoInstall = flagText(parts[1], true) === '1';
+    var silent = flagText(parts[2], true) === '1';
+    var simple = flagText(parts[3], false) === '1';
+    var install = !manual && autoInstall && simple && silent;
+    return { ask: !manual && !install, install: install };
+  }
+
+  // Qué hacer con la notificación: "none" | "pending" | "installed" | "notify" | "open" (OP_UPDATE_NOTIFY).
+  function updateNotify(fields) {
+    var parts = Array.isArray(fields) ? fields : String(fields == null ? '' : fields).split('\x1f');
+    var raw = call(OP.UPDATE_NOTIFY, flagsToInput(parts));
+    if (raw) return raw;
+    var mode = NOTIFY_OPTS_LIST.indexOf(String(parts[0] == null ? '' : parts[0]).trim().toLowerCase()) !== -1 ? String(parts[0]).trim().toLowerCase() : 'changelog';
+    if (flagText(parts[3], false) === '1') return mode === 'off' ? 'none' : mode === 'notification' ? 'notify' : 'open';
+    if (mode === 'off') return 'none';
+    if (flagText(parts[1], false) === '1') return 'pending';
+    if (flagText(parts[2], false) === '1') return 'installed';
+    return 'none';
+  }
+
+  function simpleMetaFallback(src) {
+    var s = String(src || '');
+    var start = s.indexOf('// ==UserScript==');
+    if (start === -1) return null;
+    var end = s.indexOf('// ==/UserScript==', start);
+    var head = end === -1 ? s.slice(start) : s.slice(start, end);
+    var lines = head.split(/\r?\n/);
+    var out = { grant: [], connect: [], require: [], resource: [], match: [], include: [], exclude: [], 'exclude-match': [], run: [], world: [], sandbox: [], noframes: [], 'all-frames': [] };
+    var pick = function (key) {
+      if (key === 'run-at') return 'run';
+      if (key === 'grant' || key === 'connect' || key === 'require' || key === 'resource' || key === 'match' || key === 'include' || key === 'exclude' || key === 'exclude-match' || key === 'sandbox' || key === 'noframes' || key === 'all-frames') return key;
+      if (key === 'world' || key === 'inject-into') return 'world';
+      return '';
+    };
+    for (var i = 0; i < lines.length; i++) {
+      var m = /^\s*\/\/\s*@([a-zA-Z-]+)\s*(.*)$/.exec(lines[i]);
+      if (!m) continue;
+      var k = pick(m[1].toLowerCase());
+      if (k) out[k].push(m[2].trim());
+    }
+    var norm = function (arr, cutHash, lower) {
+      return arr.map(function (x) { var v = x; if (cutHash) { var h = v.indexOf('#'); if (h !== -1) v = v.slice(0, h); } v = v.trim(); return lower ? v.toLowerCase() : v; }).filter(Boolean).sort().join('|');
+    };
+    var worldOf = function (o) {
+      var w = (o.world[0] || '').toLowerCase();
+      if (w === 'main' || w === 'page') return 'MAIN';
+      if (w === 'isolated' || w === 'content') return 'ISOLATED';
+      var gs = o.grant.map(function (g) { return g.toLowerCase().trim(); }).filter(Boolean);
+      if (gs.indexOf('unsafewindow') !== -1) return 'MAIN';
+      if (!gs.length || gs.every(function (g) { return g === 'none'; })) return 'MAIN';
+      return 'ISOLATED';
+    };
+    var run = (out.run[0] || '').toLowerCase().replace(/-/g, '_');
+    if (run === 'context_menu' || run === 'contextmenu') run = 'context-menu';
+    else if (run === 'document_body') run = 'document_body';
+    else if (run !== 'document_end' && run !== 'document_idle' && run !== 'document_start') run = 'document_start';
+    return {
+      grants: norm(out.grant, false, true), connects: norm(out.connect, false, true),
+      reqs: norm(out.require, true, true), resources: norm(out.resource, true, true),
+      matches: norm(out.match, false, false), includes: norm(out.include, false, false), excludes: norm(out.exclude, false, false),
+      excludeMatches: norm(out['exclude-match'], false, false), run: run, world: worldOf(out),
+      sandbox: norm(out.sandbox, false, true), noframes: out.noframes.length > 0, allFrames: out['all-frames'].length > 0
+    };
+  }
+
+  // ¿Actualización sencilla? Mismos permisos, dependencias, patrones, @run-at, mundo y sandbox (OP_UPDATE_SIMPLE).
+  function updateSimple(oldSource, newSource) {
+    var a = String(oldSource == null ? '' : oldSource);
+    var b = String(newSource == null ? '' : newSource);
+    var raw = call(OP.UPDATE_SIMPLE, a + '\x1e' + b);
+    if (raw === '1' || raw === '0') return raw === '1';
+    var ma = simpleMetaFallback(a);
+    var mb = simpleMetaFallback(b);
+    if (!ma || !mb) return false;
+    var keys = ['grants', 'connects', 'reqs', 'resources', 'matches', 'includes', 'excludes', 'excludeMatches', 'run', 'world', 'sandbox', 'noframes', 'allFrames'];
+    for (var i = 0; i < keys.length; i++) {
+      if (String(ma[keys[i]]) !== String(mb[keys[i]])) return false;
+    }
+    return true;
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -912,6 +1147,12 @@
     popupOrder: popupOrder,
     editorOpts: editorOpts,
     editorPrefs: editorPrefs,
+    ctxMenuPlan: ctxMenuPlan,
+    notifyOpts: notifyOpts,
+    updateDecide: updateDecide,
+    updateNotify: updateNotify,
+    updateSimple: updateSimple,
+    userCss: userCss,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

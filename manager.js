@@ -153,6 +153,13 @@ body {
   const saveUpdateBtn = $('saveUpdateBtn');
   const prefTheme = $('prefTheme');
   const prefFontSize = $('prefFontSize');
+  const prefUpdateNotify = $('prefUpdateNotify');
+  const prefUserCss = $('prefUserCss');
+  const sfCtxEnabled = $('sfCtxEnabled');
+  const sfCtxScripts = $('sfCtxScripts');
+  const sfCtxCommands = $('sfCtxCommands');
+  const sfSilentUpdate = $('sfSilentUpdate');
+  const sfHideAfter = $('sfHideAfter');
   const edEnabled = $('edEnabled');
   const edTheme = $('edTheme');
   const edZoom = $('edZoom');
@@ -2924,6 +2931,22 @@ body {
     });
   }
 
+  // CSS Personalizado (Configuración > Apariencia): reglas del usuario aplicadas a la interfaz del gestor.
+  function applyUserCss(css) {
+    const text = String(css || '');
+    let el = document.getElementById('sd-user-css');
+    if (!text) {
+      if (el) el.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement('style');
+      el.id = 'sd-user-css';
+      document.head.append(el);
+    }
+    el.textContent = text;
+  }
+
   function renderSettingsView() {
     if (!settingsForm) return;
     renderManagedBanner();
@@ -2952,6 +2975,13 @@ body {
     if (sfBadgeMode) sfBadgeMode.value = ['off', 'active', 'alltime', 'running', 'running_unique'].indexOf(settings.badgeMode) !== -1 ? settings.badgeMode : 'alltime';
     if (sfBadgeColor && document.activeElement !== sfBadgeColor) sfBadgeColor.value = /^#[0-9a-fA-F]{6}$/.test(String(settings.badgeColor || '')) ? settings.badgeColor : '#ee3131';
     if (sfBlacklist && document.activeElement !== sfBlacklist) sfBlacklist.value = settings.blacklist || '';
+    if (prefUpdateNotify) prefUpdateNotify.value = ['off', 'notification', 'changelog'].indexOf(settings.updateNotification) !== -1 ? settings.updateNotification : 'changelog';
+    if (prefUserCss && document.activeElement !== prefUserCss) prefUserCss.value = settings.userCss || '';
+    if (sfCtxEnabled) sfCtxEnabled.checked = settings.contextMenuEnabled !== false;
+    if (sfCtxScripts) sfCtxScripts.checked = settings.contextMenuScripts !== false;
+    if (sfCtxCommands) sfCtxCommands.checked = settings.contextMenuCommands !== false;
+    if (sfSilentUpdate) sfSilentUpdate.checked = settings.silentScriptUpdate !== false;
+    if (sfHideAfter) sfHideAfter.value = String([0, 15000, 30000, 60000, 300000, 3600000].indexOf(Number(settings.updateHideAfter)) !== -1 ? Number(settings.updateHideAfter) : 60000);
     renderSystemTags();
     prefTheme.value = prefs.theme;
     prefFontSize.value = String(parseInt(prefs.fontSize, 10) || 13);
@@ -2981,9 +3011,16 @@ body {
           checkUpdatesOnStart: sfCheckOnStart.checked,
           updateDisabled: sfUpdateDisabled ? sfUpdateDisabled.checked : false,
           updateIntervalHours: Number(sfInterval.value) || 12,
-          trashMode: sfTrashMode.value
+          trashMode: sfTrashMode.value,
+          updateNotification: prefUpdateNotify ? prefUpdateNotify.value : 'changelog',
+          updateHideAfter: sfHideAfter ? Number(sfHideAfter.value) || 0 : 60000,
+          silentScriptUpdate: sfSilentUpdate ? sfSilentUpdate.checked : true,
+          contextMenuEnabled: sfCtxEnabled ? sfCtxEnabled.checked : true,
+          contextMenuScripts: sfCtxScripts ? sfCtxScripts.checked : true,
+          contextMenuCommands: sfCtxCommands ? sfCtxCommands.checked : true
         },
-        sfBlacklist ? { blacklist: sfBlacklist.value } : {}
+        sfBlacklist ? { blacklist: sfBlacklist.value } : {},
+        prefUserCss ? { userCss: prefUserCss.value } : {}
       )
     });
     saveSettingsBtn.disabled = false;
@@ -3009,6 +3046,7 @@ body {
     updates = Array.isArray(state.updates) ? state.updates.slice() : [];
     trash = Array.isArray(state.trash) ? state.trash.slice() : [];
     settings = state.settings && typeof state.settings === 'object' ? state.settings : {};
+    applyUserCss(settings.userCss);
     stats = state.stats && typeof state.stats === 'object' ? state.stats : {};
     connectGrants = state.connectGrants && typeof state.connectGrants === 'object' ? state.connectGrants : {};
     gmValues = state.gmValues && typeof state.gmValues === 'object' ? state.gmValues : {};
@@ -3597,6 +3635,36 @@ body {
     });
   }
   prefFontSize.addEventListener('change', () => savePref('fontSize', prefFontSize.value));
+  if (prefUpdateNotify) {
+    prefUpdateNotify.addEventListener('change', async () => {
+      const v = ['off', 'notification', 'changelog'].indexOf(prefUpdateNotify.value) !== -1 ? prefUpdateNotify.value : 'changelog';
+      const res = await send({ type: 'SD_SAVE_SETTINGS', settings: { updateNotification: v } });
+      await refreshState();
+      toast(res && res.ok ? 'Notificación de actualización guardada' : 'No se pudo guardar la notificación de actualización', res && res.ok ? 'ok' : 'error');
+    });
+  }
+  if (prefUserCss) {
+    prefUserCss.addEventListener('change', async () => {
+      const res = await send({ type: 'SD_SAVE_SETTINGS', settings: { userCss: prefUserCss.value } });
+      await refreshState();
+      const cleaned = res && res.ok && res.settings ? String(res.settings.userCss || '') : prefUserCss.value;
+      if (prefUserCss.value !== cleaned && document.activeElement !== prefUserCss) prefUserCss.value = cleaned;
+      applyUserCss(cleaned);
+      toast(res && res.ok ? 'CSS Personalizado guardado' : 'No se pudo guardar el CSS Personalizado', res && res.ok ? 'ok' : 'error');
+    });
+  }
+  for (const pair of [[sfCtxEnabled, 'contextMenuEnabled'], [sfCtxScripts, 'contextMenuScripts'], [sfCtxCommands, 'contextMenuCommands']]) {
+    const el = pair[0];
+    const key = pair[1];
+    if (!el) continue;
+    el.addEventListener('change', async () => {
+      const patch = {};
+      patch[key] = !!el.checked;
+      const res = await send({ type: 'SD_SAVE_SETTINGS', settings: patch });
+      await refreshState();
+      toast(res && res.ok ? 'Menú contextual guardado' : 'No se pudo guardar el Menú contextual', res && res.ok ? 'ok' : 'error');
+    });
+  }
   // Sección Editor: cada cambio se normaliza en Blood (OP_EDITOR_PREFS) y se aplica al momento.
   renderEditorOptions();
   const edSelects = [
