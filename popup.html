@@ -15,13 +15,32 @@
           <p id="subtitle">Userscripts nativos · MV3</p>
         </div>
       </div>
-      <button id="reloadTab" class="icon-btn" type="button" title="Recargar la pestaña actual" aria-label="Recargar la pestaña actual">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-          <path d="M21 3v6h-6" />
-        </svg>
-      </button>
+      <div class="top-actions">
+        <button id="openManager" class="icon-btn" type="button" title="Abrir el gestor de scripts" aria-label="Abrir el gestor de scripts">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h6M14 18h6" />
+            <circle cx="16" cy="6" r="2" />
+            <circle cx="8" cy="12" r="2" />
+            <circle cx="12" cy="18" r="2" />
+          </svg>
+        </button>
+        <button id="reloadTab" class="icon-btn" type="button" title="Recargar la pestaña actual" aria-label="Recargar la pestaña actual">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+        </button>
+      </div>
     </header>
+
+    <div id="apiBanner" class="banner" hidden>
+      <strong>Falta activar el permiso de user scripts.</strong>
+      <span>En brave://extensions → Detalles de ScriptDeck, activa «Permitir secuencias de comandos del usuario» y recarga la extensión.</span>
+      <div class="banner-actions">
+        <button id="openExtensions" class="btn" type="button">Abrir extensiones</button>
+        <button id="copyInstructions" class="btn btn-ghost" type="button">Copiar instrucciones</button>
+      </div>
+    </div>
 
     <div id="tabInfo" class="tab-info">Comprobando pestaña…</div>
 
@@ -32,7 +51,6 @@
       <span id="footerHint" class="footer-hint"></span>
     </footer>
 
-    <script src="catalog.js"></script>
     <script src="core.js"></script>
     <script src="popup.js"></script>
   </body>

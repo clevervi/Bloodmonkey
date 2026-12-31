@@ -2,51 +2,91 @@
   <img src="docs/banner.png" alt="ScriptDeck: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# ScriptDeck 2.0
+# ScriptDeck 2.1
 
-**ScriptDeck** es una extensión para navegadores basados en Chromium (Brave, Chrome, Edge…) que ejecuta userscripts como content scripts nativos y **no depende de Tampermonkey**. La lógica de usuarios (metadatos, planificador de registros, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
+**ScriptDeck** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
-## Arquitectura: Blood → WASM + glue JS
+## Cómo funciona (modelo Tampermonkey en MV3)
 
+En Manifest V3 los content scripts de `chrome.scripting` tienen que ser ficheros fijos dentro del paquete de la extensión: no sirven para scripts que el usuario instala o edita. La forma oficial de ejecutar código arbitrario del usuario es la API **`chrome.userScripts`**, que es la que usa Tampermonkey en Chromium moderno:
+
+1. **Los scripts viven en `chrome.storage.local`** (no en el paquete): código fuente, código compilado, metadatos, patrones, `@require` descargados, estado activado/desactivado…
+2. **El service worker pide el plan al núcleo Blood** (`OP_PLAN`) y registra cada script habilitado con `chrome.userScripts.register`:
+   - **Mundo `USER_SCRIPT`** (aislado) con `worldId: "scriptdeck"` y `configureWorld({ messaging: true, worldId: "scriptdeck" })`: es el modo por defecto para scripts con APIs `GM_*`. El mundo aislado recibe `chrome.runtime.sendMessage/onMessage` y sus mensajes llegan al SW por `chrome.runtime.onUserScriptMessage`.
+   - **Mundo `MAIN`** (página): para scripts con `@grant none`/`unsafeWindow` o `@world main`. En MAIN no hay `chrome.runtime`, así que se registra un puente fijo `bridge.js` (content script aislado, solo mientras haya scripts MAIN activos) que reenvía por `window.postMessage` las peticiones `GM_xmlhttpRequest`/`GM_download`/`GM_openInTab`.
+   - **Estilos (CSS/SCSS)**: se registran en `USER_SCRIPT` con un inyector que añade un `<style data-scriptdeck="…">` al `document_start`.
+3. **Permiso de user scripts**: Chromium 138+ exige activar **«Permitir secuencias de comandos del usuario»** en la tarjeta de la extensión (Chrome: **Allow User Scripts**); en versiones anteriores basta el Modo desarrollador. Sin ese interruptor `chrome.userScripts` no existe y ScriptDeck lo indica en el popup y en el Studio con instrucciones y un botón para recargar la extensión.
+4. **Varios scripts coexisten** sin colisión: cada script lleva su `id` en los metadatos inyectados (`__SCRIPTDECK_META__`), en el canal del puente y en las claves de almacenamiento GM.
+
+## Instalación en Brave / Chromium
+
+1. Abre `brave://extensions` (o `chrome://extensions`) y activa el **Modo de desarrollador**.
+2. Pulsa **Cargar descomprimida** y elige la carpeta de este repositorio (la que contiene `manifest.json`).
+3. En la tarjeta de **ScriptDeck**, abre **Detalles** y activa **«Permitir secuencias de comandos del usuario»** (en Chrome, *Allow User Scripts*).
+4. Vuelve a `brave://extensions` y pulsa **Recargar** en ScriptDeck (o usa el botón **Recargar ScriptDeck** del Studio). También puedes cerrar y abrir el navegador tras activar el interruptor.
+5. Abre el **Studio** desde el popup (icono de barras) o desde los detalles de la extensión → *Opciones de extensión*.
+6. **Desactiva Tampermonkey** (o los scripts equivalentes) para evitar ejecuciones duplicadas.
+
+La extensión se instala **vacía**: no hay scripts, catálogo ni metadatos empaquetados.
+
+## El Studio (gestor de scripts)
+
+`manager.html` (se abre en una pestaña) permite:
+
+- **+ Nuevo**: plantilla de userscript JavaScript; al cambiar el lenguaje a TypeScript o SCSS se ofrece la plantilla correspondiente.
+- **Importar…**: selecciona uno o varios archivos `.user.js`, `.ts`, `.user.ts`, `.scss`, `.css`… Si traen cabecera `// ==UserScript==` se instalan directamente; si no, se abren en el editor con una plantilla de cabecera para que añadas tus `@match`.
+- **Instalar desde URL…**: descarga el script (http/https) y lo instala; guarda la URL como origen. Los `@require` se descargan en el momento de guardar y se almacenan con el script.
+- **Editor**: código fuente, selector de **lenguaje** (Automático / JavaScript / TypeScript / SCSS / CSS), selector de **mundo** (Automático / Página MAIN / Aislado), interruptor **Activo**, resumen en vivo de la cabecera parseada por Blood (nombre, versión, matches, mundo, `@run-at`, GM, avisos/errores), mensajes de guardado y pista de compilación.
+- **Guardar** (o `Ctrl+S`): valida la cabecera con Blood, compila TypeScript/SCSS, descarga `@require`, guarda en `chrome.storage.local` y re-sincroniza los registros.
+- **Activar/Desactivar**, **Exportar** (descarga el fuente) y **Eliminar** (con confirmación).
+
+El **popup** lista los scripts instalados con su estado, los que coinciden con la pestaña actual, interruptores para activar/desactivar, recarga de la pestaña y acceso al Studio. El badge del icono cuenta los scripts activos que coinciden con la URL.
+
+### Cabecera de los scripts
+
+```js
+// ==UserScript==
+// @name         Mi script
+// @namespace    local
+// @version      1.0.0
+// @description  Qué hace
+// @match        https://*.ejemplo.com/*
+// @match        https://otro.example/ruta*
+// @exclude      https://*.ejemplo.com/privado/*
+// @require      https://cdn.example/lib.js
+// @grant        GM_getValue
+// @grant        GM_xmlhttpRequest
+// @run-at       document-start
+// ==/UserScript==
 ```
-blood/*.blood  ──(blood build, LLVM/Clang)──►  wasm/core.wasm
-                                                   ▲
-core.js (glue JS: carga y ABI sd_call) ────────────┘
-   ├── background.js  (service worker: plan de registros, GM_* asíncrono)
-   ├── popup.js       (UI: matching y versión del núcleo)
-   └── tools/sdcli.mjs (CLI con el mismo WASM)
-```
 
-- **Núcleo en Blood** (`blood/`): paquete `scriptdeck-core`, sin capacidades del sistema (`caps: []`), exporta `sd_call(op, input, out)` y `sd_root`. El ABI devuelve `n` bytes escritos o `-n` si el búfer de salida es pequeño (el host reintenta con un búfer mayor).
-- **Glue JS obligatorio** (`core.js`, shims y service worker): un módulo WASM no puede llamar a las APIs de Chrome (`chrome.scripting`, `chrome.storage`, `chrome.tabs`…). El reparto es: **Blood decide qué hacer** (metadatos, plan de registros, matching, compilación de lenguajes) y **JS solo habla con el navegador**. Si el WASM no estuviera disponible, `background.js` tiene un respaldo JS del planificador.
-- **CSP** (`manifest.json`): `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'` — necesario para instanciar WASM en MV3 sin `unsafe-eval`.
+- `@match`, `@exclude-match` y los `@include`/`@exclude` que sean patrones válidos de Chrome se validan con Blood (`valid_match_pattern`); un `@match` inválido se avisa y se ignora. El script necesita al menos un patrón válido.
+- `@run-at`: `document-start` (por defecto), `document-end` o `document-idle` (se aceptan con guion o guion bajo).
+- **Mundo**: automático → `MAIN` si tiene `@grant none`, sin `@grant` o `@grant unsafeWindow`; `USER_SCRIPT` (aislado) si usa otras APIs `GM_*`. Se puede forzar con `@world main|isolated` o con el selector del editor.
+- `@require`: se descarga al guardar y se inyecta antes del código (con aviso si falla la descarga). `@resource` se reconoce pero no se usa.
+- `@noframes` desactiva `allFrames`; `@all-frames` lo activa.
 
-### Módulos Blood
+### APIs `GM_*`
 
-| Fichero | Contenido |
-| :--- | :--- |
-| `blood/core.blood` | Exportaciones WASM y `dispatch` de operaciones (`OP_VERSION`, `OP_PARSE_META`, `OP_PLAN`, `OP_MATCH`, `OP_LANGUAGES`, `OP_TRANSPILE_TS`, `OP_TRANSPILE_SCSS`, `OP_PASSTHROUGH`, `OP_VALIDATE`) |
-| `blood/meta.blood` | Parser del bloque `==UserScript==` (directivas, `@run-at`, `@world`, `@grant`, validaciones y avisos) |
-| `blood/match.blood` | Matching de patrones `@match` (`*://*.host/ruta*`, `<all_urls>`, esquema, puerto, path) |
-| `blood/plan.blood` | Planificador de registros para `chrome.scripting.registerContentScripts` (mundo `MAIN`/`ISOLATED`, puente, `runAt` normalizado, `mainMeta`) |
-| `blood/ts.blood` | Transpilador **TypeScript → JavaScript** |
-| `blood/scss.blood` | Transpilador **SCSS → CSS** |
-| `blood/langs.blood` | Registro de lenguajes (`languages_json`) y passthrough |
-| `blood/json.blood`, `blood/util.blood` | Serialización JSON y utilidades de texto/bytes |
-| `blood/package.blood` | Manifiesto del paquete Blood (`entry: scriptdeck.root`) |
+Los shims (`shim.js` para `USER_SCRIPT`, `shim-main.js` + `bridge.js` para `MAIN`) implementan:
+
+`GM_info`, `GM_getValue`, `GM_setValue`, `GM_deleteValue`, `GM_listValues`, `GM_addValueChangeListener`, `GM_removeValueChangeListener`, `GM_addStyle`, `GM_setClipboard`, `GM_openInTab`, `GM_download`, `GM_xmlhttpRequest` (con `onload`/`onerror`/`onabort`/`ontimeout`, cabeceras, `responseType: 'json'`), `unsafeWindow`.
+
+- El almacenamiento GM es síncrono y usa `localStorage` del origen con prefijo `__scriptdeck_gm__:<id>:`; el mismo formato en ambos mundos (mismo comportamiento que Tampermonkey cuando no hay almacenamiento privilegiado).
+- `GM_xmlhttpRequest` y `GM_download` se ejecutan en el service worker (`fetch` sin CORS y `chrome.downloads`). En `MAIN` pasan por `bridge.js`; en `USER_SCRIPT` van directos por mensajería de user scripts.
+- `GM_info.scriptHandler` es `ScriptDeck` y `scriptHandlerVersion` es la versión de la extensión.
 
 ## Lenguajes soportados
 
 El núcleo Blood registra los lenguajes y compila los que necesitan transformación:
 
-| Lenguaje | Extensión | Tratamiento |
+| Lenguaje | Extensiones | Tratamiento |
 | :--- | :--- | :--- |
 | **TypeScript** | `.ts`, `.mts`, `.cts`, `.user.ts` | Transpilado a JavaScript por `ts.blood` |
-| **SCSS / Sass** | `.scss`, `.sass` | Transpilado a CSS por `scss.blood` |
-| **JavaScript** | `.js`, `.mjs`, `.cjs`, `.user.js` | Passthrough |
-| **CSS** | `.css` | Passthrough |
-| **HTML** | `.html`, `.htm` | Passthrough |
-| **JSON** | `.json` | Passthrough |
+| **SCSS / Sass** | `.scss`, `.sass` | Transpilado a CSS por `scss.blood` (se inyecta como estilo) |
+| **JavaScript** | `.js`, `.mjs`, `.cjs`, `.user.js` | Directo |
+| **CSS** | `.css` | Directo (se inyecta como estilo) |
+| **HTML / JSON** | `.html`, `.json` | Passthrough en el núcleo y en `compile`/CLI; no se instalan como userscripts |
 
 ### TypeScript → JavaScript
 
@@ -54,53 +94,46 @@ Elimina anotaciones en variables, parámetros, retornos y campos; quita `interfa
 
 ### SCSS → CSS
 
-Variables `$x: valor;` (con `!default` y `!global`), sustitución de `$var` e interpolación `#{...}`, anidamiento de reglas con `&`, listas de selectores (producto cartesiano), `@media`/`@supports`/`@layer` anidados burbujeados, `@keyframes`/`@font-face`/`@page`/`@property` sin selector padre, mixins con parámetros por defecto, `@include` con y sin bloque (`@content`), comentarios `//` (respetando `url(...)`, `https://` y `/* */`), `@use`/`@forward` descartados y `@import` conservado. **No** evalúa funciones Sass (`darken()`, `rgba()`…) ni bucles/condicionales (`@if`, `@each`, `@for`): se dejan tal cual, así que en esos casos escribe valores CSS directamente.
+Variables `$x: valor;` (con `!default` y `!global`), sustitución de `$var` e interpolación `#{...}`, anidamiento con `&`, listas de selectores (producto cartesiano), `@media`/`@supports`/`@layer` anidados, `@keyframes`/`@font-face`/`@page`/`@property` sin selector padre, mixins con parámetros por defecto, `@include` con y sin bloque (`@content`), comentarios `//` (respetando `url(...)`, `https://` y `/* */`), `@use`/`@forward` descartados y `@import` conservado. **No** evalúa funciones Sass (`darken()`, `rgba()`…) ni bucles/condicionales (`@if`, `@each`, `@for`): se dejan tal cual; escribe valores CSS directamente.
 
 ### Ejemplos
+
+`examples/hola.user.ts` y `examples/tema.scss` incluyen cabecera y se pueden importar directamente en el Studio. También se pueden compilar con el CLI:
 
 ```powershell
 node tools/sdcli.mjs compile typescript examples/hola.user.ts > hola.user.js
 node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 ```
 
-## Cómo funciona la inyección
+## Arquitectura: Blood → WASM + glue JS
 
-- **Registro nativo y persistente.** `background.js` pide el plan al núcleo Blood (`ScriptDeckCore.plan`, op `OP_PLAN`) y registra cada script con `chrome.scripting.registerContentScripts` en `document_start` y `persistAcrossSessions: true`. No usa `chrome.userScripts` ni el interruptor *Allow User Scripts*.
-- **Mundos de ejecución.**
-  - `MAIN` (scripts con `@grant none`/`unsafeWindow`, o `@world main`): dos registros — un puente en `ISOLATED` (`[meta/<id>.meta.js, bridge.js]`) y el script real en `MAIN` (`[main/<id>.meta.js, shim-main.js, script]`).
-  - `ISOLATED` (scripts con APIs `GM_*`): un registro `[meta/<id>.meta.js, shim.js, script]`, con acceso directo a `chrome.runtime`.
-- **Metadatos sin colisión (`meta/` vs `main/`).** Chromium omite ejecutar en `MAIN` un fichero JS que ya cargó otro registro en el mismo frame; por eso los registros `-main` usan una copia del meta en `main/<id>.meta.js` (idéntica a `meta/<id>.meta.js`, pero con otra ruta). El planificador Blood emite `mainMeta` para cada script.
-- **APIs `GM_*`** (shims en JS): `GM_info`, `GM_getValue`/`GM_setValue`/`GM_deleteValue`/`GM_listValues`/`GM_addValueChangeListener`, `GM_addStyle`, `GM_setClipboard`, `GM_openInTab`, `GM_download`, `GM_xmlhttpRequest` (con `onload`/`onerror`/`onabort`/`ontimeout`), `unsafeWindow`. En `MAIN` el almacenamiento usa `localStorage` del origen (mismo formato que `ISOLATED`) y las operaciones asíncronas se delegan al puente.
-- **Badge y popup.** El icono muestra cuántos scripts activos coinciden con la URL actual; el popup lista los 5 scripts, permite activarlos/desactivarlos y avisa cuándo recargar la pestaña.
+```
+blood/*.blood  ──(blood build, LLVM/Clang)──►  wasm/core.wasm
+                                                   ▲
+core.js (glue JS: carga y ABI sd_call) ────────────┘
+   ├── background.js  (service worker: storage, userScripts, puente, GM_* asíncrono)
+   ├── popup.js       (UI compacta)
+   ├── manager.js     (Studio)
+   └── tools/sdcli.mjs (CLI con el mismo WASM)
+```
 
-## Comparativa de gestores de userscripts
+- **Núcleo en Blood** (`blood/`): paquete `scriptdeck-core`, sin capacidades del sistema (`caps: []`), exporta `sd_call(op, input, out)` y `sd_root`. El ABI devuelve `n` bytes escritos o `-n` si el búfer de salida es pequeño (el host reintenta con un búfer mayor).
+- **Glue JS obligatorio**: un módulo WASM no puede llamar a las APIs de Chrome (`chrome.userScripts`, `chrome.storage`, `chrome.tabs`…). Blood decide **qué hacer** (metadatos, validación de patrones, plan de registros, matching, compilación de lenguajes) y JS solo habla con el navegador.
+- **CSP** (`manifest.json`): `script-src 'self' 'wasm-unsafe-eval'; object-src 'self'` — necesario para instanciar WASM en MV3 sin `unsafe-eval`.
 
-| Criterio | ScriptDeck | Tampermonkey | Violentmonkey | Greasemonkey |
-| :--- | :--- | :--- | :--- | :--- |
-| **Enfoque** | Ejecutor ligero de catálogo local con núcleo propio en Blood (WASM) | Gestor completo de userscripts | Gestor completo open source | Gestor clásico para Firefox |
-| **Navegadores** | Basados en Chromium: Chrome, Edge, Brave, Opera… | Chrome, Edge, Firefox, Safari y Opera | Chrome, Edge, Firefox, Opera y otros WebExtensions | Firefox (escritorio y Android) |
-| **Motor de inyección** | Content scripts nativos con `chrome.scripting` | API `userScripts` e inyección gestionada por la extensión | API `userScripts` e inyección gestionada por la extensión | API de WebExtensions |
-| **Permiso `userScripts` en Chromium MV3** | No necesario | Sí: interruptor **Allow User Scripts** (Chrome 138+) o modo desarrollador | Sí: interruptor **Allow User Scripts** (Chrome 138+) o modo desarrollador | No aplica |
-| **Inicio de ejecución** | `document_start`, en mundos `ISOLATED` o `MAIN` | Según metadatos del script | Según metadatos del script | Según metadatos del script |
-| **Lenguajes** | JavaScript, TypeScript, SCSS, CSS, HTML y JSON (transpiladores propios en Blood) | JavaScript (preprocesadores vía `@require`) | JavaScript (preprocesadores vía `@require`) | JavaScript |
-| **Instalar scripts desde URL o archivo** | No: catálogo local del proyecto | Sí | Sí | Sí |
-| **Editor integrado** | No | Sí | Sí | Sí (básico) |
-| **Actualización automática de scripts** | No: se actualiza con la extensión | Sí | Sí | Sí |
-| **Sincronización en la nube** | No | Sí | Sí (Dropbox, OneDrive, Google Drive, WebDAV y otros) | No (copia manual) |
-| **Cobertura de APIs `GM_*`** | Parcial: almacenamiento, estilos, portapapeles, pestañas, descargas, XHR, info y `unsafeWindow` | Amplia | Amplia | API moderna `GM.*` basada en promesas |
-| **Control por script** | Popup con estado, scripts aplicables a la pestaña, interruptor y recarga | Panel de control | Panel de control | Menú del mono |
-| **Interfaz** | Popup compacto | Panel completo | Panel completo | Menú compacto |
-| **Código fuente** | Repositorio del proyecto | Propietario | Abierto (MIT) | Abierto (MIT) |
+### Módulos Blood
 
-> Nota: las funciones de Tampermonkey, Violentmonkey y Greasemonkey se contrastaron con su documentación pública; pueden variar según el navegador y la versión.
-
-## Instalación en Brave / Chromium
-
-1. Abre `brave://extensions` (o `chrome://extensions`) y activa el **Modo de desarrollador**.
-2. Pulsa **Cargar descomprimida** y elige la carpeta de este repositorio (la que contiene `manifest.json`).
-3. Abre el popup de ScriptDeck y activa los scripts que quieras (en una instalación nueva empiezan desactivados).
-4. Si actualizas los ficheros en disco, pulsa **Recargar** en la tarjeta de la extensión y recarga las pestañas abiertas.
-5. **Desactiva Tampermonkey** (o los scripts equivalentes) para evitar que los usuarios se ejecuten dos veces.
+| Fichero | Contenido |
+| :--- | :--- |
+| `blood/core.blood` | Exportaciones WASM y `dispatch` de operaciones (`OP_VERSION`, `OP_PARSE_META`, `OP_PLAN`, `OP_MATCH`, `OP_LANGUAGES`, `OP_PATTERN_VALID`, `OP_TRANSPILE_TS`, `OP_TRANSPILE_SCSS`, `OP_PASSTHROUGH`, `OP_VALIDATE`) |
+| `blood/meta.blood` | Parser del bloque `==UserScript==` (directivas, `@run-at`, `@world`, `@grant`, validaciones y avisos) |
+| `blood/match.blood` | Matching de URLs y `valid_match_pattern` (patrones válidos para la API de Chrome) |
+| `blood/plan.blood` | Planificador para `chrome.userScripts.register` (`world` MAIN/USER_SCRIPT, `worldId`, `runAt` normalizado, `allFrames`, `matches`/`excludeMatches` filtrados) |
+| `blood/ts.blood` | Transpilador **TypeScript → JavaScript** |
+| `blood/scss.blood` | Transpilador **SCSS → CSS** |
+| `blood/langs.blood` | Registro de lenguajes (`languages_json`) y passthrough |
+| `blood/json.blood`, `blood/util.blood` | Serialización JSON y utilidades de texto/bytes |
+| `blood/package.blood` | Manifiesto del paquete Blood (`entry: scriptdeck.root`) |
 
 ## Desarrollo
 
@@ -116,20 +149,21 @@ blood test --engine vm
 cd blood
 blood build scriptdeck.root --target wasm32-unknown-unknown --emit cdylib -o ..\wasm\core.wasm
 
-# Volver a generar catalog.js, meta/, main/ y scripts/ desde los .user.js originales
-python tools\build_catalog.py --src "C:\ruta\a\mis\userscripts"
-
-# Validar la extensión completa (manifest, artefactos, núcleo WASM, plan, matching, transpiladores)
+# Validar la extensión completa (manifest, estructura sin scripts fijos, núcleo WASM,
+# patrones, planificador, matching, metadatos, transpiladores y coherencia del glue JS)
 node tools\validate.mjs
 
 # CLI con el mismo núcleo que usa la extensión
 node tools\sdcli.mjs version
 node tools\sdcli.mjs languages
-node tools\sdcli.mjs meta scripts\fapello.user.js
-node tools\sdcli.mjs plan catalog.js --enabled fapello,streamline
-node tools\sdcli.mjs match "*://*.fapello.com/*" "https://fapello.com/modelo/1"
+node tools\sdcli.mjs meta examples\hola.user.ts
+node tools\sdcli.mjs pattern "*://*.ejemplo.com/*"
+node tools\sdcli.mjs match "*://*.ejemplo.com/*" "https://ejemplo.com/a"
+node tools\sdcli.mjs plan scripts.json --enabled a,b
 node tools\sdcli.mjs compile scss examples\tema.scss
 ```
+
+`scripts.json` para `plan` es un array de objetos `{ id, world, runAt, matches, excludeMatches, noframes, allFrames, enabled }`.
 
 ### Estructura del repositorio
 
@@ -137,25 +171,24 @@ node tools\sdcli.mjs compile scss examples\tema.scss
 blood/            paquete Blood scriptdeck-core (fuente del núcleo)
 wasm/core.wasm    núcleo compilado (generado; se versiona para cargar la extensión tal cual)
 core.js           glue JS: carga del WASM y API síncrona (también para Node/CLI)
-background.js     service worker: plan Blood, registro de scripts, GM_* asíncrono, badge
-shim.js           APIs GM_* para scripts en ISOLATED
-shim-main.js      APIs GM_* para scripts en MAIN (storage por localStorage)
-bridge.js         puente ISOLATED para scripts en MAIN (mensajes al service worker)
+background.js     service worker: storage, compilación, plan Blood, userScripts, puente, GM_* asíncrono, badge
+shim.js           APIs GM_* para scripts en mundo USER_SCRIPT
+shim-main.js      APIs GM_* para scripts en MAIN (storage por localStorage + postMessage)
+bridge.js         puente genérico ISOLATED para scripts en MAIN (se registra solo si hay scripts MAIN)
+manager.html/css/js  Studio: instalar, importar, editar, compilar y gestionar scripts
 popup.html/css/js interfaz del popup
-catalog.js        catálogo de scripts (generado por tools/build_catalog.py)
-meta/*.meta.js    metadatos para registros ISOLATED (generado)
-main/*.meta.js    copia de metadatos para registros MAIN (generado)
-scripts/*.user.js userscripts empaquetados (generado)
-examples/         ejemplos de TypeScript y SCSS para compilar con el núcleo
-tools/            build_catalog.py, build_wasm.ps1, sdcli.mjs, validate.mjs
+examples/         ejemplos importables de TypeScript y SCSS
+tools/            build_wasm.ps1, sdcli.mjs, validate.mjs
 icons/            iconos PNG de la extensión
 docs/             banner del README
 ```
 
 ## Notas
 
-- Los scripts se ejecutan en `document_start`; la carga de la extensión no requiere permisos adicionales más allá de `scripting`, `storage`, `downloads`, `tabs`, `clipboardWrite` y `<all_urls>`.
-- El puente opcional de Streamline hacia el mundo de la página (`window.TwitchPP`, que inyecta un `<script>` inline desde `ISOLATED`) queda bloqueado por la CSP de MV3; el propio script lo tolera por diseño y el panel sigue operativo.
-- El repositorio es privado y no contiene credenciales ni rutas locales; la carpeta de userscripts originales se pasa por parámetro a `tools/build_catalog.py`.
+- **No hay scripts fijos**: `tools/validate.mjs` comprueba que no existan `scripts/`, `meta/`, `main/`, `catalog.js` ni generador de catálogo en el repositorio.
+- Los scripts se guardan solo en `chrome.storage.local` del navegador (con `unlimitedStorage` para scripts grandes como Streamline). No hay servidor propio ni telemetría.
+- El puente opcional de Streamline hacia el mundo de la página (`window.TwitchPP`, que inyecta un `<script>` inline desde el mundo aislado) queda bloqueado por la CSP de MV3; el propio script lo tolera por diseño y el panel sigue operativo.
+- Si el navegador no expone `chrome.userScripts` (interruptor sin activar), el Studio y el popup muestran un aviso con instrucciones y botones para abrir la página de extensiones, copiarlas o recargar ScriptDeck.
+- El repositorio es privado y no contiene credenciales ni rutas locales.
 
-<p align="center"><sub>ScriptDeck · Extensión Manifest V3 con núcleo Blood (WASM) para navegadores basados en Chromium</sub></p>
+<p align="center"><sub>ScriptDeck · Gestor dinámico de userscripts sobre Manifest V3 con núcleo Blood (WASM) para navegadores basados en Chromium</sub></p>

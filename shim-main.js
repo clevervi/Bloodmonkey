@@ -345,15 +345,18 @@
   window.addEventListener('message', (event) => {
     if (event.source !== window) return;
     const data = event.data;
-    if (!data || data.__scriptdeck !== 'res' || data.ch !== CH) return;
+    if (!data || data.__scriptdeck !== 'res') return;
 
     if (data.ready) {
-      if (!bridgeReady) {
-        bridgeReady = true;
-        flushQueue();
+      if (data.ch === CH || data.ch === '*') {
+        if (!bridgeReady) {
+          bridgeReady = true;
+          flushQueue();
+        }
       }
       return;
     }
+    if (data.ch !== CH) return;
 
     const msg = data.payload;
     if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;

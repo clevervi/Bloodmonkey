@@ -237,6 +237,12 @@ pub fn parse_meta(src: str) -> Meta {
             m.warnings.push("Los @include con regex no se evalúan; usa patrones glob o @match.".clone())
         }
     }
+    // Patrones @match que la API de Chrome no aceptaría
+    for mt in m.matches {
+        if !valid_match_pattern(mt) {
+            m.warnings.push("Patrón @match no válido para Chrome (se ignorará): $mt")
+        }
+    }
     m
 }
 

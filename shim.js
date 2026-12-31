@@ -395,11 +395,11 @@
   }
 
   try {
-    const manifest = chrome.runtime.getManifest();
+    const handlerVersion = META.handlerVersion || '0.0.0';
     g.GM_info = {
       scriptHandler: 'ScriptDeck',
-      scriptHandlerVersion: manifest.version,
-      version: manifest.version,
+      scriptHandlerVersion: handlerVersion,
+      version: handlerVersion,
       script: {
         name: META.name,
         namespace: META.namespace || 'scriptdeck',

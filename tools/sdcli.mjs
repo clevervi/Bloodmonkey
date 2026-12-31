@@ -5,14 +5,14 @@
 //   node tools/sdcli.mjs version
 //   node tools/sdcli.mjs languages
 //   node tools/sdcli.mjs meta <archivo.user.js>
-//   node tools/sdcli.mjs plan [catalog.js] [--enabled id1,id2]
+//   node tools/sdcli.mjs pattern <patron>          (valida un @match para Chrome)
+//   node tools/sdcli.mjs plan <scripts.json> [--enabled id1,id2]
 //   node tools/sdcli.mjs match <patron> <url>
 //   node tools/sdcli.mjs ts <archivo.ts>
 //   node tools/sdcli.mjs scss <archivo.scss>
 //   node tools/sdcli.mjs compile <lenguaje> <archivo>
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -54,18 +54,19 @@ if (cmd === 'version') {
   if (!m) process.exit(1);
   out(m);
   process.exit(m.ok ? 0 : 1);
+} else if (cmd === 'pattern') {
+  out(core.validPattern(args[1] || '') ? '1' : '0');
 } else if (cmd === 'plan') {
-  const catalogPath = args[1] && !args[1].startsWith('--') ? args[1] : path.join(root, 'catalog.js');
-  const sandbox = { globalThis: {} };
-  sandbox.globalThis = sandbox;
-  vm.runInNewContext(fs.readFileSync(catalogPath, 'utf8'), sandbox);
-  const catalog = sandbox.SCRIPTDECK_CATALOG || [];
+  // scripts.json: array de objetos { id, world, runAt, matches, excludeMatches, noframes, allFrames, enabled }
+  const list = JSON.parse(readFileArg(1));
   let enabledIds = null;
   const flag = args.indexOf('--enabled');
-  if (flag !== -1 && args[flag + 1]) enabledIds = new Set(args[flag + 1].split(',').map((s) => s.trim()).filter(Boolean));
+  if (flag !== -1 && args[flag + 1]) {
+    enabledIds = new Set(args[flag + 1].split(',').map((s) => s.trim()).filter(Boolean));
+  }
   const enabledMap = {};
-  for (const s of catalog) enabledMap[s.id] = enabledIds ? enabledIds.has(s.id) : true;
-  const plan = core.plan(catalog, enabledMap);
+  if (enabledIds) for (const s of list) enabledMap[s.id] = enabledIds.has(s.id);
+  const plan = core.plan(list, enabledIds ? enabledMap : null);
   if (!plan) process.exit(1);
   out(plan);
 } else if (cmd === 'match') {

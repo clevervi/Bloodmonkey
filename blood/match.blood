@@ -167,6 +167,66 @@ pub fn match_pattern(pattern: str, url: str) -> bool {
     glob_match(pat, url)
 }
 
+// ¿Es un patrón de coincidencia válido para la API de Chrome (`@match`)?
+// Formato: `<esquema>://<host><ruta>`, con esquema `*`, `http`, `https`, `file` o `ftp`,
+// ruta que empieza por `/` y host sin puerto ni comodines salvo `*` o `*.dominio`.
+pub fn valid_match_pattern(pattern: str) -> bool {
+    let p = trim_str(pattern)
+    if p == "" {
+        return false
+    }
+    if p == "<all_urls>" {
+        return true
+    }
+    let sep_opt = find_sub(p, "://", 0)
+    let .Some(sep) = sep_opt else { return false }
+    let scheme = lower_ascii(p[0..sep])
+    if !(scheme == "*" || scheme == "http" || scheme == "https" || scheme == "file" || scheme == "ftp") {
+        return false
+    }
+    let rest = p[sep + 3..]
+    let slash_opt = find_byte(rest, '/', 0)
+    let .Some(slash) = slash_opt else { return false }
+    let host = rest[0..slash]
+    let path = rest[slash..]
+    if path.len() < 1 {
+        return false
+    }
+    let i: u64 = 0
+    while i < p.len() {
+        let c: u8 = p.byte(i)
+        if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
+            return false
+        }
+        i += 1
+    }
+    if scheme == "file" {
+        return host == "" || host == "*"
+    }
+    if host == "" {
+        return false
+    }
+    if host == "*" {
+        return true
+    }
+    let h = host
+    if starts_with_str(h, "*.") {
+        h = h[2..h.len()]
+    }
+    if h == "" {
+        return false
+    }
+    let k: u64 = 0
+    while k < h.len() {
+        let c: u8 = h.byte(k)
+        if c == '*' || c == ':' || c == '@' || c == '[' || c == ']' || c == '/' {
+            return false
+        }
+        k += 1
+    }
+    true
+}
+
 // ¿La URL coincide con alguno de los patrones?
 pub fn match_any(patterns: [str], url: str) -> bool {
     for p in patterns {
@@ -207,6 +267,31 @@ test "include globs y puertos" {
     assert !match_pattern("https://*.ejemplo.com/*", "https://badejemplo.com/x")
     assert match_pattern("file:///*", "file:///C:/Users/x/index.html")
     assert match_pattern("*", "https://cualquiera.com/x")
+}
+
+test "valid_match_pattern_fn" {
+    assert valid_match_pattern("<all_urls>")
+    assert valid_match_pattern("https://www.twitch.tv/*")
+    assert valid_match_pattern("https://twitch.tv/*")
+    assert valid_match_pattern("https://m.twitch.tv/*")
+    assert valid_match_pattern("*://*.fapello.com/*")
+    assert valid_match_pattern("*://*.streamerviewerbot.com/free-*")
+    assert valid_match_pattern("https://tioeroge.com/*")
+    assert valid_match_pattern("https://www.tioeroge.com/*")
+    assert valid_match_pattern("*://kireicosplay.com/*")
+    assert valid_match_pattern("http://localhost:3000/*") == false
+    assert valid_match_pattern("http://localhost/*")
+    assert valid_match_pattern("file:///*")
+    assert valid_match_pattern("ftp://files.example.com/pub/*")
+    assert !valid_match_pattern("")
+    assert !valid_match_pattern("no es un patron")
+    assert !valid_match_pattern("https://ejemplo.com")
+    assert !valid_match_pattern("https://*.ejemplo.com:8443/*")
+    assert !valid_match_pattern("https://ejemplo.com/* con espacio")
+    assert !valid_match_pattern("mailto://ejemplo.com/*")
+    assert !valid_match_pattern("https://*foo.com/*")
+    assert !valid_match_pattern("https:///*")
+    assert valid_match_pattern("*://*/*")
 }
 
 test "glob_match_fn" {

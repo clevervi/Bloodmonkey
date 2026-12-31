@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Validación local de ScriptDeck: manifest, catálogo, meta/, main/, núcleo Blood
-// (wasm/core.wasm) y transpiladores. Uso: node tools/validate.mjs
+// Validación local de ScriptDeck: manifest, ausencia de scripts fijos, núcleo Blood
+// (wasm/core.wasm), planificador, matching, transpiladores y coherencia del glue JS.
+// Uso: node tools/validate.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -18,14 +19,23 @@ function check(cond, label) {
   total++;
   if (!cond) { fail++; console.log('FAIL:', label); } else console.log('ok  :', label);
 }
+function read(rel) {
+  return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
+function contains(hay, needle) {
+  return typeof hay === 'string' && hay.includes(needle);
+}
 
 // ---------------------------------------------------------------------------
-// manifest.json
+// manifest.json y estructura
 // ---------------------------------------------------------------------------
-const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+const manifest = JSON.parse(read('manifest.json'));
 check(manifest.manifest_version === 3, 'manifest v3');
-check(manifest.permissions.includes('scripting') && manifest.permissions.includes('storage'), 'permissions scripting/storage');
-check(manifest.host_permissions.includes('<all_urls>'), 'host_permissions <all_urls>');
+const perms = manifest.permissions || [];
+check(perms.includes('userScripts'), 'permiso userScripts (scripts dinámicos como Tampermonkey)');
+check(perms.includes('scripting') && perms.includes('storage'), 'permissions scripting/storage (puente fijo, almacenamiento)');
+check(perms.includes('unlimitedStorage'), 'permiso unlimitedStorage para guardar userscripts grandes');
+check((manifest.host_permissions || []).includes('<all_urls>'), 'host_permissions <all_urls>');
 const csp = (manifest.content_security_policy && manifest.content_security_policy.extension_pages) || '';
 check(csp.includes("'wasm-unsafe-eval'") && !csp.includes("'unsafe-eval'") && !csp.includes("'unsafe-inline'"), 'CSP permite WASM sin unsafe-eval/unsafe-inline');
 for (const k of Object.keys(manifest.icons)) {
@@ -37,19 +47,35 @@ for (const k of Object.keys(manifest.icons)) {
     check(b.readUInt32BE(16) === Number(k) && b.readUInt32BE(20) === Number(k), 'PNG dimensiones ' + manifest.icons[k]);
   }
 }
-check(fs.existsSync(path.join(ROOT, manifest.background.service_worker)), 'service worker existe');
-check(fs.existsSync(path.join(ROOT, manifest.action.default_popup)), 'popup existe');
+for (const rel of [manifest.background.service_worker, manifest.action.default_popup, manifest.options_ui.page, 'manager.js', 'manager.css', 'popup.js', 'popup.css', 'core.js', 'shim.js', 'shim-main.js', 'bridge.js', 'wasm/core.wasm']) {
+  check(fs.existsSync(path.join(ROOT, rel)), 'existe ' + rel);
+}
+
+// Sin scripts fijos ni catálogo empaquetado: los scripts los instala el usuario.
+for (const rel of ['scripts', 'meta', 'main', 'catalog.js', 'tools/build_catalog.py']) {
+  check(!fs.existsSync(path.join(ROOT, rel)), 'no viene empaquetado ' + rel);
+}
+const jsFiles = ['background.js', 'bridge.js', 'core.js', 'popup.js', 'manager.js', 'shim.js', 'shim-main.js'];
+for (const f of jsFiles) {
+  let syntaxOk = true;
+  try {
+    execFileSync(process.execPath, ['--check', path.join(ROOT, f)], { stdio: 'pipe' });
+  } catch (_) {
+    syntaxOk = false;
+  }
+  check(syntaxOk, 'sintaxis JS válida ' + f);
+}
 
 // ---------------------------------------------------------------------------
 // Núcleo Blood (WASM)
 // ---------------------------------------------------------------------------
 const wasmPath = path.join(ROOT, 'wasm', 'core.wasm');
-check(fs.existsSync(wasmPath), 'wasm/core.wasm existe');
 const wasmBytes = fs.readFileSync(wasmPath);
 check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm tiene cabecera WebAssembly');
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
-check(core.version() === '2.0.0', 'versión del núcleo = 2.0.0 (' + core.version() + ')');
+check(core.version() === '2.1.0', 'versión del núcleo = 2.1.0 (' + core.version() + ')');
+check(manifest.version === '2.1.0', 'versión del manifest = 2.1.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -58,73 +84,15 @@ for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'us
 check(langs.filter((l) => l.transpile).map((l) => l.id).sort().join(',') === 'scss,typescript', 'lenguajes con transpilador: typescript, scss');
 
 // ---------------------------------------------------------------------------
-// Catálogo y artefactos
+// Patrones @match (validación para la API de Chrome)
 // ---------------------------------------------------------------------------
-const ctx = {};
-ctx.globalThis = ctx;
-vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'catalog.js'), 'utf8'), ctx);
-const catalog = ctx.SCRIPTDECK_CATALOG;
-check(Array.isArray(catalog) && catalog.length === 5, 'catálogo con 5 scripts');
-for (const s of catalog) {
-  check(fs.existsSync(path.join(ROOT, s.file)), 'script existe ' + s.file);
-  check(fs.existsSync(path.join(ROOT, s.meta)), 'meta existe ' + s.meta);
-  check(typeof s.mainMeta === 'string' && s.mainMeta.startsWith('main/'), 'mainMeta en main/ para ' + s.id);
-  check(fs.existsSync(path.join(ROOT, s.mainMeta)), 'mainMeta existe ' + s.mainMeta);
-  if (fs.existsSync(path.join(ROOT, s.meta)) && fs.existsSync(path.join(ROOT, s.mainMeta))) {
-    const loadMeta = (p) => {
-      const sb = {};
-      sb.globalThis = sb;
-      vm.runInNewContext(fs.readFileSync(path.join(ROOT, p), 'utf8'), sb);
-      return sb.__SCRIPTDECK_META__;
-    };
-    const mm = loadMeta(s.meta);
-    const mn = loadMeta(s.mainMeta);
-    check(!!mm && mm.id === s.id && mm.version === s.version, 'meta/ coherente con catálogo ' + s.id);
-    check(!!mn && JSON.stringify(mn) === JSON.stringify(mm), 'main/ es copia idéntica de meta/ ' + s.id);
-    check(JSON.stringify(mm.matches) === JSON.stringify(s.matches), 'matches de meta = catálogo ' + s.id);
-    check(mm.rawHeader.includes('==UserScript==') && mm.rawHeader.includes('==/UserScript=='), 'rawHeader completo ' + s.id);
-  }
-  const header = core.parseMeta(s.rawHeader);
-  check(header && header.ok === true && header.name === s.name, 'Blood parseMeta acepta el header de ' + s.id);
-}
-check(new Set(catalog.map((s) => s.mainMeta)).size === catalog.length, 'cada script tiene su propia ruta main/ (sin colisión MAIN/ISOLATED)');
+const goodPatterns = ['<all_urls>', 'https://www.twitch.tv/*', 'https://twitch.tv/*', 'https://m.twitch.tv/*', '*://*.fapello.com/*', '*://*.streamerviewerbot.com/free-*', 'https://tioeroge.com/*', 'https://www.tioeroge.com/*', '*://kireicosplay.com/*', '*://*.kireicosplay.com/*', 'http://localhost/*', 'file:///*', 'ftp://files.example.com/pub/*', '*://*/*'];
+const badPatterns = ['', 'no es un patron', 'https://ejemplo.com', 'https://*.ejemplo.com:8443/*', 'https://ejemplo.com/* con espacio', 'mailto://ejemplo.com/*', 'https://*foo.com/*', 'https:///*', 'http://localhost:3000/*'];
+for (const p of goodPatterns) check(core.validPattern(p) === true, 'patrón válido: ' + p);
+for (const p of badPatterns) check(core.validPattern(p) === false, 'patrón rechazado: ' + JSON.stringify(p));
 
 // ---------------------------------------------------------------------------
-// Planificador (Blood) → registros de chrome.scripting
-// ---------------------------------------------------------------------------
-const allEnabled = {};
-for (const s of catalog) allEnabled[s.id] = true;
-const plan = core.plan(catalog, allEnabled);
-check(Array.isArray(plan) && plan.length === 9, 'plan con los 5 scripts activos = 9 registros (' + (plan && plan.length) + ')');
-if (Array.isArray(plan)) {
-  const ids = plan.map((r) => r.id);
-  check(new Set(ids).size === ids.length, 'ids de registro únicos: ' + ids.join(', '));
-  const missing = [];
-  for (const r of plan) for (const f of r.js) if (!fs.existsSync(path.join(ROOT, f))) missing.push(r.id + ': ' + f);
-  check(missing.length === 0, 'todos los ficheros del plan existen' + (missing.length ? ' → ' + missing.join('; ') : ''));
-  const mains = plan.filter((r) => r.world === 'MAIN');
-  const isos = plan.filter((r) => r.world === 'ISOLATED');
-  check(mains.length === 4 && mains.every((r) => r.id.endsWith('-main') && r.js[0].startsWith('main/') && r.js[1] === 'shim-main.js' && r.js.length === 3), '4 registros MAIN con [main/<id>.meta.js, shim-main.js, script]');
-  check(isos.length === 5 && isos.every((r) => r.js[0].startsWith('meta/') && ['bridge.js', 'shim.js'].includes(r.js[1])), '5 registros ISOLATED con [meta/<id>.meta.js, bridge/shim, ...]');
-  check(plan.every((r) => r.runAt === 'document_start' && r.persistAcrossSessions === true && r.allFrames === false), 'todos document_start, persistentes y sin allFrames');
-  check(isos.some((r) => r.id === 'sd-streamline' && r.js[1] === 'shim.js' && r.js[2] === 'scripts/streamline.user.js'), 'Streamline va en ISOLATED con shim.js');
-  check(!ids.includes('sd-streamline-main'), 'Streamline no tiene registro MAIN');
-  for (const s of catalog) {
-    if (s.world === 'MAIN') {
-      const bridge = plan.find((r) => r.id === 'sd-' + s.id);
-      const main = plan.find((r) => r.id === 'sd-' + s.id + '-main');
-      check(bridge && bridge.js[0] === s.meta && main && main.js[0] === s.mainMeta && bridge.js[0] !== main.js[0], 'meta distinto en MAIN/ISOLATED para ' + s.id);
-    }
-  }
-}
-const noneEnabled = {};
-for (const s of catalog) noneEnabled[s.id] = false;
-check(JSON.stringify(core.plan(catalog, noneEnabled)) === '[]', 'plan con todo desactivado = []');
-check(core.plan(catalog, { ...allEnabled, fapello: false }).length === 7, 'desactivar fapello deja 7 registros');
-check(core.plan('no es un catálogo') === null, 'plan tolera catálogo inválido sin romper');
-
-// ---------------------------------------------------------------------------
-// Matching (Blood)
+// Matching de URLs (Blood)
 // ---------------------------------------------------------------------------
 const matchCases = {
   kirei: {
@@ -148,17 +116,100 @@ const matchCases = {
     no: ['https://streamerviewerbot.com/pricing', 'https://example.com/free-x']
   }
 };
-for (const s of catalog) {
-  const t = matchCases[s.id];
-  for (const url of t.yes) check(s.matches.some((p) => core.match(p, url)), `match ${s.id} acepta ${url}`);
-  for (const url of t.no) check(!s.matches.some((p) => core.match(p, url)), `match ${s.id} rechaza ${url}`);
+const scriptMatches = {
+  kirei: ['*://kireicosplay.com/*', '*://*.kireicosplay.com/*', '*://terabox.app/*', '*://*.terabox.app/*', '*://terabox.com/*', '*://*.terabox.com/*', '*://1024terabox.com/*', '*://*.1024terabox.com/*', '*://4funbox.com/*', '*://*.4funbox.com/*', '*://mirrobox.com/*', '*://*.mirrobox.com/*', '*://nephobox.com/*', '*://*.nephobox.com/*'],
+  streamline: ['https://www.twitch.tv/*', 'https://twitch.tv/*', 'https://m.twitch.tv/*'],
+  fapello: ['*://*.fapello.com/*'],
+  tioeroge: ['https://tioeroge.com/*', 'https://www.tioeroge.com/*'],
+  streamerviewerbot: ['*://*.streamerviewerbot.com/free-*']
+};
+for (const [id, t] of Object.entries(matchCases)) {
+  for (const url of t.yes) check(scriptMatches[id].some((p) => core.match(p, url)), `match ${id} acepta ${url}`);
+  for (const url of t.no) check(!scriptMatches[id].some((p) => core.match(p, url)), `match ${id} rechaza ${url}`);
+}
+
+// ---------------------------------------------------------------------------
+// Metadatos (Blood)
+// ---------------------------------------------------------------------------
+{
+  const src = "// ==UserScript==\n// @name         Demo Script\n// @namespace    https://demo.example/\n// @version      1.2.3\n// @description  Hola mundo\n// @match        *://*.demo.example/*\n// @match        https://otro.example/x*\n// @exclude      *://*.demo.example/privado/*\n// @grant        GM_getValue\n// @grant        GM_setValue\n// @connect      api.demo.example\n// @run-at       document-idle\n// @noframes\n// ==/UserScript==\n\nconsole.log('hola');\n";
+  const m = core.parseMeta(src);
+  check(m && m.ok === true && m.name === 'Demo Script' && m.version === '1.2.3', 'parseMeta: cabecera completa');
+  check(m.matches.length === 2 && m.excludes.length === 1 && m.grants.length === 2 && m.connects.length === 1 && m.noframes === true, 'parseMeta: directivas');
+  check(m.runAt === 'document_idle' && m.world === 'ISOLATED', 'parseMeta: runAt normalizado y mundo automático');
+  check(m.errors.length === 0 && m.warnings.length === 0, 'parseMeta: sin errores ni avisos');
+}
+{
+  const a = core.parseMeta('// ==UserScript==\n// @name A\n// @version 1.0\n// @match *://x.example/*\n// @grant none\n// ==/UserScript==\n');
+  check(a.world === 'MAIN' && a.grants[0] === 'none', 'mundo MAIN con @grant none');
+  const b = core.parseMeta('// ==UserScript==\n// @name B\n// @version 1.0\n// @match *://x.example/*\n// ==/UserScript==\n');
+  check(b.world === 'MAIN', 'mundo MAIN sin @grant');
+  const c = core.parseMeta('// ==UserScript==\n// @name C\n// @version 1.0\n// @match *://x.example/*\n// @grant GM_addStyle\n// @grant unsafeWindow\n// ==/UserScript==\n');
+  check(c.world === 'MAIN', 'mundo MAIN con unsafeWindow');
+  const d = core.parseMeta('// ==UserScript==\n// @name D\n// @version 1.0\n// @match *://x.example/*\n// @grant GM_getValue\n// ==/UserScript==\n');
+  check(d.world === 'ISOLATED' && d.warnings.length === 0, 'mundo ISOLATED con APIs GM');
+  const e = core.parseMeta('// ==UserScript==\n// @name E\n// @version 1.0\n// @match *://x.example/*\n// @grant GM_getValue\n// @world main\n// ==/UserScript==\n');
+  check(e.world === 'MAIN', '@world main fuerza MAIN');
+  const f = core.parseMeta('// ==UserScript==\n// @name F\n// @version 1.0\n// @match *://x.example/*\n// @inject-into content\n// ==/UserScript==\n');
+  check(f.world === 'ISOLATED', '@inject-into content fuerza ISOLATED');
+}
+{
+  const m = core.parseMeta("console.log('sin cabecera');");
+  check(m.ok === false && m.errors.length === 2, 'parseMeta: sin cabecera → error');
+  const bad = core.parseMeta('// ==UserScript==\n// @name X\n// @version 1.0\n// @match https://ejemplo.com\n// @match https://*.ok.example/*\n// ==/UserScript==\n');
+  check(bad.ok === true, 'parseMeta: un @match inválido no invalida la cabecera');
+  check(bad.warnings.some((w) => contains(w, 'no válido para Chrome') && contains(w, 'https://ejemplo.com')), 'parseMeta: avisa del @match inválido para Chrome');
+  const none = core.parseMeta('// ==UserScript==\n// @name X\n// @match *://x.example/*\n// @grant none\n// @grant GM_addValueChangeListener\n// ==/UserScript==\n');
+  check(none.warnings.some((w) => contains(w, 'No combines @grant none')), 'parseMeta: avisa de @grant none + APIs GM');
+}
+for (const id of Object.keys(scriptMatches)) {
+  // cabeceras reales de los 5 scripts del usuario (solo como texto de prueba, no se empaquetan)
+  const headers = {
+    kirei: scriptMatches.kirei.map((p) => '// @match        ' + p).join('\n'),
+    streamline: scriptMatches.streamline.map((p) => '// @match        ' + p).join('\n'),
+    fapello: scriptMatches.fapello.map((p) => '// @match        ' + p).join('\n'),
+    tioeroge: scriptMatches.tioeroge.map((p) => '// @match        ' + p).join('\n'),
+    streamerviewerbot: scriptMatches.streamerviewerbot.map((p) => '// @match        ' + p).join('\n')
+  };
+  const src = '// ==UserScript==\n// @name ' + id + '\n// @version 1.0\n' + headers[id] + '\n// @grant none\n// ==/UserScript==\n';
+  const m = core.parseMeta(src);
+  check(m.ok === true && m.matches.length === scriptMatches[id].length && m.warnings.length === 0, 'parseMeta acepta los @match de ' + id);
+}
+
+// ---------------------------------------------------------------------------
+// Planificador (Blood) → chrome.userScripts.register
+// ---------------------------------------------------------------------------
+const mainScript = { id: 'fapello', world: 'MAIN', runAt: 'document_start', matches: ['*://*.fapello.com/*'], excludeMatches: [], noframes: false, allFrames: false, enabled: true };
+const isoScript = { id: 'streamline', world: 'USER_SCRIPT', runAt: 'document-idle', matches: ['https://www.twitch.tv/*', 'https://twitch.tv/*'], excludeMatches: ['https://www.twitch.tv/privado/*'], noframes: true, allFrames: true, enabled: true };
+const styleScript = { id: 'tema', world: 'USER_SCRIPT', runAt: 'document_start', matches: ['https://example.com/*'], excludeMatches: [], noframes: false, allFrames: false, enabled: true };
+{
+  const plan = core.plan([mainScript, isoScript, styleScript], null);
+  check(Array.isArray(plan) && plan.length === 3, 'plan: 3 scripts habilitados → 3 registros');
+  const byId = Object.fromEntries((plan || []).map((r) => [r.id, r]));
+  check(byId['sd-fapello'] && byId['sd-fapello'].world === 'MAIN' && byId['sd-fapello'].worldId === undefined, 'plan MAIN: world MAIN sin worldId');
+  check(byId['sd-fapello'] && byId['sd-fapello'].runAt === 'document_start' && byId['sd-fapello'].allFrames === false, 'plan MAIN: runAt y allFrames');
+  check(byId['sd-streamline'] && byId['sd-streamline'].world === 'USER_SCRIPT' && byId['sd-streamline'].worldId === 'scriptdeck', 'plan USER_SCRIPT: worldId scriptdeck');
+  check(byId['sd-streamline'] && byId['sd-streamline'].runAt === 'document_idle' && byId['sd-streamline'].allFrames === false, 'plan: runAt normalizado y noframes → allFrames false');
+  check(byId['sd-streamline'] && JSON.stringify(byId['sd-streamline'].excludeMatches) === JSON.stringify(['https://www.twitch.tv/privado/*']), 'plan: excludeMatches válidos');
+  for (const r of plan || []) {
+    const allowed = ['id', 'matches', 'excludeMatches', 'runAt', 'allFrames', 'world', 'worldId'];
+    check(Object.keys(r).every((k) => allowed.includes(k)), 'plan: claves aptas para chrome.userScripts.register (' + r.id + ')');
+    check(r.id.startsWith('sd-') && !Object.prototype.hasOwnProperty.call(r, 'js'), 'plan: id con prefijo sd- y sin js (lo añade el host)');
+  }
+  check(JSON.stringify(core.plan([Object.assign({}, mainScript, { enabled: false })], null)) === '[]', 'plan: script deshabilitado no se registra');
+  const badMix = Object.assign({}, isoScript, { id: 'malo', matches: ['no es un patron', 'https://ok.example/*'], excludeMatches: ['tampoco', 'https://ok.example/privado/*'] });
+  const out = core.plan([badMix], null);
+  check(out.length === 1 && JSON.stringify(out[0].matches) === JSON.stringify(['https://ok.example/*']) && JSON.stringify(out[0].excludeMatches) === JSON.stringify(['https://ok.example/privado/*']), 'plan: filtra patrones inválidos');
+  check(JSON.stringify(core.plan([Object.assign({}, isoScript, { id: 'sin', matches: ['tampoco'] })], null)) === '[]', 'plan: sin patrones válidos no se registra');
+  var pruned = core.plan([mainScript], { fapello: false });
+  check(JSON.stringify(pruned) === '[]', 'plan: enabledMap false excluye el script');
+  check(JSON.stringify(core.plan([mainScript], { fapello: true }).map((r) => r.id)) === JSON.stringify(['sd-fapello']), 'plan: enabledMap true incluye el script');
+  check(core.plan('no es una lista') === null, 'plan tolera entradas inválidas sin romper');
 }
 
 // ---------------------------------------------------------------------------
 // Transpiladores (Blood)
 // ---------------------------------------------------------------------------
-function contains(hay, needle) { return typeof hay === 'string' && hay.includes(needle); }
-
 {
   const js = core.transpileTS("const x: number = 1\nlet nombre: string = 'ana'\nfunction suma(a: number, b: number = 2, ...resto: any[]): number { return a + b }\nconst f = (a: string, b?: number): string => a + (b ?? 0)\nconst g = async (x: Foo<Bar>): Promise<void> => { console.log(x as any) }\n");
   check(contains(js, 'const x = 1') && !contains(js, ': number') && !contains(js, ': string'), 'TS: anotaciones eliminadas');
@@ -232,6 +283,36 @@ check(core.compile('json', '{"a":1}').output === '{"a":1}', 'compile: JSON passt
 check(core.compile('typescript', 'const n: number = 1').transpiled === true, 'compile: TypeScript transpila');
 check(core.compile('scss', '$c: red; .a { color: $c; }').output.includes('color: red;'), 'compile: SCSS transpila');
 check(core.languageFor('foo.user.ts', '') === 'typescript' && core.languageFor('a.scss', '') === 'scss' && core.languageFor('x.user.js', '') === 'userscript', 'languageFor por extensión');
+
+// ---------------------------------------------------------------------------
+// Coherencia del glue JS (shims, puente, SW, UI)
+// ---------------------------------------------------------------------------
+{
+  const shim = read('shim.js');
+  const shimMain = read('shim-main.js');
+  const bridge = read('bridge.js');
+  const bg = read('background.js');
+  const popup = read('popup.js');
+  const manager = read('manager.js');
+  for (const api of ['GM_info', 'GM_getValue', 'GM_setValue', 'GM_deleteValue', 'GM_listValues', 'GM_addValueChangeListener', 'GM_addStyle', 'GM_setClipboard', 'GM_openInTab', 'GM_download', 'GM_xmlhttpRequest']) {
+    check(contains(shim, api) && contains(shimMain, api), 'shim.js y shim-main.js implementan ' + api);
+  }
+  check(!contains(shim, 'getManifest'), 'shim.js no depende de chrome.runtime.getManifest (no existe en USER_SCRIPT)');
+  check(contains(shim, 'META.handlerVersion'), 'shim.js usa handlerVersion inyectado en los metadatos');
+  check(contains(shimMain, "data.ch === '*'"), 'shim-main acepta el aviso de puente listo (canal comodín)');
+  check(contains(bridge, "CHANNEL_PREFIX = 'scriptdeck:'") && contains(bridge, 'sdScriptId'), 'bridge.js es genérico y reenvía el id del script');
+  check(!contains(bridge, '__SCRIPTDECK_META__'), 'bridge.js ya no depende de metadatos fijos');
+  check(contains(bg, 'chrome.userScripts') && contains(bg, 'configureWorld') && contains(bg, 'onUserScriptMessage'), 'background.js usa la API userScripts y onUserScriptMessage');
+  check(contains(bg, "USER_WORLD_ID = 'scriptdeck'"), 'background.js configura el worldId de ScriptDeck');
+  check(contains(bg, "BRIDGE_ID = 'sd-bridge'") && contains(bg, "js: ['bridge.js']"), 'background.js registra el puente fijo solo cuando hay scripts MAIN');
+  check(contains(bg, 'SD_SAVE_SCRIPT') && contains(bg, 'SD_DELETE_SCRIPT') && contains(bg, 'SD_GET_STATE') && contains(bg, 'SD_FETCH_TEXT'), 'background.js expone mensajes de gestión de scripts');
+  check(contains(bg, 'ScriptDeckCore.transpileTS') && contains(bg, 'ScriptDeckCore.transpileSCSS'), 'background.js compila TS/SCSS con el núcleo Blood');
+  check(!contains(bg, 'SCRIPTDECK_CATALOG'), 'background.js no usa ningún catálogo fijo');
+  check(contains(popup, 'SD_GET_STATE') && contains(popup, 'SD_TOGGLE') && contains(popup, 'SD_OPEN_MANAGER'), 'popup.js lista scripts dinámicos y abre el gestor');
+  check(contains(manager, 'SD_SAVE_SCRIPT') && contains(manager, 'SD_DELETE_SCRIPT') && contains(manager, 'SD_GET_SCRIPT') && contains(manager, 'SD_FETCH_TEXT'), 'manager.js guarda, borra e importa scripts');
+  check(contains(manager, 'chrome.runtime.reload'), 'manager.js permite recargar la extensión tras activar el permiso');
+  check(!contains(popup, 'SCRIPTDECK_CATALOG') && !contains(manager, 'SCRIPTDECK_CATALOG'), 'ni popup ni gestor usan catálogo fijo');
+}
 
 console.log(fail ? `\n${fail} FALLOS de ${total}` : `\nTODO OK (${total} comprobaciones)`);
 process.exit(fail ? 1 : 0);

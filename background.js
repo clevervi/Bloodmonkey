@@ -1,19 +1,24 @@
-// ScriptDeck — service worker: registra los content scripts nativos y da soporte a las APIs GM_*.
-importScripts('catalog.js', 'core.js');
+// ScriptDeck — service worker.
+//
+// Ya no hay scripts fijos en la extensión: los userscripts se instalan, editan y guardan
+// en chrome.storage.local (igual que en Tampermonkey) y se registran dinámicamente con la
+// API `chrome.userScripts` (mundo USER_SCRIPT con worldId propio, o MAIN world).
+// El plan de registros, los metadatos, el matching y la compilación TS/SCSS los calcula el
+// núcleo Blood (wasm/core.wasm) a través de core.js.
+importScripts('core.js');
 
-const CATALOG = globalThis.SCRIPTDECK_CATALOG || [];
-const STORE_KEY = 'enabled';
-const ID_PREFIX = 'sd-';
-
-const MATCHERS = new Map(
-  CATALOG.map((s) => [s.id, (s.matches || []).map(patternToRegex).filter(Boolean)])
-);
+const STORE_SCRIPTS = 'scripts';
+const STORE_RUNTIME = 'runtime';
+const BRIDGE_ID = 'sd-bridge';
+const USER_WORLD_ID = 'scriptdeck';
+const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
 
 const xhrControllers = new Map(); // id -> AbortController
 const downloadWaiters = new Map(); // downloadId -> { id, tabId, frameId }
+let shimPromise = null;
 
 // ---------------------------------------------------------------------------
-// Utilidades de patrones / badge
+// Utilidades
 // ---------------------------------------------------------------------------
 function patternToRegex(pattern) {
   if (pattern === '<all_urls>') return /^(https?|file|ftp):\/\//i;
@@ -33,42 +38,111 @@ function patternToRegex(pattern) {
 }
 
 function matchesScript(s, url) {
-  if (!url) return false;
-  const list = MATCHERS.get(s.id) || [];
-  return list.some((re) => re.test(url));
+  if (!url || !s || !Array.isArray(s.matches)) return false;
+  if (ScriptDeckCore.available()) {
+    return s.matches.some((p) => ScriptDeckCore.match(p, url));
+  }
+  return s.matches.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
 }
 
-async function getEnabled() {
-  let stored = {};
-  try {
-    const data = await chrome.storage.local.get(STORE_KEY);
-    stored = (data && data[STORE_KEY]) || {};
-  } catch (_) {
-    stored = {};
+function uniqueStrings(list) {
+  const out = [];
+  for (const item of list || []) {
+    if (typeof item === 'string' && item && out.indexOf(item) === -1) out.push(item);
   }
-  const out = {};
-  for (const s of CATALOG) out[s.id] = stored[s.id] === true;
   return out;
 }
 
-async function setEnabled(id, enabled) {
-  let stored = {};
-  try {
-    const data = await chrome.storage.local.get(STORE_KEY);
-    stored = (data && data[STORE_KEY]) || {};
-  } catch (_) {
-    stored = {};
-  }
-  stored[id] = !!enabled;
-  await chrome.storage.local.set({ [STORE_KEY]: stored });
+function slugify(name) {
+  const s = String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 28);
+  return s || 'script';
 }
 
+function newScriptId(scripts, name) {
+  const base = slugify(name);
+  for (let i = 0; i < 30; i++) {
+    const rand = Math.random().toString(36).slice(2, 7);
+    const id = base + '-' + rand;
+    if (!scripts[id]) return id;
+  }
+  return base + '-' + Date.now().toString(36);
+}
+
+function errText(e) {
+  return String((e && e.message) || e);
+}
+
+// ---------------------------------------------------------------------------
+// Almacenamiento
+// ---------------------------------------------------------------------------
+async function getScriptsMap() {
+  try {
+    const data = await chrome.storage.local.get(STORE_SCRIPTS);
+    const map = data && data[STORE_SCRIPTS];
+    return map && typeof map === 'object' ? map : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+async function setScriptsMap(map) {
+  await chrome.storage.local.set({ [STORE_SCRIPTS]: map });
+}
+
+async function getRuntime() {
+  try {
+    const data = await chrome.storage.local.get(STORE_RUNTIME);
+    return data && data[STORE_RUNTIME] ? data[STORE_RUNTIME] : { apiAvailable: false, errors: {}, at: 0 };
+  } catch (_) {
+    return { apiAvailable: false, errors: {}, at: 0 };
+  }
+}
+
+function summarize(s) {
+  return {
+    id: s.id,
+    name: s.name,
+    namespace: s.namespace || '',
+    version: s.version || '0.0.0',
+    description: s.description || '',
+    author: s.author || '',
+    matches: s.matches || [],
+    excludeMatches: s.excludeMatches || [],
+    runAt: s.runAt || 'document_start',
+    allFrames: !!s.allFrames,
+    noframes: !!s.noframes,
+    world: s.world || 'USER_SCRIPT',
+    worldMode: s.worldMode || 'auto',
+    kind: s.kind || 'script',
+    language: s.language || 'javascript',
+    languageMode: s.languageMode || 'auto',
+    grants: s.grants || [],
+    connects: s.connects || [],
+    requires: s.requires || [],
+    sourceUrl: s.sourceUrl || '',
+    fileName: s.fileName || '',
+    enabled: !!s.enabled,
+    installedAt: s.installedAt || 0,
+    updatedAt: s.updatedAt || 0,
+    warnings: s.warnings || []
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Badge
+// ---------------------------------------------------------------------------
 async function updateBadge(tabId, url) {
   try {
-    const enabled = await getEnabled();
+    const scripts = Object.values(await getScriptsMap());
     let count = 0;
-    for (const s of CATALOG) {
-      if (enabled[s.id] && matchesScript(s, url)) count++;
+    for (const s of scripts) {
+      if (s.enabled && matchesScript(s, url)) count++;
     }
     await chrome.action.setBadgeText({ tabId, text: count ? String(count) : '' });
     if (count) await chrome.action.setBadgeBackgroundColor({ tabId, color: '#7c3aed' });
@@ -89,127 +163,71 @@ async function updateBadgeForActiveTab() {
 }
 
 // ---------------------------------------------------------------------------
-// Registro de content scripts nativos (document_start)
-//
-// - Scripts ISOLATED: un solo content script en mundo aislado
-//   con [meta, shim.js, script]. Tiene acceso directo a chrome.runtime.
-// - Scripts MAIN: dos registros.
-//     1) sd-<id>       → ISOLATED: [meta, bridge.js] (puente con chrome.runtime)
-//     2) sd-<id>-main  → MAIN:     [meta, shim-main.js, script]
-//   Así los scripts que tocan prototypes de la página o unsafeWindow de verdad
-//   afectan el contexto de la página, igual que en Tampermonkey.
+// Composición del código que se registra con chrome.userScripts
 // ---------------------------------------------------------------------------
-function normalizeRunAt(value) {
-  // El header de usuarios usa "document-start"/"document-end"/"document-idle";
-  // la API chrome.scripting usa "document_start"/"document_end"/"document_idle".
-  const v = String(value || 'document_start').replace(/-/g, '_');
-  return v === 'document_end' || v === 'document_idle' || v === 'document_start' ? v : 'document_start';
-}
-
-// Respaldo JS del planificador (solo si el WASM de Blood no estuviera disponible).
-function registrationsFor(s) {
-  const common = {
-    matches: s.matches,
-    runAt: normalizeRunAt(s.runAt),
-    allFrames: !!s.allFrames,
-    persistAcrossSessions: true
-  };
-  if (s.excludeMatches && s.excludeMatches.length) common.excludeMatches = s.excludeMatches;
-  const mainMeta = s.mainMeta || ('main/' + s.id + '.meta.js');
-
-  if (s.world === 'MAIN') {
-    return [
-      Object.assign({ id: ID_PREFIX + s.id, js: [s.meta, 'bridge.js'], world: 'ISOLATED' }, common),
-      Object.assign({ id: ID_PREFIX + s.id + '-main', js: [mainMeta, 'shim-main.js', s.file], world: 'MAIN' }, common)
-    ];
+function loadShimTexts() {
+  if (!shimPromise) {
+    shimPromise = (async () => {
+      const [iso, main] = await Promise.all([
+        fetch(chrome.runtime.getURL('shim.js')).then((r) => r.text()),
+        fetch(chrome.runtime.getURL('shim-main.js')).then((r) => r.text())
+      ]);
+      return { iso, main };
+    })().catch((e) => {
+      shimPromise = null;
+      throw e;
+    });
   }
-  return [Object.assign({ id: ID_PREFIX + s.id, js: [s.meta, 'shim.js', s.file], world: 'ISOLATED' }, common)];
+  return shimPromise;
 }
 
-function planScript(s, enabled) {
+function metaForScript(s, handlerVersion) {
   return {
     id: s.id,
-    world: s.world || 'ISOLATED',
-    runAt: s.runAt || 'document_start',
-    file: s.file,
-    meta: s.meta,
-    mainMeta: s.mainMeta || ('main/' + s.id + '.meta.js'),
+    name: s.name,
+    namespace: s.namespace || 'scriptdeck',
+    version: s.version || '0.0.0',
+    description: s.description || '',
     matches: s.matches || [],
-    excludeMatches: s.excludeMatches || [],
+    grants: s.grants || [],
+    runAt: s.runAt || 'document_start',
     noframes: !!s.noframes,
-    allFrames: !!s.allFrames,
-    enabled: !!enabled
+    handlerVersion: handlerVersion || '0.0.0'
   };
 }
 
-// Plan de registros generado por el núcleo Blood (wasm/core.wasm).
-async function planFor(scripts, enabled) {
-  try {
-    await ScriptDeckCore.ready;
-  } catch (_) {
-    /* noop */
-  }
-  if (ScriptDeckCore.available()) {
-    const regs = ScriptDeckCore.plan(
-      scripts.map((s) => planScript(s, !!(enabled && enabled[s.id]))),
-      null
-    );
-    if (Array.isArray(regs)) return regs;
-    console.warn('[ScriptDeck] El núcleo Blood no pudo generar el plan; usando respaldo JS');
-  }
-  const out = [];
-  for (const s of scripts) {
-    if (enabled && enabled[s.id]) out.push(...registrationsFor(s));
-  }
-  return out;
+function styleCode(s) {
+  const css = JSON.stringify(String(s.css || ''));
+  const id = JSON.stringify(s.id);
+  return (
+    '(function(){var css=' + css + ';var id=' + id + ';' +
+    'function add(){try{var st=document.createElement("style");st.setAttribute("data-scriptdeck",id);st.textContent=css;' +
+    'var p=document.head||document.documentElement;if(p){p.appendChild(st);}else{document.addEventListener("DOMContentLoaded",function(){try{(document.head||document.documentElement).appendChild(st);}catch(e){}},{once:true});}}catch(e){}}' +
+    'try{add();}catch(e){}})();'
+  );
 }
 
-async function registerScript(s) {
-  const regs = await planFor([s], { [s.id]: true });
-  let ok = true;
-  for (const reg of regs) {
-    try {
-      const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [reg.id] });
-      if (existing && existing.length) {
-        try {
-          await chrome.scripting.updateContentScripts([reg]);
-        } catch (updateErr) {
-          // updateContentScripts no permite cambiar algunas propiedades (p. ej. world):
-          // desregistrar y volver a registrar.
-          try {
-            await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
-          } catch (_) {
-            /* noop */
-          }
-          await chrome.scripting.registerContentScripts([reg]);
-        }
-      } else {
-        await chrome.scripting.registerContentScripts([reg]);
-      }
-    } catch (e) {
-      ok = false;
-      console.error('[ScriptDeck] No se pudo registrar', s.id, '(' + reg.id + ')', e);
-    }
+function buildCode(s, shims, handlerVersion) {
+  const metaJs = 'var __SCRIPTDECK_META__ = ' + JSON.stringify(metaForScript(s, handlerVersion)) + ';\n';
+  const safeName = String(s.id).replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (s.kind === 'style') {
+    return metaJs + styleCode(s) + '\n//# sourceURL=scriptdeck://' + safeName + '/style.css\n';
   }
-  return ok;
+  const shim = s.world === 'MAIN' ? shims.main : shims.iso;
+  const requires = s.requiresCode ? s.requiresCode + '\n;\n' : '';
+  return (
+    metaJs +
+    shim +
+    '\n;\n' +
+    requires +
+    String(s.code || '') +
+    '\n//# sourceURL=scriptdeck://' + safeName + '/script.js\n'
+  );
 }
 
-async function unregisterScript(s) {
-  const regs = await planFor([s], { [s.id]: true });
-  const ids = regs.map((r) => r.id);
-  if (!ids.length) {
-    ids.push(ID_PREFIX + s.id);
-    if (s.world === 'MAIN') ids.push(ID_PREFIX + s.id + '-main');
-  }
-  for (const id of ids) {
-    try {
-      await chrome.scripting.unregisterContentScripts({ ids: [id] });
-    } catch (_) {
-      /* ya no estaba registrado */
-    }
-  }
-}
-
+// ---------------------------------------------------------------------------
+// Sincronización: storage -> chrome.userScripts (+ bridge fijo para MAIN)
+// ---------------------------------------------------------------------------
 let syncInFlight = null;
 
 function syncAll() {
@@ -221,58 +239,335 @@ function syncAll() {
   return syncInFlight;
 }
 
-async function doSyncAll() {
-  const enabled = await getEnabled();
-  let existing = [];
+function userScriptsApi() {
   try {
-    existing = await chrome.scripting.getRegisteredContentScripts();
-  } catch (e) {
-    console.error('[ScriptDeck] getRegisteredContentScripts', e);
+    if (typeof chrome !== 'undefined' && chrome.userScripts && typeof chrome.userScripts.register === 'function') {
+      return chrome.userScripts;
+    }
+  } catch (_) {
+    /* API no disponible sin el interruptor */
   }
-  const existingIds = new Set((existing || []).map((r) => r.id));
+  return null;
+}
 
-  // El plan (qué registros y con qué ficheros) lo calcula el núcleo Blood.
-  const desired = await planFor(CATALOG, enabled);
-  const wantedIds = new Set(desired.map((r) => r.id));
+async function doSyncAll() {
+  try {
+    await ScriptDeckCore.ready;
+  } catch (_) {
+    /* noop */
+  }
+  const scripts = await getScriptsMap();
+  const all = Object.values(scripts);
+  const enabled = all.filter((s) => s.enabled);
+  const runtime = { apiAvailable: false, errors: {}, at: Date.now() };
+  const us = userScriptsApi();
+  runtime.apiAvailable = !!us;
 
-  for (const reg of desired) {
-    if (existingIds.has(reg.id)) {
-      try {
-        await chrome.scripting.updateContentScripts([reg]);
-      } catch (e) {
-        console.error('[ScriptDeck] update falló, reintentando registro', reg.id, e);
+  // Limpiar registros estáticos de versiones anteriores (catálogo fijo con chrome.scripting).
+  try {
+    const regs = await chrome.scripting.getRegisteredContentScripts();
+    const stale = (regs || [])
+      .filter((r) => r.id.indexOf('sd-') === 0 && r.id !== BRIDGE_ID)
+      .map((r) => r.id);
+    if (stale.length) await chrome.scripting.unregisterContentScripts({ ids: stale });
+  } catch (_) {
+    /* noop */
+  }
+
+  if (us) {
+    try {
+      await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
+    } catch (e) {
+      console.error('[ScriptDeck] configureWorld falló', e);
+    }
+    let plan = [];
+    try {
+      plan = ScriptDeckCore.plan(
+        enabled.map((s) => ({
+          id: s.id,
+          world: s.kind === 'style' ? 'USER_SCRIPT' : s.world,
+          runAt: s.runAt,
+          matches: s.matches,
+          excludeMatches: s.excludeMatches,
+          noframes: s.noframes,
+          allFrames: s.allFrames,
+          enabled: true
+        })),
+        null
+      ) || [];
+    } catch (e) {
+      console.error('[ScriptDeck] plan Blood falló', e);
+      plan = [];
+    }
+    try {
+      await us.unregister();
+    } catch (_) {
+      /* noop */
+    }
+    if (plan.length) {
+      const shims = await loadShimTexts();
+      const handlerVersion = chrome.runtime.getManifest().version;
+      const byRegId = {};
+      for (const s of enabled) byRegId['sd-' + s.id] = s;
+      for (const reg of plan) {
+        const s = byRegId[reg.id];
+        if (!s) continue;
         try {
-          await chrome.scripting.unregisterContentScripts({ ids: [reg.id] });
+          const code = buildCode(s, shims, handlerVersion);
+          await us.register([Object.assign({}, reg, { js: [{ code }] })]);
+        } catch (e) {
+          runtime.errors[s.id] = errText(e);
+          console.error('[ScriptDeck] No se pudo registrar', s.id, e);
+        }
+      }
+    }
+  }
+
+  // Puente fijo en ISOLATED solo si hay scripts MAIN habilitados.
+  const mainEnabled = enabled.filter((s) => s.kind !== 'style' && s.world === 'MAIN');
+  const bridgeMatches = uniqueStrings(
+    mainEnabled.reduce((acc, s) => acc.concat(s.matches || []), [])
+  );
+  try {
+    const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [BRIDGE_ID] });
+    if (bridgeMatches.length) {
+      const reg = {
+        id: BRIDGE_ID,
+        js: ['bridge.js'],
+        matches: bridgeMatches,
+        runAt: 'document_start',
+        allFrames: mainEnabled.some((s) => s.allFrames && !s.noframes),
+        persistAcrossSessions: true,
+        world: 'ISOLATED'
+      };
+      if (existing && existing.length) {
+        try {
+          await chrome.scripting.updateContentScripts([reg]);
         } catch (_) {
-          /* noop */
-        }
-        try {
+          try {
+            await chrome.scripting.unregisterContentScripts({ ids: [BRIDGE_ID] });
+          } catch (_e) {
+            /* noop */
+          }
           await chrome.scripting.registerContentScripts([reg]);
-        } catch (e2) {
-          console.error('[ScriptDeck] No se pudo registrar', reg.id, e2);
         }
-      }
-    } else {
-      try {
+      } else {
         await chrome.scripting.registerContentScripts([reg]);
-      } catch (e) {
-        console.error('[ScriptDeck] No se pudo registrar', reg.id, e);
       }
+    } else if (existing && existing.length) {
+      await chrome.scripting.unregisterContentScripts({ ids: [BRIDGE_ID] });
     }
+  } catch (e) {
+    console.error('[ScriptDeck] No se pudo registrar el puente MAIN', e);
   }
 
-  // Limpiar registros huérfanos o de scripts desactivados (mismo prefijo sd-)
-  for (const r of existing || []) {
-    if (r.id.indexOf(ID_PREFIX) === 0 && !wantedIds.has(r.id)) {
-      try {
-        await chrome.scripting.unregisterContentScripts({ ids: [r.id] });
-      } catch (_) {
-        /* noop */
-      }
-    }
-  }
-
+  await chrome.storage.local.set({ [STORE_RUNTIME]: runtime });
   await updateBadgeForActiveTab();
+  return runtime;
+}
+
+// ---------------------------------------------------------------------------
+// Instalación / edición de scripts
+// ---------------------------------------------------------------------------
+function stripUserscriptHeader(source) {
+  const lines = String(source).split(/\r?\n/);
+  const out = [];
+  let inHeader = false;
+  for (const line of lines) {
+    if (!inHeader && /==UserScript==/.test(line) && !/==\/UserScript==/.test(line)) {
+      inHeader = true;
+      continue;
+    }
+    if (inHeader) {
+      if (/==\/UserScript==/.test(line)) inHeader = false;
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+async function fetchText(url) {
+  const res = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return await res.text();
+}
+
+function resolveWorld(meta, worldMode) {
+  if (worldMode === 'main') return 'MAIN';
+  if (worldMode === 'isolated') return 'USER_SCRIPT';
+  return meta && meta.world === 'MAIN' ? 'MAIN' : 'USER_SCRIPT';
+}
+
+async function saveScript(payload) {
+  await ScriptDeckCore.ready;
+  if (!ScriptDeckCore.available()) {
+    return { ok: false, errors: ['El núcleo Blood (WASM) no está disponible.'], warnings: [] };
+  }
+  const source = String(payload.source == null ? '' : payload.source);
+  if (!source.trim()) {
+    return { ok: false, errors: ['El código está vacío.'], warnings: [] };
+  }
+  const meta = ScriptDeckCore.parseMeta(source);
+  const errors = meta && Array.isArray(meta.errors) ? meta.errors.slice() : [];
+  const warnings = meta && Array.isArray(meta.warnings) ? meta.warnings.slice() : [];
+  if (!meta || !meta.ok || errors.length) {
+    return { ok: false, errors: errors.length ? errors : ['No se pudieron leer los metadatos.'], warnings };
+  }
+
+  // Idioma: el elegido en el editor o, en automático, @language / extensión del fichero.
+  let lang = '';
+  if (payload.language && payload.language !== 'auto') {
+    lang = ScriptDeckCore.languageFor('', payload.language);
+  } else {
+    lang = ScriptDeckCore.languageFor(payload.fileName || '', meta.language || '');
+  }
+  if (lang === 'userscript' || lang === 'js' || lang === '') lang = 'javascript';
+  if (INSTALLABLE_LANGS.indexOf(lang) === -1) {
+    return {
+      ok: false,
+      errors: ['Lenguaje no instalable como userscript: ' + lang + '. Usa JavaScript, TypeScript, CSS o SCSS.'],
+      warnings
+    };
+  }
+  const kind = lang === 'css' || lang === 'scss' ? 'style' : 'script';
+
+  let code = '';
+  let css = '';
+  if (kind === 'style') {
+    if (lang === 'scss') {
+      const out = ScriptDeckCore.transpileSCSS(source);
+      if (out === null) return { ok: false, errors: ['Error al compilar SCSS.'], warnings };
+      css = out;
+    } else {
+      const pass = ScriptDeckCore.passthrough(stripUserscriptHeader(source));
+      if (!pass || !pass.ok) return { ok: false, errors: ['Error al procesar CSS.'], warnings };
+      css = pass.code;
+    }
+  } else if (lang === 'typescript') {
+    const out = ScriptDeckCore.transpileTS(source);
+    if (out === null) return { ok: false, errors: ['Error al transpilar TypeScript.'], warnings };
+    code = out;
+  } else {
+    const pass = ScriptDeckCore.passthrough(source);
+    if (!pass || !pass.ok) return { ok: false, errors: ['Error al procesar JavaScript.'], warnings };
+    code = pass.code;
+  }
+
+  // Patrones válidos para la API de Chrome: @match + @include que sean match patterns.
+  const valid = (p) => ScriptDeckCore.validPattern(p);
+  const matches = uniqueStrings([].concat(meta.matches || [], meta.includes || []).filter(valid));
+  if (!matches.length) {
+    return {
+      ok: false,
+      errors: ['Añade al menos un @match válido para Chrome (por ejemplo: *://*.ejemplo.com/*).'],
+      warnings
+    };
+  }
+  const excludeMatches = uniqueStrings(
+    [].concat(meta.excludeMatches || [], meta.excludes || []).filter(valid)
+  );
+
+  // @require: se descarga y se guarda junto al script (como la caché de Tampermonkey).
+  const requireList = Array.isArray(meta.requires) ? meta.requires : [];
+  let requiresCode = '';
+  if (kind === 'script' && requireList.length) {
+    for (const reqUrl of requireList) {
+      try {
+        const text = await fetchText(reqUrl);
+        requiresCode += '\n// @require ' + reqUrl + '\n' + text + '\n;\n';
+      } catch (e) {
+        warnings.push('No se pudo descargar @require ' + reqUrl + ': ' + errText(e));
+      }
+    }
+  }
+
+  const scripts = await getScriptsMap();
+  let existing = null;
+  if (payload.id && scripts[payload.id]) {
+    existing = scripts[payload.id];
+  } else if (!payload.id) {
+    for (const s of Object.values(scripts)) {
+      if (s.name === meta.name && (s.namespace || '') === (meta.namespace || '')) {
+        existing = s;
+        break;
+      }
+    }
+  }
+  const id = existing ? existing.id : newScriptId(scripts, meta.name);
+  const now = Date.now();
+  const record = {
+    id,
+    name: meta.name,
+    namespace: meta.namespace || '',
+    version: meta.version || '0.0.0',
+    description: meta.description || '',
+    author: meta.author || '',
+    matches,
+    excludeMatches,
+    runAt: meta.runAt || 'document_start',
+    allFrames: !!meta.allFrames && !meta.noframes,
+    noframes: !!meta.noframes,
+    world: kind === 'style' ? 'USER_SCRIPT' : resolveWorld(meta, payload.worldMode || 'auto'),
+    worldMode: payload.worldMode || 'auto',
+    kind,
+    language: lang,
+    languageMode: payload.language || 'auto',
+    grants: meta.grants || [],
+    connects: meta.connects || [],
+    requires: requireList,
+    source,
+    code: kind === 'style' ? '' : code,
+    css: kind === 'style' ? css : '',
+    requiresCode,
+    sourceUrl:
+      payload.sourceUrl !== undefined
+        ? String(payload.sourceUrl || '')
+        : existing
+          ? existing.sourceUrl || ''
+          : '',
+    fileName: payload.fileName || (existing ? existing.fileName || '' : ''),
+    enabled: payload.enabled !== undefined ? !!payload.enabled : existing ? !!existing.enabled : true,
+    installedAt: existing ? existing.installedAt || now : now,
+    updatedAt: now,
+    warnings
+  };
+  scripts[id] = record;
+  await setScriptsMap(scripts);
+  const runtime = await syncAll();
+  return {
+    ok: true,
+    id,
+    script: summarize(record),
+    warnings,
+    registrationError: (runtime && runtime.errors && runtime.errors[id]) || '',
+    apiAvailable: !!(runtime && runtime.apiAvailable)
+  };
+}
+
+async function deleteScript(id) {
+  const scripts = await getScriptsMap();
+  if (!scripts[id]) return { ok: true, deleted: false };
+  delete scripts[id];
+  await setScriptsMap(scripts);
+  await syncAll();
+  return { ok: true, deleted: true };
+}
+
+async function toggleScript(id, enabled) {
+  const scripts = await getScriptsMap();
+  if (!scripts[id]) return { ok: false, error: 'script desconocido' };
+  scripts[id].enabled = !!enabled;
+  scripts[id].updatedAt = Date.now();
+  await setScriptsMap(scripts);
+  const runtime = await syncAll();
+  return {
+    ok: true,
+    id,
+    enabled: !!enabled,
+    registrationError: (runtime && runtime.errors && runtime.errors[id]) || '',
+    apiAvailable: !!(runtime && runtime.apiAvailable)
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -369,7 +664,7 @@ async function handleXhr(msg, sender) {
 // ---------------------------------------------------------------------------
 function sanitizeFilename(name) {
   if (!name) return null;
-  let n = String(name).replace(/^[\\/]+/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
+  const n = String(name).replace(/^[\\/]+/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
   if (!n || n === '.' || n === '..') return null;
   return n;
 }
@@ -406,7 +701,11 @@ async function handleDownload(msg, sender) {
     const fname = sanitizeFilename(msg.name);
     if (fname) options.filename = fname;
     const downloadId = await chrome.downloads.download(options);
-    downloadWaiters.set(downloadId, { id: msg.id, tabId: sender.tab && sender.tab.id, frameId: sender.frameId });
+    downloadWaiters.set(downloadId, {
+      id: msg.id,
+      tabId: sender.tab && sender.tab.id,
+      frameId: sender.frameId
+    });
   } catch (e) {
     notify({ ok: false, error: String((e && e.message) || e) });
   }
@@ -426,74 +725,20 @@ chrome.downloads.onChanged.addListener((delta) => {
 });
 
 // ---------------------------------------------------------------------------
-// Mensajes
+// Mensajes (content scripts, user scripts y páginas de la extensión)
 // ---------------------------------------------------------------------------
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!msg || typeof msg !== 'object') return;
+function handleMessage(msg, sender, sendResponse) {
+  if (!msg || typeof msg !== 'object') return false;
 
-  if (msg.type === 'SD_GET_STATE') {
-    (async () => {
-      try {
-        const enabled = await getEnabled();
-        const regs = await chrome.scripting.getRegisteredContentScripts();
-        await ScriptDeckCore.ready;
-        sendResponse({
-          ok: true,
-          enabled,
-          registered: (regs || []).map((r) => r.id),
-          core: {
-            available: ScriptDeckCore.available(),
-            version: ScriptDeckCore.version(),
-            languages: ScriptDeckCore.languages()
-          }
-        });
-      } catch (e) {
-        sendResponse({ ok: false, error: String((e && e.message) || e) });
-      }
-    })();
-    return true;
-  }
-
-  if (msg.type === 'SD_TOGGLE') {
-    (async () => {
-      try {
-        const s = CATALOG.find((x) => x.id === msg.id);
-        if (!s) {
-          sendResponse({ ok: false, error: 'script desconocido' });
-          return;
-        }
-        await setEnabled(s.id, !!msg.enabled);
-        if (msg.enabled) await registerScript(s);
-        else await unregisterScript(s);
-        await updateBadgeForActiveTab();
-        sendResponse({ ok: true, enabled: await getEnabled() });
-      } catch (e) {
-        sendResponse({ ok: false, error: String((e && e.message) || e) });
-      }
-    })();
-    return true;
-  }
-
-  if (msg.type === 'SD_SYNC') {
-    (async () => {
-      try {
-        await syncAll();
-        sendResponse({ ok: true });
-      } catch (e) {
-        sendResponse({ ok: false, error: String((e && e.message) || e) });
-      }
-    })();
-    return true;
-  }
-
-  if (msg.type === 'SD_OPEN_TAB') {
-    chrome.tabs.create({ url: msg.url, active: msg.active !== false }).catch(() => {});
-    return;
-  }
-
+  // Peticiones de los shims (fire-and-forget con acuse para que sendMessage resuelva).
   if (msg.type === 'SD_XHR') {
+    try {
+      sendResponse({ ok: true });
+    } catch (_) {
+      /* noop */
+    }
     handleXhr(msg, sender);
-    return;
+    return false;
   }
 
   if (msg.type === 'SD_XHR_ABORT') {
@@ -502,17 +747,184 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       controller.abort();
       xhrControllers.delete(msg.id);
     }
-    return;
+    try {
+      sendResponse({ ok: true });
+    } catch (_) {
+      /* noop */
+    }
+    return false;
   }
 
   if (msg.type === 'SD_DOWNLOAD') {
+    try {
+      sendResponse({ ok: true });
+    } catch (_) {
+      /* noop */
+    }
     handleDownload(msg, sender);
-    return;
+    return false;
   }
+
+  if (msg.type === 'SD_DOWNLOAD_ABORT') {
+    try {
+      sendResponse({ ok: true });
+    } catch (_) {
+      /* noop */
+    }
+    return false;
+  }
+
+  if (msg.type === 'SD_OPEN_TAB') {
+    chrome.tabs.create({ url: msg.url, active: msg.active !== false }).catch(() => {});
+    try {
+      sendResponse({ ok: true });
+    } catch (_) {
+      /* noop */
+    }
+    return false;
+  }
+
+  if (msg.type === 'SD_OPEN_MANAGER') {
+    (async () => {
+      try {
+        await chrome.tabs.create({ url: chrome.runtime.getURL('manager.html') });
+        sendResponse({ ok: true });
+      } catch (e) {
+        sendResponse({ ok: false, error: errText(e) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'SD_GET_STATE') {
+    (async () => {
+      try {
+        await ScriptDeckCore.ready;
+        const scripts = await getScriptsMap();
+        const runtime = await getRuntime();
+        const list = Object.values(scripts)
+          .map(summarize)
+          .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        sendResponse({
+          ok: true,
+          apiAvailable: userScriptsApi() !== null,
+          runtime: {
+            apiAvailable: !!runtime.apiAvailable,
+            at: runtime.at || 0,
+            errors: runtime.errors || {}
+          },
+          scripts: list,
+          core: {
+            available: ScriptDeckCore.available(),
+            version: ScriptDeckCore.version(),
+            languages: ScriptDeckCore.languages()
+          },
+          extensionVersion: chrome.runtime.getManifest().version
+        });
+      } catch (e) {
+        sendResponse({ ok: false, error: errText(e) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'SD_GET_SCRIPT') {
+    (async () => {
+      try {
+        const scripts = await getScriptsMap();
+        const s = scripts[msg.id];
+        if (!s) {
+          sendResponse({ ok: false, error: 'script desconocido' });
+          return;
+        }
+        sendResponse({ ok: true, script: s });
+      } catch (e) {
+        sendResponse({ ok: false, error: errText(e) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'SD_SAVE_SCRIPT') {
+    (async () => {
+      try {
+        const res = await saveScript(msg.payload || {});
+        sendResponse(res);
+      } catch (e) {
+        sendResponse({ ok: false, errors: [errText(e)], warnings: [] });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'SD_DELETE_SCRIPT') {
+    (async () => {
+      try {
+        sendResponse(await deleteScript(msg.id));
+      } catch (e) {
+        sendResponse({ ok: false, error: errText(e) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'SD_TOGGLE') {
+    (async () => {
+      try {
+        sendResponse(await toggleScript(msg.id, !!msg.enabled));
+      } catch (e) {
+        sendResponse({ ok: false, error: errText(e) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'SD_SYNC') {
+    (async () => {
+      try {
+        const runtime = await syncAll();
+        sendResponse({ ok: true, apiAvailable: !!runtime.apiAvailable, errors: runtime.errors || {} });
+      } catch (e) {
+        sendResponse({ ok: false, error: errText(e) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'SD_FETCH_TEXT') {
+    (async () => {
+      try {
+        const url = String(msg.url || '');
+        if (!/^https?:\/\//i.test(url)) {
+          sendResponse({ ok: false, error: 'URL no válida (solo http/https)' });
+          return;
+        }
+        const text = await fetchText(url);
+        sendResponse({ ok: true, text });
+      } catch (e) {
+        sendResponse({ ok: false, error: errText(e) });
+      }
+    })();
+    return true;
+  }
+
+  return false;
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  return handleMessage(msg, sender, sendResponse) === true;
 });
 
+// Los mensajes de los scripts registrados con chrome.userScripts (mundo USER_SCRIPT)
+// llegan por onUserScriptMessage, no por onMessage.
+if (chrome.runtime.onUserScriptMessage) {
+  chrome.runtime.onUserScriptMessage.addListener((msg, sender, sendResponse) => {
+    return handleMessage(msg, sender, sendResponse) === true;
+  });
+}
+
 // ---------------------------------------------------------------------------
-// Eventos de navegador
+// Eventos del navegador
 // ---------------------------------------------------------------------------
 chrome.tabs.onActivated.addListener(({ tabId }) => {
   chrome.tabs

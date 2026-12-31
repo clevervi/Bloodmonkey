@@ -1,7 +1,6 @@
 (() => {
   'use strict';
 
-  const CATALOG = globalThis.SCRIPTDECK_CATALOG || [];
   const Core = globalThis.ScriptDeckCore || null;
   let coreOn = false;
 
@@ -9,8 +8,17 @@
   const tabInfoEl = document.getElementById('tabInfo');
   const footerStatusEl = document.getElementById('footerStatus');
   const footerHintEl = document.getElementById('footerHint');
-  const reloadBtn = document.getElementById('reloadTab');
   const subtitleEl = document.getElementById('subtitle');
+  const apiBannerEl = document.getElementById('apiBanner');
+  const openManagerBtn = document.getElementById('openManager');
+  const reloadBtn = document.getElementById('reloadTab');
+  const openExtensionsBtn = document.getElementById('openExtensions');
+  const copyInstructionsBtn = document.getElementById('copyInstructions');
+
+  let scripts = [];
+  let currentUrl = '';
+  let currentTabId = null;
+  let apiAvailable = true;
 
   function patternToRegex(pattern) {
     if (pattern === '<all_urls>') return /^(https?|file|ftp):\/\//i;
@@ -29,22 +37,12 @@
     return new RegExp('^' + schemeRe + '://' + hostRe + '(?::\\d+)?' + pathRe + '$', 'i');
   }
 
-  const MATCHERS = new Map(
-    CATALOG.map((s) => [s.id, (s.matches || []).map(patternToRegex).filter(Boolean)])
-  );
-
-  let enabled = {};
-  let currentUrl = '';
-  let currentTabId = null;
-
   function matches(s, url) {
-    if (!url) return false;
-    const patterns = s.matches || [];
+    if (!url || !Array.isArray(s.matches)) return false;
     if (coreOn && Core && Core.available()) {
-      return patterns.some((p) => Core.match(p, url));
+      return s.matches.some((p) => Core.match(p, url));
     }
-    const list = MATCHERS.get(s.id) || [];
-    return list.some((re) => re.test(url));
+    return s.matches.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
   }
 
   function isWebUrl(url) {
@@ -58,6 +56,24 @@
   function markReloadNeeded() {
     reloadBtn.classList.add('needs-reload');
     setHint('Recarga la pestaña para aplicar');
+  }
+
+  function extPageUrl() {
+    const id = chrome.runtime.id;
+    const isBrave = /Brave/i.test(navigator.userAgent || '');
+    const scheme = isBrave ? 'brave' : 'chrome';
+    return scheme + '://extensions/?id=' + id;
+  }
+
+  function instructionsText() {
+    return (
+      'ScriptDeck: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" ' +
+      '(en Chrome: "Allow User Scripts") y recarga la extensión.'
+    );
+  }
+
+  function renderBanner() {
+    apiBannerEl.hidden = !!apiAvailable;
   }
 
   function renderTabInfo() {
@@ -77,18 +93,18 @@
     strong.textContent = host;
     tabInfoEl.append(strong);
 
-    const activeHere = CATALOG.filter((s) => enabled[s.id] && matches(s, currentUrl));
+    const activeHere = scripts.filter((s) => s.enabled && matches(s, currentUrl));
     if (activeHere.length) {
       const tail = document.createElement('span');
-      tail.textContent = '  ·  ' + activeHere.map((s) => s.name.split(/[—(]/)[0].trim()).join(', ');
+      tail.textContent = '  ·  ' + activeHere.map((s) => String(s.name).split(/[—(]/)[0].trim()).join(', ');
       tabInfoEl.append(tail);
     }
   }
 
   function renderFooter() {
-    const active = CATALOG.filter((s) => enabled[s.id]).length;
-    const onPage = CATALOG.filter((s) => enabled[s.id] && matches(s, currentUrl)).length;
-    footerStatusEl.textContent = active + '/' + CATALOG.length + ' activos · ' + onPage + ' en esta página';
+    const active = scripts.filter((s) => s.enabled).length;
+    const onPage = scripts.filter((s) => s.enabled && matches(s, currentUrl)).length;
+    footerStatusEl.textContent = active + '/' + scripts.length + ' activos · ' + onPage + ' en esta página';
   }
 
   function buildChip(text, extraClass) {
@@ -96,6 +112,24 @@
     span.className = 'chip' + (extraClass ? ' ' + extraClass : '');
     span.textContent = text;
     return span;
+  }
+
+  function worldLabel(s) {
+    if (s.kind === 'style') return 'Estilo';
+    return s.world === 'MAIN' ? 'Página (MAIN)' : 'Aislado';
+  }
+
+  function langLabel(lang) {
+    return (
+      {
+        javascript: 'JS',
+        typescript: 'TS',
+        css: 'CSS',
+        scss: 'SCSS',
+        html: 'HTML',
+        json: 'JSON'
+      }[lang] || lang || 'JS'
+    );
   }
 
   function renderList(errorMessage) {
@@ -109,17 +143,28 @@
       return;
     }
 
-    if (!CATALOG.length) {
-      const p = document.createElement('p');
-      p.className = 'error-text';
-      p.textContent = 'No hay scripts en el catálogo (catalog.js).';
-      listEl.append(p);
+    if (!scripts.length) {
+      const box = document.createElement('div');
+      box.className = 'empty';
+      const title = document.createElement('p');
+      title.className = 'empty-title';
+      title.textContent = 'No hay scripts instalados';
+      const desc = document.createElement('p');
+      desc.className = 'empty-desc';
+      desc.textContent = 'Instala tus propios userscripts (.user.js, .ts, .scss…) desde el gestor: pegar código, importar archivos o desde una URL.';
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.type = 'button';
+      btn.textContent = 'Abrir gestor';
+      btn.addEventListener('click', openManager);
+      box.append(title, desc, btn);
+      listEl.append(box);
       return;
     }
 
-    for (const s of CATALOG) {
+    for (const s of scripts) {
       const card = document.createElement('article');
-      card.className = 'script' + (enabled[s.id] ? '' : ' is-off');
+      card.className = 'script' + (s.enabled ? '' : ' is-off');
       card.dataset.id = s.id;
 
       const row = document.createElement('div');
@@ -133,7 +178,7 @@
       nameEl.append(document.createTextNode(s.name));
       const ver = document.createElement('span');
       ver.className = 'ver';
-      ver.textContent = 'v' + s.version;
+      ver.textContent = 'v' + (s.version || '0.0.0');
       nameEl.append(ver);
 
       const descEl = document.createElement('p');
@@ -142,10 +187,11 @@
 
       const chips = document.createElement('div');
       chips.className = 'script-chips';
-      const onPage = matches(s, currentUrl);
-      if (onPage) chips.append(buildChip('● En esta página', 'on-page'));
+      if (matches(s, currentUrl)) chips.append(buildChip('● En esta página', 'on-page'));
       const grantCount = (s.grants || []).length;
       if (grantCount) chips.append(buildChip(grantCount + ' APIs GM', 'gm'));
+      chips.append(buildChip(worldLabel(s)));
+      chips.append(buildChip(langLabel(s.language)));
       chips.append(buildChip((s.matches || []).length + ' patrones'));
 
       info.append(nameEl, descEl, chips);
@@ -154,7 +200,7 @@
       label.className = 'switch';
       const input = document.createElement('input');
       input.type = 'checkbox';
-      input.checked = !!enabled[s.id];
+      input.checked = !!s.enabled;
       input.setAttribute('aria-label', 'Activar ' + s.name);
       const slider = document.createElement('span');
       slider.className = 'slider';
@@ -171,10 +217,14 @@
         }
         input.disabled = false;
         if (res && res.ok) {
-          if (res.enabled) enabled = res.enabled;
-          else enabled[s.id] = want;
-          card.classList.toggle('is-off', !enabled[s.id]);
-          markReloadNeeded();
+          s.enabled = want;
+          if (res.apiAvailable === false) {
+            apiAvailable = false;
+            renderBanner();
+          }
+          card.classList.toggle('is-off', !s.enabled);
+          if (res.registrationError) setHint('Error al registrar: ' + res.registrationError.slice(0, 60));
+          else markReloadNeeded();
           renderTabInfo();
           renderFooter();
         } else {
@@ -190,6 +240,17 @@
     }
   }
 
+  async function openManager() {
+    try {
+      await chrome.runtime.sendMessage({ type: 'SD_OPEN_MANAGER' });
+    } catch (_) {
+      /* noop */
+    }
+    window.close();
+  }
+
+  openManagerBtn.addEventListener('click', openManager);
+
   reloadBtn.addEventListener('click', async () => {
     if (currentTabId === null) return;
     try {
@@ -197,6 +258,24 @@
       window.close();
     } catch (e) {
       setHint('No se pudo recargar');
+    }
+  });
+
+  openExtensionsBtn.addEventListener('click', async () => {
+    try {
+      await chrome.tabs.create({ url: extPageUrl() });
+    } catch (_) {
+      /* noop */
+    }
+    setHint('Pega la URL en la barra si no se abrió');
+  });
+
+  copyInstructionsBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(instructionsText());
+      setHint('Instrucciones copiadas');
+    } catch (_) {
+      setHint('No se pudo copiar');
     }
   });
 
@@ -228,18 +307,22 @@
       state = { ok: false, error: String((e && e.message) || e) };
     }
 
-    const defaults = {};
-    for (const s of CATALOG) defaults[s.id] = false;
-    if (state && state.ok && state.enabled) {
-      enabled = state.enabled;
-      if (subtitleEl && state.core && state.core.version) {
-        subtitleEl.textContent = 'Userscripts nativos · MV3 · Blood ' + state.core.version;
+    if (state && state.ok) {
+      scripts = Array.isArray(state.scripts) ? state.scripts : [];
+      apiAvailable = state.apiAvailable !== false;
+      const runtimeErrors = (state.runtime && state.runtime.errors) || {};
+      for (const s of scripts) {
+        if (runtimeErrors[s.id]) s.warnings = (s.warnings || []).concat(['Error al registrar: ' + runtimeErrors[s.id]]);
       }
+      if (subtitleEl && state.core && state.core.version) {
+        subtitleEl.textContent = 'Userscripts nativos · Blood ' + state.core.version;
+      }
+      renderBanner();
       renderTabInfo();
       renderList();
       renderFooter();
     } else {
-      enabled = defaults;
+      renderBanner();
       renderTabInfo();
       renderList('No se pudo hablar con el service worker: ' + ((state && state.error) || 'sin respuesta'));
       renderFooter();

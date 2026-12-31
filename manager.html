@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ScriptDeck Studio</title>
+    <link rel="stylesheet" href="manager.css" />
+  </head>
+  <body>
+    <header class="studio-top">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="" width="34" height="34" />
+        <div class="brand-text">
+          <h1>ScriptDeck <span>Studio</span></h1>
+          <p id="subtitle">Gestor de userscripts · cargando núcleo…</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="coreBadge" class="badge">Blood —</span>
+        <button id="reloadExt" class="btn btn-ghost" type="button" title="Recarga la extensión (necesario tras activar el permiso de user scripts)">Recargar ScriptDeck</button>
+      </div>
+    </header>
+
+    <div id="apiBanner" class="banner" hidden>
+      <strong>Para instalar scripts falta activar «Permitir secuencias de comandos del usuario».</strong>
+      <span>
+        Abre la página de extensiones → Detalles de ScriptDeck → activa el interruptor
+        <em>Permitir secuencias de comandos del usuario</em> (en Chrome: <em>Allow User Scripts</em>).
+        Después pulsa «Recargar ScriptDeck» o el botón Recargar de la tarjeta.
+      </span>
+      <div class="banner-actions">
+        <button id="openExtensions" class="btn" type="button">Abrir extensiones</button>
+        <button id="copyInstructions" class="btn btn-ghost" type="button">Copiar instrucciones</button>
+        <button id="retryApi" class="btn btn-ghost" type="button">Ya lo activé: comprobar</button>
+      </div>
+    </div>
+
+    <main class="studio-layout">
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <h2>Mis scripts</h2>
+          <span id="countBadge" class="count">0</span>
+        </div>
+        <div class="sidebar-actions">
+          <button id="newScript" class="btn" type="button">+ Nuevo</button>
+          <button id="importFilesBtn" class="btn btn-ghost" type="button">Importar…</button>
+          <input id="importFiles" type="file" multiple accept=".js,.ts,.mjs,.scss,.css,.txt,.user.js" hidden />
+        </div>
+        <button id="installFromUrl" class="btn btn-ghost btn-block" type="button">Instalar desde URL…</button>
+        <div id="urlBox" class="url-box" hidden>
+          <input id="urlInput" type="url" placeholder="https://…/script.user.js" spellcheck="false" />
+          <div class="url-actions">
+            <button id="urlInstall" class="btn" type="button">Instalar</button>
+            <button id="urlCancel" class="btn btn-ghost" type="button">Cancelar</button>
+          </div>
+        </div>
+        <ul id="scriptList" class="script-list"></ul>
+        <div id="sidebarEmpty" class="sidebar-empty">
+          No hay scripts instalados. Crea uno nuevo, importa archivos o instálalo desde una URL.
+        </div>
+      </aside>
+
+      <section class="editor-pane">
+        <div id="editorEmpty" class="editor-empty">
+          <h2>Tu gestor de userscripts</h2>
+          <p>
+            ScriptDeck no trae scripts de fábrica. Instala los tuyos con su cabecera
+            <code>// ==UserScript==</code> (<code>@name</code>, <code>@match</code>, <code>@grant</code>…)
+            y se ejecutarán solos en las páginas que coincidan.
+          </p>
+          <ul>
+            <li><strong>JavaScript</strong> y <strong>TypeScript</strong>: scripts (el TS se transpila a JS con el núcleo Blood).</li>
+            <li><strong>CSS</strong> y <strong>SCSS</strong>: estilos inyectados en las páginas (el SCSS se compila a CSS).</li>
+            <li><code>@grant</code> con APIs <code>GM_*</code> → mundo aislado; <code>@grant none</code> o <code>unsafeWindow</code> → mundo de la página.</li>
+            <li><code>@require</code>: se descarga una vez y se guarda con el script.</li>
+          </ul>
+          <p class="muted">Empieza con <strong>+ Nuevo</strong>, <strong>Importar…</strong> o <strong>Instalar desde URL…</strong>.</p>
+        </div>
+
+        <div id="editor" class="editor" hidden>
+          <div class="editor-head">
+            <div class="editor-title">
+              <h2 id="editorName">Nuevo script</h2>
+              <span id="scriptIdLabel" class="muted small"></span>
+            </div>
+            <div class="editor-actions">
+              <button id="saveBtn" class="btn" type="button">Guardar</button>
+              <button id="exportBtn" class="btn btn-ghost" type="button">Exportar</button>
+              <button id="deleteBtn" class="btn btn-danger" type="button">Eliminar</button>
+            </div>
+          </div>
+
+          <div class="editor-meta">
+            <label>
+              <span>Lenguaje</span>
+              <select id="langSelect">
+                <option value="auto">Automático</option>
+                <option value="javascript">JavaScript</option>
+                <option value="typescript">TypeScript</option>
+                <option value="scss">SCSS</option>
+                <option value="css">CSS</option>
+              </select>
+            </label>
+            <label>
+              <span>Mundo</span>
+              <select id="worldSelect">
+                <option value="auto">Automático</option>
+                <option value="main">Página (MAIN)</option>
+                <option value="isolated">Aislado</option>
+              </select>
+            </label>
+            <label class="toggle-label">
+              <input id="enabledCheck" type="checkbox" />
+              <span>Activo</span>
+            </label>
+          </div>
+
+          <div id="metaSummary" class="meta-summary"></div>
+          <div id="messages" class="messages" hidden></div>
+
+          <textarea id="sourceEditor" class="source-editor" spellcheck="false" wrap="off"
+            placeholder="// ==UserScript==&#10;// @name         Mi script&#10;// @match        https://example.com/*&#10;// @grant        none&#10;// ==/UserScript=="></textarea>
+
+          <div class="editor-foot">
+            <span id="saveStatus" class="save-status"></span>
+            <span id="compileHint" class="muted small"></span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="core.js"></script>
+    <script src="manager.js"></script>
+  </body>
+</html>

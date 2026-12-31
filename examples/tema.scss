@@ -1,4 +1,12 @@
-// Ejemplo de hoja SCSS que se compila a CSS con el núcleo Blood.
+// ==UserScript==
+// @name         Tema de ejemplo (SCSS)
+// @namespace    https://example.com/scriptdeck
+// @version      1.0.0
+// @description  Hoja SCSS de ejemplo: se compila a CSS y se inyecta como estilo en las páginas
+// @match        https://example.com/*
+// ==/UserScript==
+
+// También se puede compilar desde la terminal:
 // node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 
 $primary: #7c3aed;

@@ -7,13 +7,14 @@ namespace scriptdeck;
 //   - Devuelve `-n < 0`: `out` es pequeño; se necesitan `n` bytes.
 // El host (core.js / Node) asigna `out` con `blood_alloc` y lo libera al terminar.
 
-pub const CORE_VERSION: str = "2.0.0"
+pub const CORE_VERSION: str = "2.1.0"
 
 pub const OP_VERSION: u32 = 1
 pub const OP_PARSE_META: u32 = 2
 pub const OP_PLAN: u32 = 3
 pub const OP_MATCH: u32 = 4
 pub const OP_LANGUAGES: u32 = 5
+pub const OP_PATTERN_VALID: u32 = 6
 pub const OP_TRANSPILE_TS: u32 = 20
 pub const OP_TRANSPILE_SCSS: u32 = 21
 pub const OP_PASSTHROUGH: u32 = 22
@@ -50,6 +51,10 @@ fn dispatch(op: u32, input: [u8]) -> str {
     }
     if op == OP_LANGUAGES {
         return languages_json()
+    }
+    if op == OP_PATTERN_VALID {
+        let p = trim_str(text)
+        return if valid_match_pattern(p) { "1".clone() } else { "0".clone() }
     }
     if op == OP_VALIDATE {
         let m = parse_meta(text)

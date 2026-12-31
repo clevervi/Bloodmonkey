@@ -14,6 +14,7 @@
     PLAN: 3,
     MATCH: 4,
     LANGUAGES: 5,
+    PATTERN_VALID: 6,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -98,15 +99,18 @@
     }
   }
 
+  function normalizeWorld(world) {
+    var w = String(world || '').toUpperCase();
+    if (w === 'MAIN' || w === 'PAGE') return 'MAIN';
+    return 'USER_SCRIPT';
+  }
+
   function normalizeScript(s, enabled) {
     var id = String(s && s.id ? s.id : '');
     return {
       id: id,
-      world: String((s && s.world) || 'ISOLATED'),
+      world: normalizeWorld(s && s.world),
       runAt: String((s && s.runAt) || 'document_start'),
-      file: String((s && s.file) || ''),
-      meta: String((s && s.meta) || ''),
-      mainMeta: String((s && s.mainMeta) || (id ? 'main/' + id + '.meta.js' : (s && s.meta) || '')),
       matches: Array.isArray(s && s.matches) ? s.matches.map(String) : [],
       excludeMatches: Array.isArray(s && s.excludeMatches) ? s.excludeMatches.map(String) : [],
       noframes: !!(s && s.noframes),
@@ -115,11 +119,12 @@
     };
   }
 
-  // Plan de registros para `chrome.scripting.registerContentScripts`.
-  // `enabledMap` es { id: true|false }; si se omite, usa `s.enabled !== false`.
-  function plan(catalog, enabledMap) {
-    if (!ex || !Array.isArray(catalog)) return null;
-    var list = catalog.map(function (s) {
+  // Plan de registros para `chrome.userScripts.register`.
+  // `scripts` es la lista de scripts (instalados); `enabledMap` es { id: true|false }
+  // y, si se omite, usa `s.enabled !== false`. El host añade `js: [{ code }]` a cada entrada.
+  function plan(scripts, enabledMap) {
+    if (!ex || !Array.isArray(scripts)) return null;
+    var list = scripts.map(function (s) {
       var on = enabledMap ? !!enabledMap[s.id] : s.enabled !== false;
       return normalizeScript(s, on);
     });
@@ -132,6 +137,15 @@
     } catch (_) {
       return null;
     }
+  }
+
+  // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
+  function validPattern(pattern) {
+    if (!ex) {
+      var p = String(pattern || '').trim();
+      return p === '<all_urls>' || /^(\*|https?|file|ftp):\/\/[^/\s]+\/.*$/.test(p);
+    }
+    return call(OP.PATTERN_VALID, String(pattern == null ? '' : pattern)) === '1';
   }
 
   function parseMeta(src) {
@@ -286,6 +300,7 @@
     parseMeta: parseMeta,
     validate: validate,
     match: match,
+    validPattern: validPattern,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,
