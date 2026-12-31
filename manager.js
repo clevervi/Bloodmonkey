@@ -94,6 +94,7 @@ body {
   const newScriptTopBtn = $('newScriptTop');
   const importTopBtn = $('importTop');
   const scriptListEl = $('scriptList');
+  const listHeadEl = $('listHead');
   const sidebarEmptyEl = $('sidebarEmpty');
   const editorEmptyEl = $('editorEmpty');
   const editorEl = $('editor');
@@ -195,14 +196,14 @@ body {
   let previewTimer = null;
 
   const prefs = {
-    theme: 'dark',
+    theme: 'light',
     fontSize: '13',
     tabSize: '2',
     wrap: false,
     autocomplete: true
   };
   try {
-    prefs.theme = localStorage.getItem('sd-theme') === 'light' ? 'light' : 'dark';
+    prefs.theme = localStorage.getItem('sd-theme') === 'dark' ? 'dark' : 'light';
     prefs.fontSize = localStorage.getItem('sd-font') || '13';
     prefs.tabSize = localStorage.getItem('sd-tab') || '2';
     prefs.wrap = localStorage.getItem('sd-wrap') === '1';
@@ -885,6 +886,7 @@ body {
   function renderList() {
     scriptListEl.textContent = '';
     countBadgeEl.textContent = String(scripts.length);
+    if (listHeadEl) listHeadEl.hidden = scripts.length === 0;
     sidebarEmptyEl.hidden = scripts.length > 0;
     if (!scripts.length) {
       sidebarEmptyEl.textContent = '';

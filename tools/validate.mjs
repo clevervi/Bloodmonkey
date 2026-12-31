@@ -78,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.9.0', 'versión del manifest = 2.9.0');
+check(manifest.version === '2.10.0', 'versión del manifest = 2.10.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -409,8 +409,13 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   check(contains(manager, 'siteFromRegex') && contains(manager, 'isRegexPattern') && contains(popup, 'Heurística: @include con regex') && contains(manager, "replace(/^www\\./i, '')"), 'interfaces: dominio heurístico para @include regex y deduplicación www. en la tira Sitios');
   check(contains(manager, "String(g).toLowerCase() !== 'none'") && contains(popup, "String(g).toLowerCase() !== 'none'") && contains(manager, 'rxIncludes') && contains(popup, "' regex'"), 'interfaces: contador GM sin @grant none y patrones regex en Studio y popup');
   check(contains(read('popup.css'), 'overflow-x: hidden') && contains(read('manager.html'), 'favicon') && /i18n completa, editor externo VS Code/.test(read('manager.html')), 'interfaces: popup sin scroll horizontal y vista Acerca de actualizada (permisos y roadmap)');
+  const mgrCss = read('manager.css');
+  const popCss = read('popup.css');
+  check(contains(mgrCss, 'interfaz clásica estilo Tampermonkey') && contains(mgrCss, '--head-from: #3c3c3c') && contains(mgrCss, 'html[data-theme=\'dark\']') && contains(mgrCss, '[hidden] {'), 'Studio: hoja de estilos clásica estilo Tampermonkey (claro por defecto + variante oscura, [hidden] respetado)');
+  check(contains(manager, "theme: 'light'") && contains(manager, "localStorage.getItem('sd-theme') === 'dark'") && contains(read('manager.html'), 'id="listHead"') && contains(manager, 'listHeadEl'), 'Studio: tema claro clásico por defecto y cabecera de tabla Activado/Script/Acciones');
+  check(contains(popCss, 'popup con estética clásica de Tampermonkey') && contains(read('install.css'), 'estética clásica de Tampermonkey') && contains(manager, 'patrón'), 'popup y página de instalación con estética clásica de Tampermonkey');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
-  check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "[data-theme='light']"), 'manager.js/css: tema claro/oscuro conmutables');
+  check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "html[data-theme='dark']"), 'manager.js/css: tema claro/oscuro conmutables');
   check(contains(read('vendor/acorn.js'), 'acorn') && fs.statSync(path.join(ROOT, 'vendor/acorn.js')).size > 50000, 'vendor/acorn.js presente (parser JS, MIT)');
   check(contains(coreJs, 'SD_SCRIPT_RUN'), 'gm-core.js registra la ejecución para estadísticas');
   check(contains(tUser, "indexOf('SD_SCRIPT_RUN') === -1") === false, 'transport-user.js envía peticiones con sdScriptId');

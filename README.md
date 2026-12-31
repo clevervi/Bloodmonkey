@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.9
+# Bloodmonkey 2.10
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,17 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.10: interfaz clásica estilo Tampermonkey
+
+- **Studio (gestor) rediseñado con la estética clásica de Tampermonkey** (tema claro por defecto; el tema oscuro sigue disponible y se cambia con el botón de la cabecera o en *Ajustes → Tema*):
+  - Cabecera oscura con logo, nombre y versión; barra de pestañas clásica (*Userscripts instalados / Ajustes / Utilidades / Acerca de*) con la activa en azul.
+  - Lista tipo tabla: cabecera **ACTIVADO · SCRIPT · ACCIONES**, filas blancas con separadores, nombre del script en azul y negrita (como enlace), versión en etiqueta, descripción, metadatos, favicons de sitios y botones de editar/exportar/eliminar; interruptor clásico verde.
+  - Vista de detalle con barra de título y pestañas *Editor* / *Ajustes*, editor CodeMirror en tema claro (oscuro en tema oscuro), paneles con cabeceras degradadas azul-gris para *Ajustes*, *Utilidades* y *Acerca de*, botones e inputs con aspecto clásico de escritorio.
+  - Almacenamiento GM, etiquetas, tabla de metadatos, banners de política gestionada/permisos y toasts reestilizados al mismo look.
+- **Popup, página de instalación y página de confirmación** con la misma estética clásica (cabecera oscura, lista blanca con nombres azules, interruptores y botones clásicos, pie fijo).
+- Se conservan todos los IDs/ganchos de la interfaz y las funcionalidades previas; los E2E se actualizaron al tema claro por defecto (el botón de tema cambia a oscuro).
+- Pruebas: `validate.mjs` 342; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35) y 2.9 (37).
 
 ## Bloodmonkey 2.9: `@include` regex, `@run-at document-body|context-menu` y revisión de interfaces
 

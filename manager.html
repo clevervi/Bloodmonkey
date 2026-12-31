@@ -92,6 +92,12 @@
             <button id="importTop" class="btn btn-ghost" type="button">Importar…</button>
           </div>
 
+          <div id="listHead" class="tm-list-head" hidden>
+            <span>Activado</span>
+            <span></span>
+            <span>Script</span>
+            <span class="th-actions">Acciones</span>
+          </div>
           <ul id="scriptList" class="script-list tm-list" aria-live="polite"></ul>
           <div id="sidebarEmpty" class="tm-list-empty" hidden></div>
           <div id="editorEmpty" class="editor-empty"></div>
@@ -217,8 +223,8 @@
           <div class="settings-form">
             <label class="sf-field"><span>Tema</span>
               <select id="prefTheme">
+                <option value="light">Claro (clásico)</option>
                 <option value="dark">Oscuro</option>
-                <option value="light">Claro</option>
               </select>
             </label>
             <label class="sf-field"><span>Tamaño de fuente del editor</span>

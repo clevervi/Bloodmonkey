@@ -390,7 +390,7 @@
       chips.append(buildChip(worldLabel(s)));
       chips.append(buildChip(langLabel(s.language)));
       const patCount = (s.matches || []).length;
-      if (patCount) chips.append(buildChip(patCount + ' patrones'));
+      if (patCount) chips.append(buildChip(patCount + (patCount === 1 ? ' patrón' : ' patrones')));
       if (s.runAt === 'context-menu') chips.append(buildChip('context-menu', 'ctx'));
       else if (s.runAt === 'document_body') chips.append(buildChip('document-body', 'body'));
       if (s.regexIncludes && s.regexIncludes.length) chips.append(buildChip(s.regexIncludes.length > 1 ? s.regexIncludes.length + ' regex' : 'regex', 'regex'));

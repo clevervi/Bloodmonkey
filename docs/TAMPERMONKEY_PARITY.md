@@ -397,3 +397,13 @@ Hecho en esta iteración:
 - Pruebas: `validate.mjs` 336; E2E 2.9 (37/37); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7 y 2.8.
 
 Pendiente: i18n completa (es/en+), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox.
+
+
+## Actualización 2.10.0 — interfaz clásica estilo Tampermonkey
+
+- **Studio**: nueva hoja de estilos `manager.css` con estética clásica de Tampermonkey (cabecera oscura, pestañas con activa azul, lista tipo tabla con cabecera ACTIVADO/SCRIPT/ACCIONES, filas compactas, nombre azul, chips, interruptor verde clásico, CodeMirror claro, paneles con cabeceras degradadas azul-gris). Tema claro por defecto y variante oscura (`html[data-theme='dark']`); botón de tema y selector de *Ajustes → Tema* siguen funcionando.
+- **Popup** (`popup.css`), **página de instalación** (`install.css`) y su página de confirmación reestilizados en la misma línea clásica (claro, cabecera oscura, botones clásicos, nombres azules).
+- Ajustes de comportamiento: `[hidden]` respetado globalmente (banner/barra de updates ya no se muestran vacíos por CSS), contador de pestaña activa con contraste corregido, gramática «1 patrón» en el popup, cabecera de tabla `#listHead` que se oculta sin scripts.
+- Pruebas: `validate.mjs` 342; E2E 2.2 (155), 2.3 (30), UI 2.5 (30, adaptado al tema claro por defecto), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35) y 2.9 (37).
+
+Pendiente: i18n completa (es/en+), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox.
