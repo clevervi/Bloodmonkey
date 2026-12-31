@@ -49,6 +49,8 @@
     CONNECT_DECIDE: 42,
     COOKIE_ACCESS: 43,
     SRI_DECISION: 44,
+    DOWNLOADS_OPTS: 45,
+    DOWNLOAD_DECIDE: 46,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -1104,6 +1106,88 @@
     return 'ok';
   }
 
+  // --- Descargas (Blood 3.3+; ops 45-46): Modo de Descarga y lista blanca de extensiones ---
+  var DOWNLOAD_MODES = ['default', 'off', 'native', 'chrome'];
+
+  // Normaliza «Modo de Descarga» y la lista blanca (OP_DOWNLOADS_OPTS -> JSON).
+  function downloadsOpts(fields) {
+    var parts = Array.isArray(fields) ? fields.map(function (x) { return x == null ? '' : String(x); }) : String(fields == null ? '' : fields).split('\x1f');
+    var raw = call(OP.DOWNLOADS_OPTS, parts.join('\x1f'));
+    if (raw) {
+      try {
+        return JSON.parse(raw);
+      } catch (_) {
+        /* respaldo */
+      }
+    }
+    var f = function (i) { return parts[i] === undefined || parts[i] === null ? '' : String(parts[i]); };
+    return { downloadsMode: secPick(f(0), DOWNLOAD_MODES, 'default'), downloadWhitelist: secCleanList(f(1)) };
+  }
+
+  // ¿Permite la lista blanca guardar este archivo? (OP_DOWNLOAD_DECIDE).
+  // Las líneas «.ext» y la decisión final las resuelve Blood; las líneas «/regex/» se evalúan aquí (RegExp de JS).
+  function downloadAllowed(mode, whitelist, url, filename) {
+    var md = secPick(mode, DOWNLOAD_MODES, 'default');
+    if (md === 'off') return false;
+    var clean = secCleanList(whitelist);
+    var lines = clean ? clean.split('\n') : [];
+    var name = String(filename || '').trim();
+    var path = '';
+    try {
+      path = decodeURIComponent(new URL(String(url || '')).pathname || '');
+    } catch (_) {
+      path = String(url || '').split(/[?#]/)[0];
+    }
+    var cands = [];
+    if (name) cands.push(name);
+    if (path) {
+      cands.push(path);
+      var base = path.slice(path.lastIndexOf('/') + 1);
+      if (base && cands.indexOf(base) === -1) cands.push(base);
+    }
+    var hit = false;
+    for (var i = 0; i < lines.length && !hit; i++) {
+      var p = lines[i];
+      if (p.charAt(0) !== '/') continue;
+      var body = '';
+      var flags = 'i';
+      var m = /^\/(.*)\/([a-z]*)$/.exec(p);
+      if (m && m[1]) {
+        body = m[1];
+        flags = m[2] || '';
+        if (flags.indexOf('i') === -1) flags += 'i';
+      } else {
+        body = p.slice(1).replace(/\/$/, '');
+      }
+      if (!body) continue;
+      if (body.charAt(body.length - 1) !== '$') body += '$';
+      try {
+        var re = new RegExp(body, flags);
+        for (var j = 0; j < cands.length; j++) {
+          if (re.test(cands[j])) {
+            hit = true;
+            break;
+          }
+        }
+      } catch (_) {
+        /* patrón no válido: se ignora */
+      }
+    }
+    var raw = call(OP.DOWNLOAD_DECIDE, [md, clean, cands.join('\n'), hit ? '1' : '0'].join('\x1f'));
+    if (raw === 'allow' || raw === 'deny') return raw === 'allow';
+    if (hit) return true;
+    for (var k = 0; k < lines.length; k++) {
+      var line = lines[k];
+      if (line.charAt(0) !== '.') continue;
+      var ext = line.toLowerCase();
+      for (var c = 0; c < cands.length; c++) {
+        var v = cands[c].toLowerCase();
+        if (v.length >= ext.length && v.slice(v.length - ext.length) === ext) return true;
+      }
+    }
+    return false;
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -1300,6 +1384,8 @@
     connectDecide: connectDecide,
     cookieAccess: cookieAccess,
     sriDecision: sriDecision,
+    downloadsOpts: downloadsOpts,
+    downloadAllowed: downloadAllowed,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

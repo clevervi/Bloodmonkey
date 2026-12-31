@@ -1,0 +1,192 @@
+namespace scriptdeck;
+
+// Descargas estilo Tampermonkey 5.5.1 en el núcleo Blood (3.3+):
+//   - downloads_opts_json (OP_DOWNLOADS_OPTS, 45): normaliza «Modo de Descarga» (Predeterminado,
+//     Desactivado, Nativo, API del Navegador) y la «Extensiones de archivo en lista blanca».
+//   - download_decide_text (OP_DOWNLOAD_DECIDE, 46): decide si la lista blanca permite guardar un
+//     archivo: modo desactivado → denegar; líneas «.ext» → sufijo sin distinguir mayúsculas;
+//     líneas «/regex/» las evalúa el glue JS (regexHit) porque Blood no lleva motor de regex.
+
+fn dl_split(text: str, sep: u8) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        if i == text.len() || text.byte(i) == sep {
+            out.push(own(text[start..i]))
+            start = i + 1
+        }
+        i += 1
+    }
+    out
+}
+
+fn dl_field(rec: str, idx: u64) -> str {
+    let n: u64 = 0
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= rec.len() {
+        if i == rec.len() || rec.byte(i) == 0x1f {
+            if n == idx {
+                return rec[start..i]
+            }
+            n += 1
+            start = i + 1
+        }
+        i += 1
+    }
+    ""
+}
+
+fn dl_in(val: str, allowed: str) -> bool {
+    let parts = dl_split(allowed, '|')
+    let i: u64 = 0
+    while i < parts.len() {
+        if val == parts[i] {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+fn dl_pick(raw: str, allowed: str, def: str) -> str {
+    let v = lower_ascii(trim_str(raw))
+    if dl_in(v, allowed) {
+        return v
+    }
+    def.clone()
+}
+
+fn dl_flag(raw: str, def: bool) -> bool {
+    let v = lower_ascii(trim_str(raw))
+    if v == "1" || v == "true" || v == "on" || v == "yes" || v == "si" || v == "sí" {
+        return true
+    }
+    if v == "0" || v == "false" || v == "off" || v == "no" {
+        return false
+    }
+    def
+}
+
+// Lista de patrones (uno por línea): trim, sin líneas vacías ni duplicados, máx. 200 líneas de
+// hasta 1000 bytes (respetando límites UTF-8).
+fn dl_clean_list(text: str) -> str {
+    let seen = Vec.new<str>()
+    let out = std.bytes.Bytes.new()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        if i == text.len() || text.byte(i) == '\n' {
+            let raw = text[start..i]
+            let line = trim_str(raw)
+            if line.len() > 0 && seen.len() < 200 {
+                let cut = line
+                if line.len() > 1000 {
+                    let k: u64 = 1000
+                    while k > 0 && (line.byte(k) & 0xC0) == 0x80 {
+                        k -= 1
+                    }
+                    cut = line[0..k]
+                }
+                let own_line = own(cut)
+                let dup = false
+                let j: u64 = 0
+                while j < seen.len() {
+                    if seen[j] == own_line {
+                        dup = true
+                    }
+                    j += 1
+                }
+                if !dup {
+                    seen.push(own_line.clone())
+                    if out.len() > 0 {
+                        out.push_byte('\n')
+                    }
+                    out.push_str(own_line)
+                }
+            }
+            start = i + 1
+        }
+        i += 1
+    }
+    out.to_str() ?? ""
+}
+
+// Campos (0x1f): downloadsMode | downloadWhitelist
+pub fn downloads_opts_json(input: str) -> str {
+    let mode = dl_pick(dl_field(input, 0), "default|off|native|chrome", "default")
+    let wl = dl_clean_list(dl_field(input, 1))
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_kv_str(mut b, "downloadsMode", mode)
+    b.push_byte(',')
+    push_kv_str(mut b, "downloadWhitelist", wl)
+    b.push_byte('}')
+    b.to_str() ?? "{}"
+}
+
+// Campos (0x1f): downloadsMode | downloadWhitelist | candidatos (uno por línea) | regexHit (1/0)
+pub fn download_decide_text(input: str) -> str {
+    let mode = dl_pick(dl_field(input, 0), "default|off|native|chrome", "default")
+    if mode == "off" {
+        return "deny".clone()
+    }
+    if dl_flag(dl_field(input, 3), false) {
+        return "allow".clone()
+    }
+    let wl = dl_clean_list(dl_field(input, 1))
+    let lines = dl_split(wl, '\n')
+    let cands = dl_split(dl_field(input, 2), '\n')
+    for line in lines {
+        if line.len() > 0 && line.byte(0) == '.' {
+            let ext = lower_ascii(trim_str(line))
+            for c in cands {
+                let name = lower_ascii(trim_str(c))
+                if ext.len() > 0 && name.len() >= ext.len() && ends_with_str(name, ext) {
+                    return "allow".clone()
+                }
+            }
+        }
+    }
+    "deny".clone()
+}
+
+test "descargas: preferencias normalizadas" {
+    let u = ctl(0x1f)
+    let def = downloads_opts_json("${u}")
+    assert find_sub(def, "\"downloadsMode\":\"default\"", 0).is_some()
+    assert find_sub(def, "\"downloadWhitelist\":\"\"", 0).is_some()
+    let cus = downloads_opts_json("chrome${u}  /\\.txt$/  \n\n .png \n.png\ninvalid\n/\\.(zip)$/")
+    assert find_sub(cus, "\"downloadsMode\":\"chrome\"", 0).is_some()
+    assert find_sub(cus, "\"downloadWhitelist\":\"/\\\\.txt$/\\n.png\\ninvalid\\n/\\\\.(zip)$/\"", 0).is_some()
+    assert downloads_opts_json("nope${u}.exe") == "{\"downloadsMode\":\"default\",\"downloadWhitelist\":\".exe\"}"
+    let off = downloads_opts_json("off${u}${u}")
+    assert find_sub(off, "\"downloadsMode\":\"off\"", 0).is_some()
+    assert find_sub(downloads_opts_json("native${u}${u}"), "\"downloadsMode\":\"native\"", 0).is_some()
+}
+
+test "descargas: lista blanca de extensiones" {
+    let u = ctl(0x1f)
+    let wl = "/^[^\\.]*$/\n/\\.(txt|pdf|json|yml|xml|csv)$/\n.iso\n/\\.(zip|tgz|tar|bin)$/\n.rss"
+    let cand = "archivo.txt\n/archivo.txt"
+    // Permite .txt, .iso, sin extensión; deniega .exe,.js y vacío
+    assert download_decide_text("default${u}${wl}${u}${cand}${u}1") == "allow"
+    assert download_decide_text("default${u}${wl}${u}foto.ISO\n/foto.ISO${u}0") == "allow"
+    assert download_decide_text("default${u}${wl}${u}backup.ZIP\n/backup.ZIP${u}1") == "allow"
+    assert download_decide_text("default${u}${wl}${u}backup.ZIP\n/backup.ZIP${u}0") == "deny"
+    assert download_decide_text("default${u}${wl}${u}LEEME\n/LEEME${u}0") == "deny"
+    assert download_decide_text("default${u}${wl}${u}virus.exe\n/virus.exe${u}0") == "deny"
+    assert download_decide_text("default${u}${wl}${u}script.js\n/script.js${u}0") == "deny"
+    assert download_decide_text("default${u}${u}archivo.txt${u}0") == "deny"
+    // Líneas /regex/ las resuelve el glue JS (regexHit)
+    assert download_decide_text("default${u}${wl}${u}reporte-2026.dat${u}1") == "allow"
+    assert download_decide_text("default${u}${wl}${u}reporte-2026.dat${u}0") == "deny"
+    // Modo desactivado deniega siempre (incluso con regexHit)
+    assert download_decide_text("off${u}${wl}${u}archivo.txt${u}1") == "deny"
+    assert download_decide_text("native${u}.png${u}foto.png${u}0") == "allow"
+    assert download_decide_text("chrome${u}.png${u}foto.png${u}0") == "allow"
+    // Líneas que no empiezan por '.' ni '/' se ignoran
+    assert download_decide_text("default${u}txt\n.png\n${u}nota.txt${u}0") == "deny"
+    assert download_decide_text("default${u}txt\n.png\n${u}logo.png${u}0") == "allow"
+}

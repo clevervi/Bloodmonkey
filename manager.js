@@ -167,6 +167,9 @@ body {
   const sfCookieAccess = $('sfCookieAccess');
   const sfSriMode = $('sfSriMode');
   const sfSandboxMode = $('sfSandboxMode');
+  const sfDownloadMode = $('sfDownloadMode');
+  const sfDownloadWhitelist = $('sfDownloadWhitelist');
+  const saveDownloadsBtn = $('saveDownloadsBtn');
   const edEnabled = $('edEnabled');
   const edTheme = $('edTheme');
   const edZoom = $('edZoom');
@@ -2997,6 +3000,9 @@ body {
     if (sfCookieAccess) sfCookieAccess.value = ['all', '!httponly', 'off'].indexOf(settings.cookieAccess) !== -1 ? settings.cookieAccess : 'all';
     if (sfSriMode) sfSriMode.value = ['ignore', 'supported', 'given', 'enforce'].indexOf(settings.sriMode) !== -1 ? settings.sriMode : 'supported';
     if (sfSandboxMode) sfSandboxMode.value = ['default', 'raw+', 'raw', 'dom'].indexOf(settings.sandboxMode) !== -1 ? settings.sandboxMode : 'default';
+    // Descargas (estilo Tampermonkey)
+    if (sfDownloadMode) sfDownloadMode.value = ['default', 'off', 'native', 'chrome'].indexOf(settings.downloadsMode) !== -1 ? settings.downloadsMode : 'default';
+    if (sfDownloadWhitelist && document.activeElement !== sfDownloadWhitelist) sfDownloadWhitelist.value = settings.downloadWhitelist || '';
     renderSystemTags();
     prefTheme.value = prefs.theme;
     prefFontSize.value = String(parseInt(prefs.fontSize, 10) || 13);
@@ -3654,6 +3660,24 @@ body {
       refreshState().then(() => {
         if (draft) renderEditor();
       });
+    });
+  }
+  if (saveDownloadsBtn) {
+    saveDownloadsBtn.addEventListener('click', async () => {
+      saveDownloadsBtn.disabled = true;
+      const res = await send({
+        type: 'SD_SAVE_SETTINGS',
+        settings: {
+          downloadsMode: sfDownloadMode ? sfDownloadMode.value : 'default',
+          downloadWhitelist: sfDownloadWhitelist ? sfDownloadWhitelist.value : ''
+        }
+      });
+      saveDownloadsBtn.disabled = false;
+      await refreshState();
+      if (res && res.ok && sfDownloadWhitelist && document.activeElement !== sfDownloadWhitelist) {
+        sfDownloadWhitelist.value = res.settings ? String(res.settings.downloadWhitelist || '') : '';
+      }
+      toast(res && res.ok ? 'Descargas guardadas' : 'No se pudieron guardar las Descargas', res && res.ok ? 'ok' : 'error');
     });
   }
   prefFontSize.addEventListener('change', () => savePref('fontSize', prefFontSize.value));

@@ -615,6 +615,25 @@
           </div>
         </div>
 
+        <div class="tm-card adv-only" id="downloadsCard">
+          <h3>Descargas</h3>
+          <div class="settings-form">
+            <label class="sf-field"><span>Modo de Descarga:</span>
+              <select id="sfDownloadMode">
+                <option value="default">Predeterminado</option>
+                <option value="off">Desactivado</option>
+                <option value="native">Nativo</option>
+                <option value="chrome">API del Navegador</option>
+              </select>
+            </label>
+            <label class="sf-field sf-field-wide"><span>Extensiones de archivo en lista blanca:</span>
+              <textarea id="sfDownloadWhitelist" class="template-area blacklist-area dl-whitelist-area" spellcheck="false" wrap="off"></textarea>
+            </label>
+            <p class="muted small">Solo los archivos con estas extensiones se pueden guardar en el disco duro. ¡Ten cuidado de no permitir extensiones de archivo que representen ejecutables en tu sistema operativo!</p>
+            <div class="sf-actions"><button id="saveDownloadsBtn" class="btn" type="button">Guardar</button></div>
+          </div>
+        </div>
+
         <div class="tm-card adv-only">
           <h3>Integración MCP</h3>
           <p class="muted small">Conecta con <code>tools/scriptdeck-mcp.mjs</code> para que un asistente de IA pueda listar, leer, crear, parchear, validar y borrar tus userscripts. Pide el código con la herramienta <code>scriptdeck_get_connection_code</code> y pégalo aquí.</p>

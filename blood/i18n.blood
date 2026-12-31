@@ -486,6 +486,27 @@ fn en_lookup(s: str) -> str {
     if s == "Forzar DOM" {
         return "Force DOM".clone()
     }
+    if s == "Descargas" {
+        return "Downloads".clone()
+    }
+    if s == "Modo de Descarga:" {
+        return "Download Mode:".clone()
+    }
+    if s == "API del Navegador" {
+        return "Browser API".clone()
+    }
+    if s == "Extensiones de archivo en lista blanca:" {
+        return "Whitelisted File Extensions:".clone()
+    }
+    if s == "Solo los archivos con estas extensiones se pueden guardar en el disco duro. ¡Ten cuidado de no permitir extensiones de archivo que representen ejecutables en tu sistema operativo!" {
+        return "Only files with these extensions can be saved to harddisk. Be careful to not allow file extensions that represent executables at your operating system!".clone()
+    }
+    if s == "Descargas guardadas" {
+        return "Downloads saved".clone()
+    }
+    if s == "No se pudieron guardar las Descargas" {
+        return "Could not save Downloads".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }

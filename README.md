@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.26
+# Tampermonkey (Bloodmonkey) 2.27
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,16 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.27: Descargas estilo Tampermonkey con Blood 3.3.0
+
+- **Núcleo Blood 3.3.0** (`wasm/core.wasm` recompilado, 66 tests): nuevo `blood/downloads.blood` con:
+  - `OP_DOWNLOADS_OPTS` (45) → `Core.downloadsOpts(...)`: normaliza «Modo de Descarga» (default/off/native/chrome) y la lista blanca de extensiones (trim, sin vacías ni duplicados, máx. 200 líneas de 1000 bytes).
+  - `OP_DOWNLOAD_DECIDE` (46) → `Core.downloadAllowed(modo, lista, url, nombre)`: decide si la lista blanca permite guardar el archivo (líneas `.ext` como sufijo sin distinguir mayúsculas; líneas `/regex/` evaluadas en JS como en Tampermonkey con `$` implícito; el modo Desactivado deniega siempre; el nombre sale de `name` o se deriva de la URL).
+  - i18n: 7 cadenas nuevas es→en (279 en total).
+- **Configuración > Descargas** (modo avanzado): «Modo de Descarga:» (Predeterminado / Desactivado / Nativo / API del Navegador), «Extensiones de archivo en lista blanca:» con la lista por defecto de Tampermonkey (11 patrones: regex de audio/vídeo/imágenes/documentos/comprimidos y `.iso`/`.rss`) y aviso de no permitir ejecutables; botón Guardar.
+- **GM_download**: «Desactivado» → error `not_enabled`; la lista blanca se aplica al nombre del archivo (o derivado de la URL) → `not_whitelisted`; «Predeterminado» y «API del Navegador» usan `chrome.downloads` (error `not_supported` si la API no está disponible); «Nativo» obtiene el contenido en el service worker y la página pulsa un `<a download>` con data URL (recibido por `gm-core.js` vía `SD_NATIVE_DOWNLOAD`).
+- Pruebas: `blood check` + **66** tests Blood; `validate.mjs` **443**; nueva UI 2.27 (**23**, con descargas reales a disco en modo Predeterminado/API/Nativo y bloqueos por lista blanca); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30), UI 2.24 (57), UI 2.25 (50) y UI 2.26 (37) en verde.
 
 ## Bloodmonkey 2.26: Seguridad avanzada estilo Tampermonkey con Blood 3.2.0
 

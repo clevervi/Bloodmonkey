@@ -21,6 +21,20 @@ const STORE_GM_VALUES = 'gmValues';
 const STORE_MANAGED = 'managedState';
 const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
 const DEFAULT_ICON = 'icons/icon128.png';
+// Lista blanca de extensiones por defecto para GM_download (misma idea que Tampermonkey: regex /.../ y .ext).
+const DEFAULT_DOWNLOAD_WHITELIST = [
+  '/^[^\\.]*$/',
+  '/\\.(mp[34a]|m4[ab]|m3u|wma|wav|aac|og[ag]|cda|flac)$/',
+  '/\\.(avi|mkv|flv|divx|mpe?g|webm)$/',
+  '/\\.(jpe?g|jpe|png|gif|bmp|tiff?|webp|hei[cf]|avif|jxl|svg|eps|ai|ico|dds|psd|xcf|raw|cr2|nef|arw)$/',
+  '/\\.(srt|sub|idx)$/',
+  '/\\.(ttf|otf|woff)$/',
+  '/\\.(txt|pdf|json|yml|xml|csv)$/',
+  '.iso',
+  '/\\.(zip|tgz|tar|bin)$/',
+  '/\\.r(ar|[0-9]{2,2})$/',
+  '.rss'
+].join('\n');
 const DEFAULT_SETTINGS = {
   autoReload: true,
   urlDetection: true,
@@ -57,7 +71,9 @@ const DEFAULT_SETTINGS = {
   connectMode: 'ask',
   cookieAccess: 'all',
   sriMode: 'supported',
-  sandboxMode: 'default'
+  sandboxMode: 'default',
+  downloadsMode: 'default',
+  downloadWhitelist: DEFAULT_DOWNLOAD_WHITELIST
 };
 const UPDATE_ALARM = 'sd-update-check';
 
@@ -480,6 +496,21 @@ async function saveSettingsNow(patch) {
       next.cookieAccess = so.cookieAccess;
       next.sriMode = so.sriMode;
       next.sandboxMode = so.sandboxMode;
+    }
+  }
+  // Descargas (Modo de Descarga y lista blanca de extensiones) normalizadas en Blood (op 45).
+  {
+    let dlo = null;
+    try {
+      if (ScriptDeckCore && typeof ScriptDeckCore.downloadsOpts === 'function') {
+        dlo = ScriptDeckCore.downloadsOpts([next.downloadsMode, next.downloadWhitelist]);
+      }
+    } catch (_) {
+      dlo = null;
+    }
+    if (dlo && typeof dlo === 'object') {
+      next.downloadsMode = dlo.downloadsMode;
+      next.downloadWhitelist = String(dlo.downloadWhitelist || '');
     }
   }
   applySettingsCache(next);
@@ -2599,18 +2630,80 @@ function sanitizeFilename(name) {
   return n;
 }
 
+function filenameFromUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || ''));
+    const seg = String(u.pathname || '').split('/').pop() || '';
+    return sanitizeFilename(decodeURIComponent(seg)) || '';
+  } catch (_) {
+    return '';
+  }
+}
+
+// Descarga «Nativo»: el SW obtiene el contenido y la página pulsa un <a download> con data URL.
+async function performNativeDownload(msg, sender, name) {
+  if (!sender || !sender.tab || typeof sender.tab.id !== 'number') return { ok: false, error: 'not_supported' };
+  let bytes;
+  let mime = 'application/octet-stream';
+  try {
+    const res = await fetch(msg.url, { credentials: 'omit', cache: 'no-store', redirect: 'follow' });
+    if (!res.ok) return { ok: false, error: 'http_' + res.status };
+    mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() || 'application/octet-stream';
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } catch (_) {
+    return { ok: false, error: 'xhr_failed' };
+  }
+  const dataUrl = 'data:' + mime + ';base64,' + bytesToBase64(bytes);
+  const ch = msg.sdChannel || 'scriptdeck:' + String(msg.sdScriptId || 'script');
+  pushToTabFrame(sender.tab.id, sender.frameId || 0, ch, { type: 'SD_NATIVE_DOWNLOAD', id: msg.id, url: dataUrl, name: name || 'download' });
+  return { ok: true, downloadId: 'native-' + msg.id, native: true };
+}
+
+// GM_download: «Modo de Descarga» (default/off/native/chrome) y «Extensiones de archivo en lista blanca»
+// (Configuración > Descargas; normalización y decisión en Blood, ops 45-46).
 function handleDownload(msg, sender) {
   return new Promise(async (resolve) => {
     const pageUrl = (sender && sender.tab && sender.tab.url) || '';
     try {
+      const settings = await getSettings();
+      const mode = ['default', 'off', 'native', 'chrome'].indexOf(settings.downloadsMode) !== -1 ? settings.downloadsMode : 'default';
+      if (mode === 'off') {
+        resolve({ ok: false, error: 'not_enabled' });
+        return;
+      }
       const gate = await ensureConnect(msg.sdScriptId, msg.url, pageUrl);
       if (!gate.ok) {
         resolve({ ok: false, error: gate.error });
         return;
       }
+      const rawName = sanitizeFilename(msg.name) || filenameFromUrl(msg.url);
+      let allowed = true;
+      try {
+        if (ScriptDeckCore && typeof ScriptDeckCore.downloadAllowed === 'function') {
+          allowed = !!ScriptDeckCore.downloadAllowed(mode, settings.downloadWhitelist, msg.url, rawName || '');
+        }
+      } catch (_) {
+        allowed = true;
+      }
+      if (!allowed) {
+        resolve({ ok: false, error: 'not_whitelisted' });
+        return;
+      }
+      if (mode === 'native') {
+        resolve(await performNativeDownload(msg, sender, rawName || 'download'));
+        return;
+      }
+      const apiOk = !!(chrome.downloads && typeof chrome.downloads.download === 'function');
+      if (mode === 'chrome' && !apiOk) {
+        resolve({ ok: false, error: 'not_supported' });
+        return;
+      }
+      if (!apiOk) {
+        resolve(await performNativeDownload(msg, sender, rawName || 'download'));
+        return;
+      }
       const options = { url: msg.url, saveAs: !!msg.saveAs };
-      const fname = sanitizeFilename(msg.name);
-      if (fname) options.filename = fname;
+      if (rawName) options.filename = rawName;
       const downloadId = await chrome.downloads.download(options);
       downloadIdsById.set(msg.id, downloadId);
       downloadWaiters.set(downloadId, {

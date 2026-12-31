@@ -178,6 +178,8 @@ Leyenda: ✅ lo tenemos · 🟡 parcial · ❌ falta · ➖ no aplica / desconti
 
 > **Actualización 2.26.0 (Blood 3.2.0)**: Seguridad avanzada: «Modo de filtro de página» (Desactivado / Lista negra / Lista blanca / Ambos) con «Páginas en lista blanca» y «Páginas en lista negra» (glob y `/regex/`, compuerta generada por Blood en cada script/estilo); «Verificar @connect» (Desactivado / Casual / Preguntar si es desconocido / Estricto / Siempre preguntar) respetando permisos del usuario y `@connect none`; «Permitir que los scripts accedan a las cookies» (Todo / Todos excepto HttpOnly / Desactivado) en `GM_cookie`; «Integridad de subrecursos» (Desactivado / Validar si es posible / Validar si se proporciona / Forzar) en `@require`/`@resource`; y «Modo Sandbox» (Predeterminado / Todo / Forzar Sin Formato / Forzar DOM) sobre el mundo de registro. No se implementan (no aplican a nuestra API dinámica o quedan para después): API de Script de Contenido, cabeceras HTTP/CSP, tipos de pestañas, archivos locales, páginas colaboradoras, modo `@include`, incógnito y lista negra remota.
 
+> **Actualización 2.27.0 (Blood 3.3.0)**: sección «Descargas» con «Modo de Descarga» (Predeterminado / Desactivado / Nativo / API del Navegador) y «Extensiones de archivo en lista blanca» (11 patrones por defecto estilo Tampermonkey: regex `/.../` y `.ext`). `GM_download` aplica el modo (errores `not_enabled` / `not_whitelisted` / `not_supported`) y la lista blanca al nombre del archivo o al derivado de la URL; el modo «Nativo» descarga el contenido desde el SW y lo entrega a la página como data URL para un `<a download>`.
+
 ### 4.5 Sync, backup y despliegue
 
 | Capacidad | Tampermonkey | ScriptDeck 2.1 | Estado |
@@ -544,3 +546,12 @@ Pendiente: Seguridad avanzada (@connect/sandbox/lista negra de páginas), Descar
 - Pruebas: Blood 64/64; `validate.mjs` 434; nueva UI 2.26 (37); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24 y UI 2.25 en verde.
 
 Pendiente: Descargas, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas, controles restantes de Seguridad (archivos locales, pestañas, incógnito, `@include`, lista negra remota) y port a Firefox.
+
+## Actualización 2.27.0 - Descargas (Blood 3.3.0)
+
+- **Blood 3.3.0**: nuevo `blood/downloads.blood` con `OP_DOWNLOADS_OPTS` (45) → `Core.downloadsOpts` y `OP_DOWNLOAD_DECIDE` (46) → `Core.downloadAllowed`; 7 cadenas i18n nuevas (279 en total).
+- **Configuración > Descargas** (avanzado): Modo de Descarga, lista blanca de extensiones con la lista por defecto de TM y aviso de ejecutables.
+- **GM_download**: modos Predeterminado / Desactivado / Nativo / API del Navegador, lista blanca por nombre o URL y descarga nativa vía `SD_NATIVE_DOWNLOAD` + `<a download>`.
+- Pruebas: Blood 66/66; `validate.mjs` 443; nueva UI 2.27 (23); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25 y UI 2.26 en verde.
+
+Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas, controles restantes de Seguridad (archivos locales, pestañas, incógnito, `@include`, lista negra remota), otros idiomas y port a Firefox.

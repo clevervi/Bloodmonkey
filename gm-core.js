@@ -409,6 +409,29 @@
       return;
     }
 
+    if (msg.type === 'SD_NATIVE_DOWNLOAD' && msg.id) {
+      // Descarga «Nativo» (Modo de Descarga): la página pulsa un <a download> con la data URL recibida.
+      try {
+        const a = document.createElement('a');
+        a.href = String(msg.url || '');
+        a.download = String(msg.name || 'download');
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        (document.body || document.documentElement).append(a);
+        a.click();
+        setTimeout(() => {
+          try {
+            a.remove();
+          } catch (_) {
+            /* noop */
+          }
+        }, 1500);
+      } catch (_) {
+        /* noop */
+      }
+      return;
+    }
+
     if (msg.type === 'SD_XHR_PROGRESS') {
       const entry = pendingXhr.get(msg.id);
       const details = entry && entry.details ? entry.details : entry;

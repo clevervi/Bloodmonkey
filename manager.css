@@ -2358,6 +2358,13 @@ html[data-theme='dark'] .paused-bar strong {
   font-size: 12px;
 }
 
+.dl-whitelist-area {
+  min-height: 150px;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre;
+}
+
 .system-tags {
   display: flex;
   flex-wrap: wrap;
