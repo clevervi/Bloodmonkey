@@ -1,0 +1,319 @@
+namespace scriptdeck;
+
+// Lista negra de dominios, extracción de host de patrones @match y etiquetas de usuarioscripts.
+// Todo esto vive en el núcleo Blood (WASM) y lo consume el glue JS del service worker y del Studio.
+
+fn is_host_delim(c: u8) -> bool {
+    is_space(c) || c == ',' || c == ';'
+}
+
+fn is_digits(s: str) -> bool {
+    if s.len() == 0 {
+        return false
+    }
+    let i: u64 = 0
+    while i < s.len() {
+        if !is_digit(s.byte(i)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn index_of_any(s: str, a: u8, b: u8, c: u8) -> u64 {
+    let i: u64 = 0
+    while i < s.len() {
+        let ch = s.byte(i)
+        if ch == a || ch == b || ch == c {
+            return i
+        }
+        i += 1
+    }
+    s.len()
+}
+
+// Normaliza un dominio o URL: minúsculas, sin esquema, ruta, usuario, puerto, '*' ni puntos sobrantes.
+// Ejemplos: "*://*.twitch.tv/*" -> "twitch.tv"; "https://user@ejemplo.org:8080/x" -> "ejemplo.org".
+pub fn normalize_host(raw: str) -> str {
+    let s0 = lower_ascii(trim_str(raw))
+    let start: u64 = if find_sub(s0, "://", 0).is_some() { (find_sub(s0, "://", 0) ?? 0) + 3 } else { 0 }
+    let rest0 = s0[start..s0.len()]
+    let end0: u64 = start + index_of_any(rest0, '/', '?', '#')
+    let mid = s0[start..end0]
+    let start2: u64 = if rfind_byte(mid, '@').is_some() { (rfind_byte(mid, '@') ?? 0) + 1 } else { 0 }
+    let mid2 = mid[start2..mid.len()]
+    let end2: u64 = if rfind_byte(mid2, ':').is_some() {
+        let col = rfind_byte(mid2, ':') ?? 0
+        if col + 1 < mid2.len() && is_digits(mid2[col + 1..mid2.len()]) { col } else { mid2.len() }
+    } else {
+        mid2.len()
+    }
+    let host = mid2[0..end2]
+    let b = std.bytes.Bytes.new()
+    let prev_dot: bool = false
+    let i: u64 = 0
+    while i < host.len() {
+        let c: u8 = host.byte(i)
+        if c == '*' {
+            i += 1
+            continue
+        }
+        if c == '.' {
+            if b.len() > 0 && !prev_dot {
+                b.push_byte('.')
+                prev_dot = true
+            }
+        } else {
+            b.push_byte(c)
+            prev_dot = false
+        }
+        i += 1
+    }
+    let out = b.to_str() ?? ""
+    if out.len() > 0 && out.byte(out.len() - 1) == '.' {
+        return own(out[0..out.len() - 1])
+    }
+    own(out)
+}
+
+pub fn str_in(v: str, xs: [str]) -> bool {
+    let i: u64 = 0
+    while i < xs.len() {
+        if xs[i] == v {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+// Convierte texto libre (líneas, comas, punto y coma) en una lista de dominios normalizados y únicos.
+pub fn parse_host_list(text: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        let delim: bool = i == text.len() || is_host_delim(text.byte(i))
+        if delim {
+            if i > start {
+                let h = normalize_host(text[start..i])
+                if h.len() > 0 && !str_in(h, out) {
+                    out.push(own(h))
+                }
+            }
+            start = i + 1
+        }
+        i += 1
+    }
+    out
+}
+
+pub fn hosts_json(text: str) -> str {
+    let b = std.bytes.Bytes.new()
+    push_json_string_array(mut b, parse_host_list(text))
+    b.to_str() ?? "[]"
+}
+
+pub fn ends_with_domain(h: str, b: str) -> bool {
+    if b.len() == 0 || h.len() <= b.len() + 1 {
+        return false
+    }
+    let off: u64 = h.len() - b.len()
+    if h.byte(off - 1) != '.' {
+        return false
+    }
+    let i: u64 = 0
+    while i < b.len() {
+        if h.byte(off + i) != b.byte(i) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+// ¿El host coincide exactamente o es subdominio de alguno de los dominios de la lista?
+pub fn host_in_list(host_norm: str, hosts: [str]) -> bool {
+    let i: u64 = 0
+    while i < hosts.len() {
+        let b = normalize_host(hosts[i])
+        if b.len() > 0 {
+            if host_norm == b || ends_with_domain(host_norm, b) {
+                return true
+            }
+        }
+        i += 1
+    }
+    false
+}
+
+// Entrada: "host\n--\ntexto con dominios vetados". Devuelve "1" o "0".
+pub fn hosts_block(host_raw: str, hosts_text: str) -> bool {
+    let h = normalize_host(host_raw)
+    if h.len() == 0 {
+        return false
+    }
+    let hosts = parse_host_list(hosts_text)
+    host_in_list(h, hosts)
+}
+
+// Extrae el host de un patrón @match de Chrome ("*://*.twitch.tv/*" -> "twitch.tv"). "" si no aplica.
+pub fn pattern_host(pattern_raw: str) -> str {
+    let p = trim_str(pattern_raw)
+    if p.len() == 0 || p == "<all_urls>" {
+        return ""
+    }
+    if !find_sub(p, "://", 0).is_some() {
+        return ""
+    }
+    let sep = find_sub(p, "://", 0) ?? 0
+    let scheme = lower_ascii(p[0..sep])
+    let ok: bool = scheme == "http" || scheme == "https" || scheme == "*" || scheme == "http*" || scheme == "https*"
+    if !ok {
+        return ""
+    }
+    let rest = p[sep + 3..p.len()]
+    let end = index_of_any(rest, '/', '?', '#')
+    normalize_host(rest[0..end])
+}
+
+// Entrada: patrones @match (uno por línea) + "\n--\n" + texto de dominios vetados.
+// Salida: JSON con los patrones permitidos (los que no tienen host o cuyo host no está vetado).
+pub fn filter_matches_text(input: str) -> str {
+    let out = Vec.new<str>()
+    let .Some(sep) = find_sub(input, "\n--\n", 0) else {
+        return "[]".clone()
+    }
+    let left = input[0..sep]
+    let hosts = parse_host_list(input[sep + 4..input.len()])
+    let i: u64 = 0
+    while i <= left.len() {
+        let e: u64 = match find_byte(left, '\n', i) {
+            .Some(x) => x,
+            .None => left.len()
+        }
+        let item = trim_str(left[i..e])
+        if item.len() > 0 {
+            let h = pattern_host(item)
+            if h.len() == 0 || !host_in_list(h, hosts) {
+                out.push(own(item))
+            }
+        }
+        if e >= left.len() {
+            break
+        }
+        i = e + 1
+    }
+    let b = std.bytes.Bytes.new()
+    push_json_string_array(mut b, out)
+    b.to_str() ?? "[]"
+}
+
+fn normalize_tag(raw: str) -> str {
+    let s = trim_str(raw)
+    let a: u64 = 0
+    while a < s.len() && (s.byte(a) == '#' || is_space(s.byte(a))) {
+        a += 1
+    }
+    own(trim_str(s[a..s.len()]))
+}
+
+// Etiquetas separadas por comas, punto y coma o saltos de línea (se quita el '#' inicial y se deduplican).
+pub fn parse_tags(text: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        let delim: bool = i == text.len() || text.byte(i) == ',' || text.byte(i) == ';' || text.byte(i) == '\n'
+        if delim {
+            if i > start {
+                let tg = normalize_tag(text[start..i])
+                if tg.len() > 0 && !str_in(tg, out) {
+                    out.push(own(tg))
+                }
+            }
+            start = i + 1
+        }
+        i += 1
+    }
+    out
+}
+
+pub fn tags_json(text: str) -> str {
+    let b = std.bytes.Bytes.new()
+    push_json_string_array(mut b, parse_tags(text))
+    b.to_str() ?? "[]"
+}
+
+// Entrada: etiquetas de cabecera (@tag, una por línea) + "\n--\n" + etiquetas del usuario (una por línea).
+// Salida: JSON con la unión deduplicada (primero las de cabecera, en orden).
+pub fn merge_tags_text(input: str) -> str {
+    let out = Vec.new<str>()
+    let .Some(sep) = find_sub(input, "\n--\n", 0) else {
+        return "[]".clone()
+    }
+    let left = parse_tags(input[0..sep])
+    let right = parse_tags(input[sep + 4..input.len()])
+    for t in left {
+        if !str_in(t, out) {
+            out.push(own(t))
+        }
+    }
+    for t in right {
+        if !str_in(t, out) {
+            out.push(own(t))
+        }
+    }
+    let b = std.bytes.Bytes.new()
+    push_json_string_array(mut b, out)
+    b.to_str() ?? "[]"
+}
+
+test "normalize_host limpia esquemas, comodines, rutas y puertos" {
+    assert normalize_host("*://*.twitch.tv/*") == "twitch.tv"
+    assert normalize_host("https://user@Ejemplo.ORG:8080/ruta?x=1") == "ejemplo.org"
+    assert normalize_host("  *.intranet.local  ") == "intranet.local"
+    assert normalize_host("http://sub.dominio.es") == "sub.dominio.es"
+    assert normalize_host("*") == ""
+}
+
+test "parse_host_list separa por líneas, comas y punto y coma y deduplica" {
+    let l = parse_host_list("banco.example.com, *.intranet.local\nbanco.example.com; https://otro.example.org/x")
+    assert l.len() == 3
+    assert l[0] == "banco.example.com"
+    assert l[1] == "intranet.local"
+    assert l[2] == "otro.example.org"
+    assert hosts_block("sub.banco.example.com", "banco.example.com") == true
+    assert hosts_block("banco.example.com", "banco.example.com") == true
+    assert hosts_block("otrobanco.example.com", "banco.example.com") == false
+    assert hosts_block("sub.intranet.local", "*.intranet.local") == true
+    assert hosts_block("intranet.local", "intranet.local") == true
+    assert hosts_block("no-intranet.local", "intranet.local") == false
+}
+
+test "pattern_host extrae el host de patrones @match" {
+    assert pattern_host("*://*.twitch.tv/*") == "twitch.tv"
+    assert pattern_host("https://github.com/*") == "github.com"
+    assert pattern_host("<all_urls>") == ""
+    assert pattern_host("*://*/*") == ""
+    assert pattern_host("file:///*") == ""
+    assert pattern_host("no-patron") == ""
+}
+
+test "filter_matches_text filtra patrones con dominios vetados" {
+    let input = "https://vetado.example.com/*\nhttps://ok.example.com/*\n*://*.intranet.local/*\n<all_urls>\n--\nvetado.example.com\nintranet.local"
+    let out = filter_matches_text(input)
+    assert out == "[\"https://ok.example.com/*\",\"<all_urls>\"]"
+}
+
+test "etiquetas: normalizar y fusionar cabecera + usuario" {
+    let t = parse_tags("#demos, twitch ,, #descargas; demos")
+    assert t.len() == 3
+    assert t[0] == "demos"
+    assert t[1] == "twitch"
+    assert t[2] == "descargas"
+    let merged = merge_tags_text("demos\n@seguro\n--\ntwitch\ndemos")
+    assert merged == "[\"demos\",\"@seguro\",\"twitch\"]"
+    assert tags_json("a, b, a") == "[\"a\",\"b\"]"
+}

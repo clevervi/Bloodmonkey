@@ -269,9 +269,9 @@ pub fn parse_meta(src: str) -> Meta {
     if m.styles.len() > 0 && m.grants.len() == 0 {
         m.warnings.push("Usas @style pero no declaras @grant GM_addStyle; el build lo añadirá.".clone())
     }
-    // Validar @run-at
+    // Validar @run-at (incluye los extendidos context-menu y document-body)
     let ra = lower_ascii(trim_str(m.run_at_raw))
-    if ra != "" && ra != "document-start" && ra != "document_start" && ra != "document-end" && ra != "document_end" && ra != "document-idle" && ra != "document_idle" {
+    if ra != "" && !raw_run_at_is_valid(ra) {
         m.warnings.push("Valor @run-at desconocido; se usará document_start.".clone())
     }
     // Validar @world
@@ -332,15 +332,20 @@ pub fn normalize_run_at(raw: str) -> str {
     }
     let u = b.to_str() ?? ""
     if u == "document_end" || u == "document_idle" || u == "document_start" {
-        u
-    } else {
-        "document_start"
+        return u
     }
+    if u == "context_menu" || u == "contextmenu" {
+        return "context-menu".clone()
+    }
+    if u == "document_body" {
+        return "document_body".clone()
+    }
+    "document_start"
 }
 
 pub fn raw_run_at_is_valid(raw: str) -> bool {
     let v = lower_ascii(trim_str(raw))
-    v == "" || v == "document-start" || v == "document_start" || v == "document-end" || v == "document_end" || v == "document-idle" || v == "document_idle"
+    v == "" || v == "document-start" || v == "document_start" || v == "document-end" || v == "document_end" || v == "document-idle" || v == "document_idle" || v == "context-menu" || v == "context_menu" || v == "contextmenu" || v == "document-body" || v == "document_body"
 }
 
 pub fn grant_present(grants: [str], name: str) -> bool {
@@ -554,4 +559,23 @@ test "idioma por extensión" {
     assert default_language_for("", "foo.user.js") == "javascript"
     assert default_language_for("ts", "foo.user.js") == "typescript"
     assert default_language_for("scss", "x") == "scss"
+}
+
+test "run-at extendidos: context-menu y document-body" {
+    assert normalize_run_at("context-menu") == "context-menu"
+    assert normalize_run_at("context_menu") == "context-menu"
+    assert normalize_run_at("document-body") == "document_body"
+    assert normalize_run_at("document_body") == "document_body"
+    assert raw_run_at_is_valid("context-menu")
+    assert raw_run_at_is_valid("document-body")
+    assert raw_run_at_is_valid("document-idle")
+    assert !raw_run_at_is_valid("cualquier-cosa")
+    let src = "// ==UserScript==\n// @name Ctx\n// @match https://x.example/*\n// @run-at context-menu\n// ==/UserScript==\nconsole.log(1);\n"
+    let j = meta_json(parse_meta(src), "", "", "")
+    assert contains_str(j, "\"runAt\":\"context-menu\"")
+    assert !contains_str(j, "Valor @run-at desconocido")
+    let src2 = "// ==UserScript==\n// @name Body\n// @match https://x.example/*\n// @run-at document-body\n// ==/UserScript==\nconsole.log(1);\n"
+    let j2 = meta_json(parse_meta(src2), "", "", "")
+    assert contains_str(j2, "\"runAt\":\"document_body\"")
+    assert !contains_str(j2, "Valor @run-at desconocido")
 }

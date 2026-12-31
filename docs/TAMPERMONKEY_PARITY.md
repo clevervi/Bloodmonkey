@@ -457,3 +457,11 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **Etiquetas del sistema**: `settings.systemTags` con chips `.sys-tag.t0..t6`, alta/baja y guardado; `systemTagsDirty` evita que un refresco pise cambios sin guardar; `#tagsDatalist` para sugerencias en las etiquetas del script.
 - **Editor**: barra `.editor-menubar` con menús `.em-menu`/`.em-drop`/`.em-entry` (Archivo, Editar, Búsqueda, Líneas), `runEditorCommand`, apertura al clic, cambio con hover y cierre al hacer clic fuera; `emInfo` muestra `CodeMirror · lenguaje · Lín X, Col Y`.
 - Pruebas: `validate.mjs` 361; `chk_v216` 20/20; regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13 y UI 2.15 en verde.
+
+
+## Actualización 2.17.0 — lógica de UI en el núcleo Blood 2.3.0
+
+- **Blood 2.3.0**: nuevo `blood/hosts.blood` (`normalize_host`, `parse_host_list`, `hosts_block`/`host_in_list`, `pattern_host`, `filter_matches_text`, `parse_tags`, `merge_tags_text`) y ops 9–14 en `core.blood`/`core.js` (`parseHostList`, `hostBlocked`, `patternHost`, `filterMatches`, `normalizeTags`, `mergeTags`).
+- **meta.blood/plan.blood**: `@run-at context-menu` y `document-body` validados/normalizados en Blood; el plan omite `context-menu` y mapea `document_body` → `document_start`.
+- **background.js / manager.js**: lista negra, filtrado de patrones y etiquetas delegados al WASM con respaldo JS; limpieza de `menuCommands`/`audioListeners`/`msgInstances` al eliminar un script.
+- Pruebas: Blood 45/45; `validate.mjs` 365; regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15 y UI 2.16 en verde.

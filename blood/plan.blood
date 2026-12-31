@@ -77,7 +77,13 @@ pub fn plan_json(scripts: [PlanScript]) -> str {
                 excl.push(p.clone())
             }
         }
-        let run_at = normalize_run_at(s.runAt)
+        let run_at_norm = normalize_run_at(s.runAt)
+        // Los scripts @run-at context-menu no se auto-registran: se ejecutan a mano desde el popup/menú.
+        if run_at_norm == "context-menu" {
+            continue
+        }
+        // document-body se registra en document_start y el código de la extensión espera al <body>.
+        let run_at = if run_at_norm == "document_body" { "document_start" } else { run_at_norm }
         let all_frames: bool = if s.noframes { false } else { s.allFrames }
         let w = if s.world == "MAIN" || s.world == "main" { "MAIN" } else { "USER_SCRIPT" }
         if !first {
@@ -175,4 +181,54 @@ test "plan_from_json decodifica la lista de scripts" {
     assert contains_str(out, "\"worldId\":\"scriptdeck\"")
     assert !contains_str(out, "\"ok\":false")
     assert contains_str(plan_from_json("no es json"), "\"ok\":false")
+}
+
+test "plan: context-menu se omite y document-body se registra en document_start" {
+    let ctx = PlanScript {
+        id: "menu",
+        world: "MAIN",
+        runAt: "context-menu",
+        matches: ["https://x.example/*"],
+        excludeMatches: [],
+        noframes: false,
+        allFrames: false,
+        enabled: true,
+    }
+    assert plan_json([ctx]) == "[]"
+    let body = PlanScript {
+        id: "body",
+        world: "USER_SCRIPT",
+        runAt: "document_body",
+        matches: ["https://x.example/*"],
+        excludeMatches: [],
+        noframes: false,
+        allFrames: false,
+        enabled: true,
+    }
+    let out = plan_json([body])
+    assert contains_str(out, "\"id\":\"sd-body\"")
+    assert contains_str(out, "\"runAt\":\"document_start\"")
+    let body2 = PlanScript {
+        id: "body",
+        world: "USER_SCRIPT",
+        runAt: "document_body",
+        matches: ["https://x.example/*"],
+        excludeMatches: [],
+        noframes: false,
+        allFrames: false,
+        enabled: true,
+    }
+    let ctx2 = PlanScript {
+        id: "menu",
+        world: "MAIN",
+        runAt: "context-menu",
+        matches: ["https://x.example/*"],
+        excludeMatches: [],
+        noframes: false,
+        allFrames: false,
+        enabled: true,
+    }
+    let mixed = plan_json([body2, ctx2])
+    assert contains_str(mixed, "sd-body")
+    assert !contains_str(mixed, "sd-menu")
 }

@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.16
+# Bloodmonkey 2.17
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,18 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.17: lógica de UI en el núcleo Blood 2.3.0 (WASM)
+
+- **Blood 2.3.0** (recompilado `wasm/core.wasm`, 45 tests Blood en verde) con un módulo nuevo `blood/hosts.blood` y operaciones nuevas (`OP_PARSE_HOSTS` … `OP_MERGE_TAGS`) expuestas por `core.js`:
+  - `normalize_host` / `parse_host_list`: normalización de dominios (minúsculas, sin esquema/ruta/usuario/puerto/`*`, sin puntos sobrantes) para la lista negra.
+  - `hosts_block` / `host_in_list`: coincidencia exacta o de subdominio (con límite de punto) contra la lista negra.
+  - `pattern_host`: extrae el host de un patrón `@match` (`*://*.twitch.tv/*` → `twitch.tv`).
+  - `filter_matches_text`: filtra patrones vetados (usado al planificar registros).
+  - `parse_tags` / `merge_tags_text`: etiquetas normalizadas y unión deduplicada cabecera + usuario.
+- **`@run-at context-menu` y `document-body` ahora en Blood**: `meta.blood` los valida y normaliza (`context-menu`, `document_body`, sin avisos falsos) y `plan.blood` omite los `context-menu` del auto-registro y mapea `document_body` → `document_start`.
+- **Glue JS adelgazado**: el service worker (`parseBlacklistHosts`, `isHostBlocked`, `managedPatternHost`, `filterMatchesByPolicy`, `mergedTags`, normalización de etiquetas) y el Studio (`Core.normalizeTags`) delegan en el núcleo Blood, con respaldo JS si el WASM no está disponible. Se limpian además los registros en memoria (comandos de menú, audio, mensajería) al eliminar un script.
+- Pruebas: `blood check` + **45** tests Blood; `validate.mjs` **365**; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21) y UI 2.16 (20) en verde.
 
 ## Bloodmonkey 2.16: Seguridad (lista negra), Etiquetas del sistema, pausa global y menú desplegable del editor
 

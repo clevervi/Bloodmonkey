@@ -347,6 +347,13 @@ async function setConnectPrompts(prompts) {
 let userBlacklist = []; // dominios vetados por el usuario (Ajustes → Seguridad)
 
 function parseBlacklistHosts(text) {
+  try {
+    if (ScriptDeckCore && ScriptDeckCore.available && ScriptDeckCore.available()) {
+      return ScriptDeckCore.parseHostList(String(text || ''));
+    }
+  } catch (_) {
+    /* respaldo JS */
+  }
   const list = String(text || '')
     .split(/[\s,;]+/)
     .map((h) =>
@@ -357,7 +364,7 @@ function parseBlacklistHosts(text) {
         .replace(/\/.*$/, '')
         .replace(/^[^@]*@/, '')
         .replace(/:\d+$/, '')
-        .replace(/^\*\./, '')
+        .replace(/\*/g, '')
         .replace(/^\.+|\.+$/g, '')
     )
     .filter(Boolean);
@@ -456,6 +463,13 @@ function normalizeManagedPolicy(raw) {
 }
 
 function managedPatternHost(pattern) {
+  try {
+    if (ScriptDeckCore && ScriptDeckCore.available && ScriptDeckCore.available()) {
+      return ScriptDeckCore.patternHost(String(pattern || ''));
+    }
+  } catch (_) {
+    /* respaldo JS */
+  }
   const p = String(pattern || '').trim();
   if (!p || p === '<all_urls>') return '';
   const m = /^[a-z*]+:\/\/([^/?#]*)/i.exec(p);
@@ -471,13 +485,27 @@ function isHostBlocked(host) {
   if (!h) return false;
   const all = [].concat((managedPolicy && managedPolicy.blockedHosts) || [], userBlacklist || []);
   if (!all.length) return false;
+  try {
+    if (ScriptDeckCore && ScriptDeckCore.available && ScriptDeckCore.available()) {
+      return ScriptDeckCore.hostBlocked(h, all.join('\n'));
+    }
+  } catch (_) {
+    /* respaldo JS */
+  }
   return all.some((b) => h === b || h.endsWith('.' + b));
 }
 
 function filterMatchesByPolicy(matches) {
   const list = Array.isArray(matches) ? matches : [];
-  const hasManaged = managedPolicy.active && managedPolicy.blockedHosts && managedPolicy.blockedHosts.length > 0;
-  if (!hasManaged && !(userBlacklist && userBlacklist.length)) return list;
+  const hosts = uniqueStrings([].concat((managedPolicy && managedPolicy.blockedHosts) || [], userBlacklist || []));
+  if (!hosts.length) return list;
+  try {
+    if (ScriptDeckCore && ScriptDeckCore.available && ScriptDeckCore.available()) {
+      return ScriptDeckCore.filterMatches(list, hosts.join('\n'));
+    }
+  } catch (_) {
+    /* respaldo JS */
+  }
   return list.filter((p) => {
     const h = managedPatternHost(p);
     return !h || !isHostBlocked(h);
@@ -915,6 +943,19 @@ function installPageUrl(targetUrl) {
   return chrome.runtime.getURL('install.html') + '?url=' + encodeURIComponent(targetUrl || '');
 }
 
+function mergedTags(s) {
+  const header = Array.isArray(s && s.tags) ? s.tags : [];
+  const user = Array.isArray(s && s.userTags) ? s.userTags : [];
+  try {
+    if (ScriptDeckCore && ScriptDeckCore.available && ScriptDeckCore.available()) {
+      return ScriptDeckCore.mergeTags(header, user);
+    }
+  } catch (_) {
+    /* respaldo JS */
+  }
+  return uniqueStrings([].concat(header, user));
+}
+
 function summarize(s) {
   return {
     id: s.id,
@@ -932,7 +973,7 @@ function summarize(s) {
     copyright: s.copyright || '',
     website: s.website || '',
     source: s.source || '',
-    tags: uniqueStrings([].concat(s.tags || [], s.userTags || [])),
+    tags: mergedTags(s),
     antifeatures: s.antifeatures || [],
     matches: s.matches || [],
     includes: s.includes || [],
@@ -1037,7 +1078,7 @@ function metaForScript(s, handlerVersion) {
     update: s.update || '',
     icon: s.icon || '',
     icon64: s.icon64 || '',
-    tags: uniqueStrings([].concat(s.tags || [], s.userTags || [])),
+    tags: mergedTags(s),
     antifeatures: s.antifeatures || [],
     matches: s.matches || [],
     includes: s.includes || [],
@@ -1602,6 +1643,16 @@ async function deleteScript(id, permanent, opts) {
       delete gmAll[id];
       await setGmValues(gmAll);
     }
+    // limpiar registros en memoria del script eliminado (comandos de menú, audio, mensajería)
+    for (const [k, rec] of menuCommands) {
+      if (rec.scriptId === id) menuCommands.delete(k);
+    }
+    for (const [k, rec] of audioListeners) {
+      if (rec.scriptId === id) audioListeners.delete(k);
+    }
+    for (const [k, rec] of msgInstances) {
+      if (rec.scriptId === id) msgInstances.delete(k);
+    }
   } catch (_) {
     /* noop */
   }
@@ -1742,8 +1793,16 @@ async function updateScriptSettings(id, patch) {
     }
     if (patch.checkUpdates !== undefined) s.checkUpdates = !!patch.checkUpdates;
     if (patch.tags !== undefined) {
-      const list = Array.isArray(patch.tags) ? patch.tags : String(patch.tags || '').split(',');
-      s.userTags = uniqueStrings(list.map((t) => String(t).trim().replace(/^#/, '')).filter(Boolean));
+      const raw = Array.isArray(patch.tags) ? patch.tags.join(',') : String(patch.tags || '');
+      try {
+        if (ScriptDeckCore && ScriptDeckCore.available && ScriptDeckCore.available()) {
+          s.userTags = ScriptDeckCore.normalizeTags(raw);
+        } else {
+          s.userTags = uniqueStrings(String(raw).split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean));
+        }
+      } catch (_) {
+        s.userTags = uniqueStrings(String(raw).split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean));
+      }
     }
   }
   s.updatedAt = Date.now();

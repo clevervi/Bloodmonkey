@@ -2630,10 +2630,17 @@ body {
 
   tagsSaveBtn.addEventListener('click', async () => {
     if (!draft || !draft.id) return;
-    const tags = String(tagsInput.value || '')
+    let tags = String(tagsInput.value || '')
       .split(',')
       .map((t) => t.trim().replace(/^#/, ''))
       .filter(Boolean);
+    try {
+      if (coreOn && Core && Core.available && Core.available() && typeof Core.normalizeTags === 'function') {
+        tags = Core.normalizeTags(String(tagsInput.value || ''));
+      }
+    } catch (_) {
+      /* respaldo JS */
+    }
     const res = await send({ type: 'SD_UPDATE_SCRIPT_SETTINGS', id: draft.id, patch: { tags } });
     await refreshState();
     if (res && res.ok) {

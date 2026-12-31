@@ -17,6 +17,12 @@
     PATTERN_VALID: 6,
     CONNECT_ALLOWED: 7,
     VERSION_CMP: 8,
+    PARSE_HOSTS: 9,
+    HOSTS_MATCH: 10,
+    PATTERN_HOST: 11,
+    FILTER_MATCHES: 12,
+    TAGS_NORMALIZE: 13,
+    MERGE_TAGS: 14,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -154,6 +160,107 @@
     var raw = call(OP.VERSION_CMP, String(a == null ? '' : a) + '\n' + String(b == null ? '' : b));
     var n = parseInt(raw, 10);
     return isNaN(n) ? 0 : n;
+  }
+
+  // --- Lista negra de dominios, hosts de patrones y etiquetas (núcleo Blood 2.3+) ---
+  function patternHostFallback(pattern) {
+    var p = String(pattern || '').trim();
+    if (!p || p === '<all_urls>') return '';
+    var m = /^([a-z*]+):\/\/([^/?#]*)/i.exec(p);
+    if (!m) return '';
+    var sc = m[1].toLowerCase();
+    if (sc !== 'http' && sc !== 'https' && sc !== '*' && sc !== 'http*' && sc !== 'https*') return '';
+    return m[2].replace(/^[^@]*@/, '').replace(/:\d+$/, '').replace(/\*/g, '').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').toLowerCase();
+  }
+
+  function parseHostList(text) {
+    if (!ex) {
+      return String(text || '')
+        .split(/[\s,;]+/)
+        .map((h) => h.trim().toLowerCase().replace(/^[a-z*]+:\/\//, '').replace(/\/.*$/, '').replace(/^[^@]*@/, '').replace(/:\d+$/, '').replace(/\*/g, '').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, ''))
+        .filter((h, i, a) => h && a.indexOf(h) === i);
+    }
+    var raw = call(OP.PARSE_HOSTS, String(text == null ? '' : text));
+    if (raw === null) return [];
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function hostBlocked(host, hostsText) {
+    var h = String(host || '').trim();
+    if (!h) return false;
+    if (!ex) {
+      var hh = h.toLowerCase().replace(/^\*\./, '').replace(/^\.+|\.+$/g, '');
+      return parseHostList(hostsText).some((b) => hh === b || hh.endsWith('.' + b));
+    }
+    return call(OP.HOSTS_MATCH, h + '\n--\n' + String(hostsText == null ? '' : hostsText)) === '1';
+  }
+
+  function patternHost(pattern) {
+    if (!ex) return patternHostFallback(pattern);
+    var raw = call(OP.PATTERN_HOST, String(pattern == null ? '' : pattern));
+    return raw === null ? '' : raw;
+  }
+
+  function filterMatches(matches, hostsText) {
+    var list = Array.isArray(matches) ? matches.map(String) : [];
+    if (!ex) {
+      var hosts = parseHostList(hostsText);
+      return list.filter((p) => {
+        var h = patternHostFallback(p);
+        return !h || !hosts.some((b) => h === b || h.endsWith('.' + b));
+      });
+    }
+    var raw = call(OP.FILTER_MATCHES, list.join('\n') + '\n--\n' + String(hostsText == null ? '' : hostsText));
+    if (raw === null) return list;
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : list;
+    } catch (_) {
+      return list;
+    }
+  }
+
+  function normalizeTags(text) {
+    if (!ex) {
+      return String(text || '')
+        .split(/[,;\n]/)
+        .map((tg) => tg.trim().replace(/^#+/, '').trim())
+        .filter((tg, i, a) => tg && a.indexOf(tg) === i);
+    }
+    var raw = call(OP.TAGS_NORMALIZE, String(text == null ? '' : text));
+    if (raw === null) return [];
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function mergeTags(headerTags, userTags) {
+    var a = Array.isArray(headerTags) ? headerTags.map(String) : [];
+    var b = Array.isArray(userTags) ? userTags.map(String) : [];
+    if (!ex) {
+      var out = [];
+      a.concat(b).forEach((tg) => {
+        var v = String(tg || '').trim().replace(/^#+/, '');
+        if (v && out.indexOf(v) === -1) out.push(v);
+      });
+      return out;
+    }
+    var raw = call(OP.MERGE_TAGS, a.join('\n') + '\n--\n' + b.join('\n'));
+    if (raw === null) return a;
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : a;
+    } catch (_) {
+      return a;
+    }
   }
 
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
@@ -320,6 +427,12 @@
     validPattern: validPattern,
     connectAllowed: connectAllowed,
     versionCmp: versionCmp,
+    parseHostList: parseHostList,
+    hostBlocked: hostBlocked,
+    patternHost: patternHost,
+    filterMatches: filterMatches,
+    normalizeTags: normalizeTags,
+    mergeTags: mergeTags,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,
