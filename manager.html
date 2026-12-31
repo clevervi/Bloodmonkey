@@ -31,6 +31,8 @@
     </header>
 
     <nav class="tm-tabs" role="tablist" aria-label="Secciones">
+      <span class="tm-tabs-spacer"></span>
+      <button id="newScriptTop" class="tm-tab-plus" type="button" title="Nuevo script" aria-label="Nuevo script">+</button>
       <button class="tm-tab is-active" id="navInstalled" type="button" data-view="installed" role="tab" aria-selected="true">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
         <span>Userscripts instalados</span>
@@ -88,14 +90,15 @@
               <option value="updates">Con actualización</option>
             </select>
             <div class="toolbar-spacer"></div>
-            <button id="newScriptTop" class="btn" type="button">+ Nuevo script</button>
-            <button id="importTop" class="btn btn-ghost" type="button">Importar…</button>
+            <button id="importTop" class="btn btn-ghost" type="button">Importar archivos…</button>
           </div>
 
           <div id="listHead" class="tm-list-head" hidden>
-            <span>Activado</span>
+            <span>Habilitado</span>
             <span></span>
-            <span>Script</span>
+            <span>Nombre</span>
+            <span class="th-sites">Sitios</span>
+            <span class="th-updated">Última actualización</span>
             <span class="th-actions">Acciones</span>
           </div>
           <ul id="scriptList" class="script-list tm-list" aria-live="polite"></ul>
@@ -178,15 +181,15 @@
 
           <div id="dtabSettings" class="dtab" hidden>
             <div id="scriptInfo" class="script-info" hidden></div>
-            <div class="tm-card" style="margin: 0; padding: 12px 14px">
+            <div class="tm-card">
               <h3>Etiquetas</h3>
               <p class="muted small">Etiquetas propias para organizar el script (se suman a las <code>@tag</code> de su cabecera).</p>
               <div class="settings-form">
-                <label class="sf-field" style="flex: 1 1 260px">
+                <label class="sf-field">
                   <span>Etiquetas (separadas por comas)</span>
                   <input type="text" id="tagsInput" placeholder="productividad, twitch, descargas" spellcheck="false" />
                 </label>
-                <div class="sf-actions" style="flex: 0 0 auto">
+                <div class="sf-actions">
                   <button id="tagsSaveBtn" class="btn btn-sm" type="button">Guardar etiquetas</button>
                 </div>
               </div>
@@ -246,7 +249,7 @@
           </div>
           <p class="muted small">El editor usa CodeMirror: resaltado de sintaxis, numeración de líneas, coincidencia y cierre de llaves, buscar/reemplazar (Ctrl+F) y atajos de teclado.</p>
           <div class="template-box">
-            <label class="sf-field" style="width: 100%">
+            <label class="sf-field">
               <span>Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada)</span>
               <textarea id="prefTemplate" class="template-area" spellcheck="false" placeholder="// ==UserScript==&#10;// @name         Mi script&#10;// @match        https://example.com/*&#10;// @grant        none&#10;// ==/UserScript=="></textarea>
             </label>
@@ -262,11 +265,11 @@
             herramienta <code>scriptdeck_get_connection_code</code> y pégalo aquí.
           </p>
           <div class="settings-form">
-            <label class="sf-field" style="flex: 1 1 280px">
+            <label class="sf-field">
               <span>Código de conexión</span>
               <input type="text" id="mcpCode" placeholder="p. ej. k3x9-a1b2c3d4e5f6a7b8" spellcheck="false" autocomplete="off" />
             </label>
-            <div class="sf-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 0 0 auto">
+            <div class="sf-actions">
               <button id="mcpConnect" class="btn" type="button">Conectar</button>
               <button id="mcpDisconnect" class="btn btn-ghost" type="button">Desconectar</button>
               <span id="mcpStatus" class="muted small">Desconectado</span>
@@ -282,7 +285,7 @@
             Las credenciales nunca se exportan ni se envían en el respaldo.
           </p>
           <div class="settings-form">
-            <label class="sf-field" style="flex: 1 1 320px">
+            <label class="sf-field">
               <span>URL del archivo WebDAV</span>
               <input type="url" id="webdavUrl" placeholder="https://dav.ejemplo.com/scriptdeck/backup.json" spellcheck="false" autocomplete="off" />
             </label>

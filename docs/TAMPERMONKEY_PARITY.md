@@ -407,3 +407,11 @@ Pendiente: i18n completa (es/en+), editor externo VS Code, sincronización OAuth
 - Pruebas: `validate.mjs` 342; E2E 2.2 (155), 2.3 (30), UI 2.5 (30, adaptado al tema claro por defecto), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35) y 2.9 (37).
 
 Pendiente: i18n completa (es/en+), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox.
+
+
+## Actualización 2.11.0 — réplica fiel de la interfaz de Tampermonkey 5.5.1
+
+Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-ext`, cargado en Brave headless y capturado en claro/oscuro):
+- Paleta real: cabecera `#056b00` (claro) / `#855f16` (oscuro) con imagen de marca de agua; barra de pestañas negra con pestañas a la derecha (`#555`/`#eee`, `#363636`/`#2a2a2a`, radio 6px 6px 0 0) y botón `+` (`#888`/`#505050`); página `#eeeeed` (claro) / `#323231` (oscuro); secciones blancas o `#323231` con hueco de 5px (`#eeeeed` / `#2a2a2a`); `.section_head` en columna izquierda de 10em con padding 20px; filas con hover `linear-gradient(to bottom, #EEEEEC 2.2em, transparent 2.2em)` en claro y `#855f16` en oscuro; fila seleccionada `rgba(255,238,139,.6)`; controles nativos blancos; popup de filas planas sin cabecera.
+- Reescritos `manager.css`, `popup.css`, `install.css`; `manager.html` (botón + en la barra de pestañas, cabecera de tabla de 6 columnas, sin estilos inline en ajustes) y `manager.js` (columnas Sitios y Última actualización separadas en cada fila).
+- Pruebas: `validate.mjs` 342; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35) y 2.9 (37) en verde con la nueva UI.

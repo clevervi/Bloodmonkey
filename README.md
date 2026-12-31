@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.10
+# Bloodmonkey 2.11
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,19 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.11: réplica fiel de la interfaz de Tampermonkey 5
+
+Tras analizar la extensión real (Tampermonkey 5.5.1: su `style.css`, su DOM y capturas reales en Brave headless, en claro y oscuro), el Studio se ha rehecho para parecerse de verdad a Tampermonkey:
+
+- **Cabecera**: barra verde `#056b00` (ámbar `#855f16` en oscuro) con marca de agua repetida del logo, wordmark grande a la izquierda y versión; botones de utilidades translúcidos a la derecha.
+- **Pestañas**: barra **negra** con las pestañas alineadas a la derecha (`radio 6px 6px 0 0`), botón **+** cuadrado para nuevo script, activa del color de la página (`#eeeeed` claro / `#2a2a2a` oscuro) y el resto `#555` / `#363636` como Tampermonkey.
+- **Lista de usuarios**: tabla blanca a todo el ancho con cabecera `Habilitado · Nombre · Sitios · Última actualización · Acciones`, casillas nativas (azul en claro, dorada en oscuro), icono, nombre en azul, versión, descripción, metadatos, favicons en su columna, fecha y acciones; hover con degradado superior `#eeeeec` (claro) / `#855f16` (oscuro) y fila seleccionada amarilla (`rgba(255,238,139,.6)`), como en TM.
+- **Ajustes, Utilidades y Acerca de**: bloques blancos a todo el ancho separados por huecos de 5px `#eeeeed` (oscuro `#323231` con borde `#2a2a2a`), título de sección en columna izquierda y formularios en dos columnas con controles nativos (inputs/selects blancos, botones grises nativos, checkboxes con el color de acento).
+- **Editor**: bloque blanco con barra de título y pestañas *Editor / Ajustes* minimalistas, CodeMirror a todo el ancho en tema claro (oscuro en oscuro).
+- **Popup**: filas planas con separadores (blanco o `#323231` según el tema del sistema, como TM), sin cabecera oscura, casillas nativas, chips y pie fijo.
+- **Página de instalación**: cabecera verde con marca de agua, fondo `#eeeeed`, bloque blanco y botones nativos.
+- Se conservan todos los IDs/ganchos y funcionalidades; el tema oscuro se activa con el botón de la cabecera o en *Ajustes → Tema* (por defecto claro).
 
 ## Bloodmonkey 2.10: interfaz clásica estilo Tampermonkey
 

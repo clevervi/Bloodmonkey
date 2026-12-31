@@ -980,7 +980,6 @@ body {
       if (grantCount) bits.push(grantCount + ' GM');
       const stt = stats[s.id];
       if (stt && stt.runs) bits.push(stt.runs + ' ejec.');
-      if (s.updatedAt) bits.push('Actualizado ' + fmtDate(s.updatedAt));
       bits.forEach((b, i) => {
         if (i) {
           const dot = document.createElement('span');
@@ -993,8 +992,17 @@ body {
         meta.append(sp);
       });
       main.append(meta);
-      const sitesStrip = renderSitesStrip(s);
-      if (sitesStrip) main.append(sitesStrip);
+      // Columna «Sitios» (favicons-enlace) como en la tabla de Tampermonkey
+      let sitesCell = renderSitesStrip(s);
+      if (!sitesCell) {
+        sitesCell = document.createElement('div');
+        sitesCell.className = 'script-sites';
+      }
+      // Columna «Última actualización»
+      const updatedCell = document.createElement('div');
+      updatedCell.className = 'script-item-updated';
+      updatedCell.textContent = s.updatedAt ? fmtDate(s.updatedAt) : '—';
+      if (s.updatedAt) updatedCell.title = new Date(s.updatedAt).toLocaleString();
 
       const actions = document.createElement('div');
       actions.className = 'script-item-actions';
@@ -1006,7 +1014,7 @@ body {
         actions.append(actionBtn('Eliminar', '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', 'danger', () => deleteScriptById(s.id)));
       }
 
-      li.append(label, iconFor(s), main, actions);
+      li.append(label, iconFor(s), main, sitesCell, updatedCell, actions);
       li.addEventListener('click', () => selectScript(s.id));
       li.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
