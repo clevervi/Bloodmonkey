@@ -13,7 +13,7 @@ En Manifest V3 los content scripts de `chrome.scripting` tienen que ser ficheros
 1. **Los scripts viven en `chrome.storage.local`** (no en el paquete): código fuente, código compilado, metadatos, patrones, `@require` descargados, estado activado/desactivado…
 2. **El service worker pide el plan al núcleo Blood** (`OP_PLAN`) y registra cada script habilitado con `chrome.userScripts.register`:
    - **Mundo `USER_SCRIPT`** (aislado) con `worldId: "scriptdeck"` y `configureWorld({ messaging: true, worldId: "scriptdeck" })`: es el modo por defecto para scripts con APIs `GM_*`. El mundo aislado recibe `chrome.runtime.sendMessage/onMessage` y sus mensajes llegan al SW por `chrome.runtime.onUserScriptMessage`.
-   - **Mundo `MAIN`** (página): para scripts con `@grant none`/`unsafeWindow` o `@world main`. En MAIN no hay `chrome.runtime`, así que se registra un puente fijo `bridge.js` (content script aislado, solo mientras haya scripts MAIN activos) que reenvía por `window.postMessage` las peticiones `GM_xmlhttpRequest`/`GM_download`/`GM_openInTab`.
+   - **Mundo `MAIN`** (página): para scripts con `@grant none`/`unsafeWindow` o `@world main`. En MAIN no hay `chrome.runtime`, así que se registra un puente fijo `bridge.js` (content script aislado, solo mientras haya scripts MAIN activos) que reenvía por `window.postMessage` únicamente operaciones GM permitidas (`GM_xmlhttpRequest`, `GM_download`, `GM_openInTab`, almacenamiento GM) con campos saneados. La autorización real (script instalado y activo, URL contra `@match`/`@exclude`, `@grant` y `@connect`) la hace el service worker.
    - **Estilos (CSS/SCSS)**: se registran en `USER_SCRIPT` con un inyector que añade un `<style data-scriptdeck="…">` al `document_start`.
 3. **Permiso de user scripts**: Chromium 138+ exige activar **«Permitir secuencias de comandos del usuario»** en la tarjeta de la extensión (Chrome: **Allow User Scripts**); en versiones anteriores basta el Modo desarrollador. Sin ese interruptor `chrome.userScripts` no existe y ScriptDeck lo indica en el popup y en el Studio con instrucciones y un botón para recargar la extensión.
 4. **Varios scripts coexisten** sin colisión: cada script lleva su `id` en los metadatos inyectados (`__SCRIPTDECK_META__`), en el canal del puente y en las claves de almacenamiento GM.
@@ -70,10 +70,11 @@ El **popup** lista los scripts instalados con su estado, los que coinciden con l
 
 Los shims (`shim.js` para `USER_SCRIPT`, `shim-main.js` + `bridge.js` para `MAIN`) implementan:
 
-`GM_info`, `GM_getValue`, `GM_setValue`, `GM_deleteValue`, `GM_listValues`, `GM_addValueChangeListener`, `GM_removeValueChangeListener`, `GM_addStyle`, `GM_setClipboard`, `GM_openInTab`, `GM_download`, `GM_xmlhttpRequest` (con `onload`/`onerror`/`onabort`/`ontimeout`, cabeceras, `responseType: 'json'`), `unsafeWindow`.
+`GM_info`/`GM.info`, `GM_getValue`, `GM_setValue`, `GM_deleteValue`, `GM_listValues`, `GM_addValueChangeListener`, `GM_removeValueChangeListener`, `GM.getValue`, `GM.setValue`, `GM.deleteValue`, `GM.listValues`, `GM.addValueChangeListener`, `GM.removeValueChangeListener`, `GM_addStyle`, `GM_setClipboard`, `GM_openInTab`, `GM_download`, `GM_xmlhttpRequest` (con `onload`/`onerror`/`onabort`/`ontimeout`, cabeceras, `responseType: 'json'`), `unsafeWindow`. Cada API se expone solo si el script la concede en `@grant`.
 
-- El almacenamiento GM es síncrono y usa `localStorage` del origen con prefijo `__scriptdeck_gm__:<id>:`; el mismo formato en ambos mundos (mismo comportamiento que Tampermonkey cuando no hay almacenamiento privilegiado).
-- `GM_xmlhttpRequest` y `GM_download` se ejecutan en el service worker (`fetch` sin CORS y `chrome.downloads`). En `MAIN` pasan por `bridge.js`; en `USER_SCRIPT` van directos por mensajería de user scripts.
+- **Almacenamiento GM aislado de la página.** Los valores se guardan en `chrome.storage.local` bajo `gm:<scriptId>` (pares clave/valor), no en `localStorage` del sitio. El service worker valida `@grant`, `@match` y tamaño/longitud; los cambios se notifican a otras pestañas/frames (puertos `scriptdeck-gm:<id>` para `USER_SCRIPT` y `tabs.sendMessage` al puente para `MAIN`). Antes de ejecutar un userscript con grants de almacenamiento se espera `__SCRIPTDECK_PRELOAD__`, que hidrata una caché para que `GM_getValue`/`GM_setValue` sigan siendo síncronos.
+- **Mensajes privilegiados.** Las operaciones de gestión (instalar/editar/borrar/activar, estado, sync, fetch) solo se aceptan desde páginas de la extensión (popup/Studio); los content scripts y user scripts no pueden invocarlas. Las operaciones GM exigen un `scriptId` de un script instalado, activo y cuya URL coincida con sus patrones.
+- `GM_xmlhttpRequest` y `GM_download` se ejecutan en el service worker (`fetch` sin CORS y `chrome.downloads`); `@connect` restringe los hosts externos permitidos. En `MAIN` pasan por `bridge.js`; en `USER_SCRIPT` van directos por mensajería de user scripts. Las descargas persisten sus waiters en `chrome.storage.session` y `abort()` cancela de verdad.
 - `GM_info.scriptHandler` es `ScriptDeck` y `scriptHandlerVersion` es la versión de la extensión.
 
 ## Lenguajes soportados
@@ -173,7 +174,7 @@ wasm/core.wasm    núcleo compilado (generado; se versiona para cargar la extens
 core.js           glue JS: carga del WASM y API síncrona (también para Node/CLI)
 background.js     service worker: storage, compilación, plan Blood, userScripts, puente, GM_* asíncrono, badge
 shim.js           APIs GM_* para scripts en mundo USER_SCRIPT
-shim-main.js      APIs GM_* para scripts en MAIN (storage por localStorage + postMessage)
+shim-main.js      APIs GM_* para scripts en MAIN (storage por puente + postMessage)
 bridge.js         puente genérico ISOLATED para scripts en MAIN (se registra solo si hay scripts MAIN)
 manager.html/css/js  Studio: instalar, importar, editar, compilar y gestionar scripts
 popup.html/css/js interfaz del popup

@@ -300,7 +300,7 @@ check(core.languageFor('foo.user.ts', '') === 'typescript' && core.languageFor('
   check(!contains(shim, 'getManifest'), 'shim.js no depende de chrome.runtime.getManifest (no existe en USER_SCRIPT)');
   check(contains(shim, 'META.handlerVersion'), 'shim.js usa handlerVersion inyectado en los metadatos');
   check(contains(shimMain, "data.ch === '*'"), 'shim-main acepta el aviso de puente listo (canal comodín)');
-  check(contains(bridge, "CHANNEL_PREFIX = 'scriptdeck:'") && contains(bridge, 'sdScriptId'), 'bridge.js es genérico y reenvía el id del script');
+  check(contains(bridge, "CHANNEL_PREFIX = 'scriptdeck:'") && contains(bridge, 'scriptIdOf(ch)'), 'bridge.js es genérico y deriva el id del script del canal');
   check(!contains(bridge, '__SCRIPTDECK_META__'), 'bridge.js ya no depende de metadatos fijos');
   check(contains(bg, 'chrome.userScripts') && contains(bg, 'configureWorld') && contains(bg, 'onUserScriptMessage'), 'background.js usa la API userScripts y onUserScriptMessage');
   check(contains(bg, "USER_WORLD_ID = 'scriptdeck'"), 'background.js configura el worldId de ScriptDeck');
