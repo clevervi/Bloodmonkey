@@ -16,6 +16,7 @@ const STORE_SETTINGS = 'settings';
 const STORE_TRASH = 'trash';
 const STORE_UPDATES = 'updates';
 const STORE_STATS = 'stats';
+const STORE_MCP_STATUS = 'mcpStatus';
 const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
 const DEFAULT_ICON = 'icons/icon128.png';
 const DEFAULT_SETTINGS = {
@@ -23,9 +24,20 @@ const DEFAULT_SETTINGS = {
   urlDetection: true,
   updateIntervalHours: 12,
   trashMode: 'trash',
-  checkUpdatesOnStart: true
+  checkUpdatesOnStart: true,
+  mcpCode: '',
+  webdavUrl: '',
+  webdavUser: '',
+  webdavPass: ''
 };
 const UPDATE_ALARM = 'sd-update-check';
+
+// Puente MCP (WebSocket local contra tools/scriptdeck-mcp.mjs)
+let mcpSocket = null;
+let mcpStatus = { connected: false, port: 0, lastError: '' };
+let mcpReconnectTimer = null;
+let mcpManualStop = false;
+const msgInstances = new Map(); // instancia de mensajería entre userscripts -> { instance, tabId, frameId, documentId, scriptId, ch }
 
 const xhrControllers = new Map(); // id -> AbortController
 const downloadWaiters = new Map(); // downloadId -> { id, tabId, frameId, reply }
@@ -311,6 +323,228 @@ async function saveSettings(patch) {
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
   setupUpdateAlarm(next).catch(() => {});
   return next;
+}
+
+// ---------------------------------------------------------------------------
+// MCP: conexión WebSocket con tools/scriptdeck-mcp.mjs y herramientas
+// ---------------------------------------------------------------------------
+async function saveMcpStatus() {
+  try {
+    await chrome.storage.local.set({ [STORE_MCP_STATUS]: { connected: !!mcpStatus.connected, port: mcpStatus.port || 0, lastError: mcpStatus.lastError || '', at: Date.now() } });
+  } catch (_) {
+    /* noop */
+  }
+}
+
+function scheduleMcpReconnect(code) {
+  if (mcpReconnectTimer) clearTimeout(mcpReconnectTimer);
+  mcpReconnectTimer = setTimeout(() => {
+    mcpReconnectTimer = null;
+    if (!mcpManualStop && !mcpSocket) connectMcp(code).catch(() => {});
+  }, 4000);
+}
+
+function parseMcpCode(code) {
+  const s = String(code || '').trim();
+  const m = /^([0-9a-z]+)-([0-9a-f]{8,64})$/i.exec(s);
+  if (!m) return null;
+  const port = 1024 + parseInt(m[1], 36);
+  if (!(port > 1024 && port < 65536)) return null;
+  return { code: s, port, token: m[2].toLowerCase() };
+}
+
+async function handleMcpTool(tool, args) {
+  await ScriptDeckCore.ready;
+  const scripts = await getScriptsMap();
+  if (tool === 'list') {
+    const q = String((args && args.query) || '').toLowerCase();
+    let list = Object.values(scripts).map(summarize);
+    if (q) list = list.filter((s) => (s.id + ' ' + s.name + ' ' + (s.description || '') + ' ' + (s.matches || []).join(' ')).toLowerCase().indexOf(q) !== -1);
+    list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return {
+      count: list.length,
+      scripts: list.map((s) => ({ id: s.id, name: s.name, version: s.version, enabled: s.enabled, world: s.world, language: s.language, kind: s.kind, matches: s.matches, description: s.description, updatedAt: s.updatedAt }))
+    };
+  }
+  if (tool === 'get') {
+    const rec = scripts[args && args.id];
+    if (!rec) throw new Error('script desconocido: ' + ((args && args.id) || ''));
+    const out = Object.assign({}, rec);
+    delete out.resourceData;
+    delete out.requiresCode;
+    delete out.remoteSourceAtInstall;
+    return { script: out };
+  }
+  if (tool === 'put') {
+    const src = String((args && args.source) || '');
+    if (!src.trim()) throw new Error('falta source');
+    const payload = { source: src, language: (args && args.language) || 'auto', fileName: (args && args.fileName) || '', enabled: !args || args.enabled !== false };
+    if (args && args.sourceUrl) payload.sourceUrl = String(args.sourceUrl);
+    const res = await saveScript(payload);
+    if (!res.ok) throw new Error((res.errors || [res.error || 'error']).join(' '));
+    return { ok: true, id: res.id, script: res.script, warnings: res.warnings, registrationError: res.registrationError || '' };
+  }
+  if (tool === 'patch') {
+    const rec = scripts[args && args.id];
+    if (!rec) throw new Error('script desconocido: ' + ((args && args.id) || ''));
+    const source = args.source !== undefined ? String(args.source) : rec.source;
+    const res = await saveScript({
+      id: rec.id,
+      source,
+      language: args.language || rec.languageMode || 'auto',
+      worldMode: args.worldMode || rec.worldMode || 'auto',
+      enabled: args.enabled !== undefined ? !!args.enabled : rec.enabled,
+      sourceUrl: rec.sourceUrl || undefined,
+      fileName: rec.fileName || ''
+    });
+    if (!res.ok) throw new Error((res.errors || [res.error || 'error']).join(' '));
+    return { ok: true, id: res.id, version: res.script.version, warnings: res.warnings, registrationError: res.registrationError || '' };
+  }
+  if (tool === 'delete') {
+    const rec = scripts[args && args.id];
+    if (!rec) throw new Error('script desconocido: ' + ((args && args.id) || ''));
+    const res = await deleteScript(args.id, !!(args && args.permanent));
+    return { ok: true, id: args.id, deleted: !!res.deleted, trashed: !!res.trashed };
+  }
+  if (tool === 'validate') {
+    const source = String((args && args.source) || '');
+    const meta = ScriptDeckCore.parseMeta(source);
+    const out = {
+      ok: !!(meta && meta.ok),
+      name: meta ? meta.name : '',
+      version: meta ? meta.version : '',
+      description: meta ? meta.description : '',
+      matches: meta ? meta.matches : [],
+      grants: meta ? meta.grants : [],
+      connects: meta ? meta.connects : [],
+      requires: meta ? meta.requires : [],
+      resources: meta ? meta.resources : [],
+      world: meta ? meta.world : '',
+      runAt: meta ? meta.runAt : '',
+      tags: meta ? meta.tags : [],
+      antifeatures: meta ? meta.antifeatures : [],
+      errors: meta ? meta.errors : ['sin metadatos'],
+      warnings: meta ? meta.warnings : []
+    };
+    const lang = (args && args.language) || (meta && meta.language) || 'javascript';
+    out.language = lang;
+    if (lang === 'typescript') out.compiled = ScriptDeckCore.transpileTS(source) !== null;
+    else if (lang === 'scss') out.compiled = ScriptDeckCore.transpileSCSS(source) !== null;
+    else out.compiled = true;
+    return out;
+  }
+  if (tool === 'compile') {
+    const r = ScriptDeckCore.compile((args && args.language) || '', (args && args.source) || '');
+    if (!r.ok) throw new Error(r.error || 'error de compilación');
+    return { ok: true, language: r.language, transpiled: !!r.transpiled, output: r.output };
+  }
+  throw new Error('herramienta desconocida: ' + tool);
+}
+
+function connectMcp(code) {
+  return new Promise((resolve) => {
+    const parsed = parseMcpCode(code);
+    if (!parsed) {
+      resolve({ ok: false, error: 'Código de conexión no válido (formato: puerto-token, p. ej. k3x9-a1b2c3d4e5f6a7b8)' });
+      return;
+    }
+    mcpManualStop = false;
+    if (mcpReconnectTimer) {
+      clearTimeout(mcpReconnectTimer);
+      mcpReconnectTimer = null;
+    }
+    if (mcpSocket) {
+      try {
+        mcpSocket.close();
+      } catch (_) {
+        /* noop */
+      }
+      mcpSocket = null;
+    }
+    let ws;
+    try {
+      ws = new WebSocket('ws://127.0.0.1:' + parsed.port + '/?token=' + encodeURIComponent(parsed.token));
+    } catch (e) {
+      resolve({ ok: false, error: 'No se pudo abrir el WebSocket: ' + errText(e) });
+      return;
+    }
+    mcpSocket = ws;
+    mcpStatus = { connected: false, port: parsed.port, lastError: '' };
+    ws.onopen = () => {
+      if (mcpSocket !== ws) return;
+      mcpStatus = { connected: true, port: parsed.port, lastError: '' };
+      saveMcpStatus();
+    };
+    ws.onmessage = async (ev) => {
+      if (mcpSocket !== ws) return;
+      let req;
+      try {
+        req = JSON.parse(typeof ev.data === 'string' ? ev.data : String(ev.data));
+      } catch (_) {
+        return;
+      }
+      if (!req || typeof req !== 'object') return;
+      if (req.type === 'ping') {
+        try {
+          ws.send(JSON.stringify({ type: 'pong' }));
+        } catch (_) {
+          /* noop */
+        }
+        return;
+      }
+      if (req.id === undefined) return;
+      try {
+        const result = await handleMcpTool(String(req.tool || ''), req.args && typeof req.args === 'object' ? req.args : {});
+        ws.send(JSON.stringify({ id: req.id, ok: true, result: result === undefined ? { ok: true } : result }));
+      } catch (e) {
+        try {
+          ws.send(JSON.stringify({ id: req.id, ok: false, error: errText(e) }));
+        } catch (_) {
+          /* noop */
+        }
+      }
+    };
+    ws.onerror = () => {
+      if (mcpSocket !== ws) return;
+      mcpStatus.connected = false;
+      mcpStatus.lastError = 'no se pudo conectar al servidor MCP (¿está en marcha tools/scriptdeck-mcp.mjs?)';
+      saveMcpStatus();
+    };
+    ws.onclose = () => {
+      if (mcpSocket !== ws) return;
+      mcpSocket = null;
+      mcpStatus.connected = false;
+      if (!mcpStatus.lastError) mcpStatus.lastError = 'conexión cerrada';
+      saveMcpStatus();
+      if (!mcpManualStop) {
+        getSettings()
+          .then((st) => {
+            if (st.mcpCode && st.mcpCode === parsed.code) scheduleMcpReconnect(parsed.code);
+          })
+          .catch(() => {});
+      }
+    };
+    resolve({ ok: true, code: parsed.code, port: parsed.port });
+  });
+}
+
+function disconnectMcp() {
+  mcpManualStop = true;
+  if (mcpReconnectTimer) {
+    clearTimeout(mcpReconnectTimer);
+    mcpReconnectTimer = null;
+  }
+  if (mcpSocket) {
+    try {
+      mcpSocket.close();
+    } catch (_) {
+      /* noop */
+    }
+    mcpSocket = null;
+  }
+  mcpStatus = { connected: false, port: 0, lastError: '' };
+  saveMcpStatus();
+  return { ok: true };
 }
 
 async function getTrash() {
@@ -1138,6 +1372,15 @@ async function applyUpdate(id) {
   return res;
 }
 
+function sanitizeSettingsForExport(settings) {
+  const copy = Object.assign({}, settings || {});
+  // Nunca exportar secretos: credenciales WebDAV ni el código/token MCP
+  delete copy.webdavUser;
+  delete copy.webdavPass;
+  delete copy.mcpCode;
+  return copy;
+}
+
 async function exportAll() {
   const scripts = await getScriptsMap();
   const settings = await getSettings();
@@ -1150,10 +1393,88 @@ async function exportAll() {
       exportedAt: new Date().toISOString(),
       extensionVersion: chrome.runtime.getManifest().version,
       scripts: Object.values(scripts),
-      settings,
+      settings: sanitizeSettingsForExport(settings),
       connectGrants: grants
     }
   };
+}
+
+// ---------------------------------------------------------------------------
+// Sincronización WebDAV (subir / descargar y fusionar el respaldo JSON)
+// ---------------------------------------------------------------------------
+async function webdavFetch(method, body) {
+  const st = await getSettings();
+  const url = String(st.webdavUrl || '').trim();
+  if (!/^https?:\/\//i.test(url)) throw new Error('Configura una URL WebDAV http(s) en Ajustes → Sincronización WebDAV');
+  const headers = {};
+  if (st.webdavUser || st.webdavPass) {
+    try {
+      headers.Authorization = 'Basic ' + btoa(unescape(encodeURIComponent(String(st.webdavUser || '') + ':' + String(st.webdavPass || ''))));
+    } catch (_) {
+      /* noop */
+    }
+  }
+  if (method === 'PUT') headers['Content-Type'] = 'application/json; charset=utf-8';
+  return await fetch(url, { method, headers, body: body === undefined ? undefined : body, cache: 'no-store', credentials: 'omit', redirect: 'follow' });
+}
+
+async function webdavUpload() {
+  const exp = await exportAll();
+  const res = await webdavFetch('PUT', JSON.stringify(exp.data));
+  if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
+  return { ok: true, status: res.status, scripts: exp.data.scripts.length };
+}
+
+async function webdavDownload() {
+  const res = await webdavFetch('GET');
+  if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
+  let data;
+  try {
+    data = JSON.parse(await res.text());
+  } catch (_) {
+    return { ok: false, error: 'La respuesta remota no es un JSON válido' };
+  }
+  if (!data || typeof data !== 'object' || !Array.isArray(data.scripts)) {
+    return { ok: false, error: 'El archivo remoto no es un respaldo de ScriptDeck' };
+  }
+  const scripts = await getScriptsMap();
+  let imported = 0;
+  let updated = 0;
+  let skipped = 0;
+  for (const rec of data.scripts) {
+    if (!rec || typeof rec !== 'object' || !rec.name || typeof rec.source !== 'string') continue;
+    let existing = null;
+    if (rec.id && scripts[rec.id]) existing = scripts[rec.id];
+    if (!existing) {
+      for (const s of Object.values(scripts)) {
+        if (s.name === rec.name && (s.namespace || '') === (rec.namespace || '')) {
+          existing = s;
+          break;
+        }
+      }
+    }
+    if (existing && (existing.updatedAt || 0) >= (rec.updatedAt || 0)) {
+      skipped++;
+      continue;
+    }
+    const id = existing ? existing.id : rec.id && !scripts[rec.id] ? rec.id : newScriptId(scripts, rec.name);
+    scripts[id] = Object.assign({}, rec, {
+      id,
+      worldAuto: rec.worldAuto || rec.world || 'USER_SCRIPT',
+      worldMode: rec.worldMode || 'auto',
+      runAtOverride: rec.runAtOverride || 'auto',
+      checkUpdates: rec.checkUpdates !== false,
+      installedAt: rec.installedAt || Date.now(),
+      updatedAt: rec.updatedAt || Date.now()
+    });
+    if (existing) updated++;
+    else imported++;
+  }
+  if (imported || updated) {
+    await setScriptsMap(scripts);
+    await syncAll();
+  }
+  return { ok: true, imported, updated, skipped, total: Object.keys(scripts).length };
 }
 
 async function importAll(data) {
@@ -1188,7 +1509,15 @@ async function importAll(data) {
     imported++;
   }
   await setScriptsMap(scripts);
-  if (data.settings && typeof data.settings === 'object') await saveSettings(data.settings);
+  if (data.settings && typeof data.settings === 'object') {
+    const copy = Object.assign({}, data.settings);
+    // no importar secretos locales desde un respaldo
+    delete copy.webdavUrl;
+    delete copy.webdavUser;
+    delete copy.webdavPass;
+    delete copy.mcpCode;
+    await saveSettings(copy);
+  }
   if (data.connectGrants && typeof data.connectGrants === 'object') await setConnectGrants(data.connectGrants);
   await syncAll();
   return { ok: true, imported };
@@ -1987,6 +2316,7 @@ const HANDLERS = {
       ok: true,
       apiAvailable: userScriptsApi() !== null,
       connectGrants,
+      mcp: { connected: !!mcpStatus.connected, port: mcpStatus.port || 0, lastError: mcpStatus.lastError || '', configured: !!settings.mcpCode },
       runtime: {
         apiAvailable: !!runtime.apiAvailable,
         at: runtime.at || 0,
@@ -2084,6 +2414,62 @@ const HANDLERS = {
   SD_EXPORT_ALL: async () => await exportAll(),
 
   SD_IMPORT_ALL: async (msg) => await importAll(msg.data),
+
+  SD_MCP_CONNECT: async (msg) => {
+    const res = await connectMcp(msg.code);
+    if (res.ok) await saveSettings({ mcpCode: res.code });
+    return res;
+  },
+
+  SD_MCP_DISCONNECT: async () => {
+    await saveSettings({ mcpCode: '' });
+    return disconnectMcp();
+  },
+
+  SD_WEBDAV_UPLOAD: async () => {
+    try {
+      return await webdavUpload();
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
+
+  SD_WEBDAV_DOWNLOAD: async () => {
+    try {
+      return await webdavDownload();
+    } catch (e) {
+      return { ok: false, error: errText(e) };
+    }
+  },
+
+  SD_MSG_REGISTER: async (msg, sender) => {
+    const inst = String(msg.sdInstance || '');
+    if (!inst || !sender || !sender.tab) return { ok: false };
+    const scriptId = String(msg.sdScriptId || '');
+    const docId = sender.documentId || '';
+    for (const [k, r] of msgInstances) {
+      if (r.tabId === sender.tab.id && r.frameId === (sender.frameId || 0) && r.scriptId === scriptId && r.documentId !== docId) msgInstances.delete(k);
+    }
+    msgInstances.set(inst, { instance: inst, tabId: sender.tab.id, frameId: sender.frameId || 0, documentId: docId, scriptId, ch: 'scriptdeck:' + scriptId });
+    return { ok: true };
+  },
+
+  SD_MSG_PUBLISH: async (msg, sender) => {
+    const from = String(msg.sdInstance || '');
+    for (const rec of Array.from(msgInstances.values())) {
+      if (rec.instance === from) continue;
+      pushToTabFrame(rec.tabId, rec.frameId, rec.ch, { type: 'SD_MSG_EVENT', from, data: msg.data === undefined ? null : msg.data });
+    }
+    return { ok: true };
+  },
+
+  SD_MSG_DIRECT: async (msg, sender) => {
+    const from = String(msg.sdInstance || '');
+    const rec = msgInstances.get(String(msg.target || ''));
+    if (!rec) return { ok: false };
+    pushToTabFrame(rec.tabId, rec.frameId, rec.ch, { type: 'SD_MSG_EVENT', from, data: msg.data === undefined ? null : msg.data });
+    return { ok: true };
+  },
 
   SD_SYNC: async () => {
     const runtime = await syncAll();
@@ -2183,6 +2569,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   for (const [key, tab] of openTabOwners) {
     if (tab === tabId) openTabOwners.delete(key);
   }
+  for (const [id, rec] of msgInstances) {
+    if (rec.tabId === tabId) msgInstances.delete(id);
+  }
   scheduleMenuRebuild();
 });
 
@@ -2226,5 +2615,10 @@ chrome.runtime.onStartup.addListener(() => {
 // Al despertar el service worker, re-sincronizar (idempotente).
 syncAll().catch((e) => console.error('[ScriptDeck] sync inicial', e));
 getSettings()
-  .then(setupUpdateAlarm)
+  .then((st) => {
+    setupUpdateAlarm(st).catch(() => {});
+    if (st.mcpCode && !mcpSocket) {
+      connectMcp(st.mcpCode).catch(() => {});
+    }
+  })
   .catch(() => {});

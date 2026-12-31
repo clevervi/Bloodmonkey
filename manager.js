@@ -132,6 +132,16 @@ body {
   const prefTabSize = $('prefTabSize');
   const prefWrap = $('prefWrap');
   const prefAutocomplete = $('prefAutocomplete');
+  const mcpCodeInput = $('mcpCode');
+  const mcpConnectBtn = $('mcpConnect');
+  const mcpDisconnectBtn = $('mcpDisconnect');
+  const mcpStatusEl = $('mcpStatus');
+  const webdavUrlInput = $('webdavUrl');
+  const webdavUserInput = $('webdavUser');
+  const webdavPassInput = $('webdavPass');
+  const webdavUploadBtn = $('webdavUpload');
+  const webdavDownloadBtn = $('webdavDownload');
+  const webdavStatusEl = $('webdavStatus');
   const newScriptBtn = $('newScript');
   const importFilesBtn = $('importFilesBtn');
   const importFilesInput = $('importFiles');
@@ -163,6 +173,7 @@ body {
   let settings = {};
   let stats = {};
   let connectGrants = {};
+  let mcp = { connected: false, port: 0, lastError: '', configured: false };
   let runtimeErrors = {};
   let extensionVersion = '';
   let selectedId = null;
@@ -1405,6 +1416,14 @@ body {
     prefTabSize.value = String(parseInt(prefs.tabSize, 10) || 2);
     prefWrap.checked = !!prefs.wrap;
     prefAutocomplete.checked = !!prefs.autocomplete;
+    if (webdavUrlInput && document.activeElement !== webdavUrlInput) webdavUrlInput.value = settings.webdavUrl || '';
+    if (webdavUserInput && document.activeElement !== webdavUserInput) webdavUserInput.value = settings.webdavUser || '';
+    if (webdavPassInput && document.activeElement !== webdavPassInput) webdavPassInput.value = settings.webdavPass || '';
+    if (webdavStatusEl) webdavStatusEl.textContent = settings.webdavUrl ? 'Configurado' : 'Sin configurar';
+    if (mcpCodeInput && document.activeElement !== mcpCodeInput) mcpCodeInput.value = settings.mcpCode || '';
+    if (mcpStatusEl) {
+      mcpStatusEl.textContent = mcp.connected ? 'Conectado (puerto ' + mcp.port + ')' : 'Desconectado' + (mcp.lastError ? ' · ' + mcp.lastError : '');
+    }
   }
 
   async function saveGlobalSettings() {
@@ -1444,6 +1463,7 @@ body {
     settings = state.settings && typeof state.settings === 'object' ? state.settings : {};
     stats = state.stats && typeof state.stats === 'object' ? state.stats : {};
     connectGrants = state.connectGrants && typeof state.connectGrants === 'object' ? state.connectGrants : {};
+    mcp = state.mcp && typeof state.mcp === 'object' ? state.mcp : { connected: false, port: 0, lastError: '', configured: false };
     apiAvailable = state.apiAvailable !== false;
     runtimeErrors = (state.runtime && state.runtime.errors) || {};
     renderHeader(state);
@@ -1670,6 +1690,72 @@ body {
   });
 
   saveSettingsBtn.addEventListener('click', saveGlobalSettings);
+
+  mcpConnectBtn.addEventListener('click', async () => {
+    const code = String(mcpCodeInput.value || '').trim();
+    if (!code) {
+      toast('Pega el código de conexión que te da la herramienta scriptdeck_get_connection_code', 'error');
+      return;
+    }
+    mcpConnectBtn.disabled = true;
+    const res = await send({ type: 'SD_MCP_CONNECT', code });
+    mcpConnectBtn.disabled = false;
+    if (!res || !res.ok) {
+      toast('MCP: ' + ((res && res.error) || 'no se pudo conectar'), 'error');
+      await refreshState();
+      return;
+    }
+    await sleep(500);
+    await refreshState();
+    toast(mcp.connected ? 'MCP conectado en el puerto ' + mcp.port : 'Conectando con el servidor MCP…', mcp.connected ? 'ok' : '');
+  });
+
+  mcpDisconnectBtn.addEventListener('click', async () => {
+    await send({ type: 'SD_MCP_DISCONNECT' });
+    await refreshState();
+    toast('MCP desconectado', 'ok');
+  });
+
+  async function saveWebdavSettings() {
+    await send({
+      type: 'SD_SAVE_SETTINGS',
+      settings: {
+        webdavUrl: String(webdavUrlInput.value || '').trim(),
+        webdavUser: String(webdavUserInput.value || ''),
+        webdavPass: String(webdavPassInput.value || '')
+      }
+    });
+  }
+
+  webdavUploadBtn.addEventListener('click', async () => {
+    await saveWebdavSettings();
+    webdavUploadBtn.disabled = true;
+    const res = await send({ type: 'SD_WEBDAV_UPLOAD' });
+    webdavUploadBtn.disabled = false;
+    await refreshState();
+    if (res && res.ok) {
+      toast('Subido a WebDAV: ' + res.scripts + ' scripts', 'ok');
+      if (webdavStatusEl) webdavStatusEl.textContent = 'Subido (' + res.scripts + ' scripts)';
+    } else {
+      toast('WebDAV: ' + ((res && res.error) || 'no se pudo subir'), 'error');
+      if (webdavStatusEl) webdavStatusEl.textContent = 'Error: ' + ((res && res.error) || '');
+    }
+  });
+
+  webdavDownloadBtn.addEventListener('click', async () => {
+    await saveWebdavSettings();
+    webdavDownloadBtn.disabled = true;
+    const res = await send({ type: 'SD_WEBDAV_DOWNLOAD' });
+    webdavDownloadBtn.disabled = false;
+    await refreshState();
+    if (res && res.ok) {
+      toast('WebDAV: ' + res.imported + ' nuevos, ' + res.updated + ' actualizados, ' + res.skipped + ' sin cambios', 'ok');
+      if (webdavStatusEl) webdavStatusEl.textContent = 'Descargado: ' + res.imported + ' nuevos, ' + res.updated + ' actualizados';
+    } else {
+      toast('WebDAV: ' + ((res && res.error) || 'no se pudo descargar'), 'error');
+      if (webdavStatusEl) webdavStatusEl.textContent = 'Error: ' + ((res && res.error) || '');
+    }
+  });
 
   prefTheme.addEventListener('change', () => applyTheme(prefTheme.value));
   prefFontSize.addEventListener('change', () => savePref('fontSize', prefFontSize.value));

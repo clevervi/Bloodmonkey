@@ -225,6 +225,54 @@
           </div>
           <p class="muted small">El editor usa CodeMirror: resaltado de sintaxis, numeración de líneas, coincidencia y cierre de llaves, buscar/reemplazar (Ctrl+F) y atajos de teclado.</p>
         </div>
+
+        <div class="tm-card">
+          <h3>Integración MCP</h3>
+          <p class="muted small">
+            Conecta ScriptDeck con <code>tools/scriptdeck-mcp.mjs</code> para que un asistente de IA pueda listar, leer, crear,
+            parchear, validar y borrar tus userscripts. Arranca el servidor MCP en tu asistente, pídele el código con la
+            herramienta <code>scriptdeck_get_connection_code</code> y pégalo aquí.
+          </p>
+          <div class="settings-form">
+            <label class="sf-field" style="flex: 1 1 280px">
+              <span>Código de conexión</span>
+              <input type="text" id="mcpCode" placeholder="p. ej. k3x9-a1b2c3d4e5f6a7b8" spellcheck="false" autocomplete="off" />
+            </label>
+            <div class="sf-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 0 0 auto">
+              <button id="mcpConnect" class="btn" type="button">Conectar</button>
+              <button id="mcpDisconnect" class="btn btn-ghost" type="button">Desconectar</button>
+              <span id="mcpStatus" class="muted small">Desconectado</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tm-card">
+          <h3>Sincronización WebDAV</h3>
+          <p class="muted small">
+            Sube o descarga tu respaldo (scripts, ajustes y permisos) a un archivo JSON en un servidor WebDAV: Nextcloud, OwnCloud,
+            <code>tamperdav</code>, etc. Al descargar se fusiona por fecha de modificación (lo más reciente gana) sin tocar tus ajustes locales.
+            Las credenciales nunca se exportan ni se envían en el respaldo.
+          </p>
+          <div class="settings-form">
+            <label class="sf-field" style="flex: 1 1 320px">
+              <span>URL del archivo WebDAV</span>
+              <input type="url" id="webdavUrl" placeholder="https://dav.ejemplo.com/scriptdeck/backup.json" spellcheck="false" autocomplete="off" />
+            </label>
+            <label class="sf-field">
+              <span>Usuario</span>
+              <input type="text" id="webdavUser" spellcheck="false" autocomplete="off" />
+            </label>
+            <label class="sf-field">
+              <span>Contraseña / token</span>
+              <input type="password" id="webdavPass" autocomplete="new-password" />
+            </label>
+            <div class="sf-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 0 0 auto">
+              <button id="webdavUpload" class="btn" type="button">Subir ahora</button>
+              <button id="webdavDownload" class="btn btn-ghost" type="button">Descargar y fusionar</button>
+              <span id="webdavStatus" class="muted small"></span>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ============================ UTILIDADES ============================ -->

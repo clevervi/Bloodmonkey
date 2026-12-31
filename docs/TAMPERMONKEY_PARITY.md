@@ -345,3 +345,14 @@ Hecho en esta iteración:
 - Sin perder funciones previas: E2E 2.2 (155), E2E 2.3 (30) y prueba de UI 2.5 (30) en verde.
 
 Pendiente: `@tag` editable y system tags, visor/editor de storage GM por script, i18n completa (es/en+), plantillas de usuario personalizables, sync WebDAV/nube, MCP propio, despliegue gestionado (`chrome.storage.managed`), editor externo y port a Firefox.
+
+
+## Actualización 2.6.0 — MCP, WebDAV y Message Passing
+
+Hecho en esta iteración:
+- **ScriptDeck MCP** (`tools/scriptdeck-mcp.mjs`): servidor MCP stdio + WebSocket local; herramientas list/get/put/patch/delete/validate/compile + get_connection_code; UI en Ajustes → Integración MCP (conectar/desconectar, reconexión automática, código persistido).
+- **Sync WebDAV**: subir respaldo JSON (PUT) y descargar/fusionar por `updatedAt` (GET) con Basic auth; credenciales nunca exportadas; UI en Ajustes.
+- **Message Passing** entre userscripts sandbox (Tampermonkey 5.6): `window.postMessage(data, 'tampermonkey:self|*|<id>')` + evento `tampermonkey:message` con `event.source`/`event.data`, enrutado por el SW entre frames y pestañas.
+- Pruebas: `validate.mjs` 315 comprobaciones; E2E MCP+Message Passing 25/25; E2E WebDAV 13/13; regresiones 2.2 (155), 2.3 (30) y UI 2.5 (30).
+
+Pendiente: `@tag` editable y system tags, visor/editor de storage GM por script, i18n completa, plantillas de usuario personalizables, despliegue gestionado (`chrome.storage.managed`), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive), `@include` regex/@run-at document-body/context-menu y port a Firefox.

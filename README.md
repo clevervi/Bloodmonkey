@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="ScriptDeck: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# ScriptDeck 2.5
+# ScriptDeck 2.6
 
 **ScriptDeck** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -150,6 +150,15 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
 
+## Integración MCP, WebDAV y Message Passing (2.6)
+
+- **ScriptDeck MCP** (`tools/scriptdeck-mcp.mjs`): servidor MCP por stdio (JSON-RPC, sin dependencias) + puente WebSocket local. Herramientas: `scriptdeck_get_connection_code`, `scriptdeck_list`, `scriptdeck_get`, `scriptdeck_put`, `scriptdeck_patch`, `scriptdeck_delete`, `scriptdeck_validate`, `scriptdeck_compile`. Flujo: el asistente llama a `scriptdeck_get_connection_code`, el usuario pega el código en **Studio → Ajustes → Integración MCP → Conectar** y la extensión (service worker) abre el WebSocket local; el código se guarda para reconectar. Configuración MCP de ejemplo:
+  ```json
+  { "mcpServers": { "scriptdeck": { "command": "node", "args": ["C:\\ruta\\Scriptdesk\\tools\\scriptdeck-mcp.mjs"] } } }
+  ```
+- **Sincronización WebDAV** (Ajustes → Sincronización WebDAV): URL del archivo JSON, usuario y contraseña/token (Basic auth). *Subir ahora* hace `PUT` del respaldo; *Descargar y fusionar* hace `GET`, importa scripts nuevos y actualiza los que tengan `updatedAt` más reciente sin tocar ajustes ni credenciales locales. Los respaldos/exportaciones **nunca incluyen secretos** (webdavUser/webdavPass/mcpCode) y al importar tampoco se aceptan del archivo.
+- **Message Passing entre userscripts** (estilo Tampermonkey 5.6, solo scripts en sandbox `USER_SCRIPT`): `window.postMessage(data, 'tampermonkey:self')` (síncrono), `'tampermonkey:*'` (difusión al resto de instancias) o `'tampermonkey:<id>'` (directo, usando `event.source`); se recibe con `window.addEventListener('tampermonkey:message', ev => …)` con `ev.source` y `ev.data`. El SW registra cada instancia (script+documento) y enruta los mensajes entre pestañas y frames.
+
 ## Interfaz tipo Tampermonkey (2.5)
 
 El Studio (`manager.html`) se reorganizó con la estructura y flujo de Tampermonkey **sin perder ninguna función previa**:
@@ -249,7 +258,7 @@ examples/         ejemplos importables de TypeScript y SCSS
 install.html/css/js página de confirmación de instalación de usuarioscripts
 vendor/acorn.js   parser JavaScript vendorizado para el chequeo de sintaxis del Studio
 vendor/codemirror/ CodeMirror 5 vendorizado (editor con resaltado, búsqueda, autocompletado)
-tools/            build_wasm.ps1, sdcli.mjs, validate.mjs
+tools/            build_wasm.ps1, sdcli.mjs, validate.mjs, scriptdeck-mcp.mjs (servidor MCP)
 icons/            iconos PNG de la extensión
 docs/             banner del README
 ```

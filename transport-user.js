@@ -8,6 +8,8 @@
   const rt = typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime : null;
   const pushHandlers = [];
   let seq = 0;
+  const INSTANCE = 'tampermonkey:' + (META.id || 'script') + '.' + Math.random().toString(36).slice(2, 8);
+  globalThis.__SCRIPTDECK_INSTANCE__ = INSTANCE;
 
   function onPush(fn) {
     if (typeof fn === 'function') pushHandlers.push(fn);
@@ -37,6 +39,7 @@
         msg.id = 'r:' + META.id + ':' + Date.now().toString(36) + ':' + ++seq;
       }
       msg.sdScriptId = META.id;
+      if (msg.sdInstance === undefined) msg.sdInstance = INSTANCE;
       if (!rt || typeof rt.sendMessage !== 'function') {
         resolve({ ok: false, error: 'sin_mensajeria' });
         return;

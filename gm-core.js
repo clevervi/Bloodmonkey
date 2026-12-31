@@ -380,6 +380,18 @@
   ADAPTER.onPush((msg) => {
     if (!msg || typeof msg !== 'object') return;
 
+    if (msg.type === 'SD_MSG_EVENT') {
+      try {
+        const ev = new Event('tampermonkey:message');
+        Object.defineProperty(ev, 'source', { value: String(msg.from || '') });
+        Object.defineProperty(ev, 'data', { value: msg.data === undefined ? null : msg.data });
+        g.window.dispatchEvent(ev);
+      } catch (_) {
+        /* noop */
+      }
+      return;
+    }
+
     if (msg.type === 'SD_XHR_PROGRESS') {
       const entry = pendingXhr.get(msg.id);
       const details = entry && entry.details ? entry.details : entry;
@@ -1223,6 +1235,45 @@
     g.unsafeWindow = g.window;
   } catch (_) {
     /* noop */
+  }
+
+  // Message Passing entre userscripts en sandbox (estilo Tampermonkey 5.6):
+  // window.postMessage(data, 'tampermonkey:self' | 'tampermonkey:*' | 'tampermonkey:<id>')
+  // y evento 'tampermonkey:message' con event.source / event.data.
+  if (!ADAPTER.isMain) {
+    try {
+      const INSTANCE = globalThis.__SCRIPTDECK_INSTANCE__ || 'tampermonkey:' + META.id + '.' + Math.random().toString(36).slice(2, 8);
+      const origPost = g.window.postMessage.bind(g.window);
+      const dispatchLocal = (source, data) => {
+        try {
+          const ev = new Event('tampermonkey:message');
+          Object.defineProperty(ev, 'source', { value: source });
+          Object.defineProperty(ev, 'data', { value: data === undefined ? null : data });
+          g.window.dispatchEvent(ev);
+        } catch (_) {
+          /* noop */
+        }
+      };
+      g.window.postMessage = function (message, targetOrigin, transfer) {
+        if (typeof targetOrigin === 'string' && targetOrigin.indexOf('tampermonkey:') === 0) {
+          const t = targetOrigin.slice('tampermonkey:'.length);
+          if (t === 'self') {
+            dispatchLocal(INSTANCE, message);
+            return;
+          }
+          if (t === '*') {
+            ADAPTER.send('SD_MSG_PUBLISH', { data: message === undefined ? null : message });
+            return;
+          }
+          ADAPTER.send('SD_MSG_DIRECT', { target: 'tampermonkey:' + t, data: message === undefined ? null : message });
+          return;
+        }
+        return origPost(message, targetOrigin, transfer);
+      };
+      ADAPTER.send('SD_MSG_REGISTER', {});
+    } catch (_) {
+      /* noop */
+    }
   }
 
   // Estadística de ejecución (nº de veces / última ejecución) para el Studio.
