@@ -276,6 +276,87 @@ fn en_lookup(s: str) -> str {
     if s == "Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página; también se incluyen en Exportar/WebDAV. Para editar o borrar una clave hace falta tener abierta una pestaña del sitio del script." {
         return "No GM data synced yet. It updates automatically when the script runs on a page; it is also included in Export/WebDAV. To edit or delete a key an open tab of the script's site is required.".clone()
     }
+    if s == "Habilitar editor mejorado" {
+        return "Enable enhanced editor".clone()
+    }
+    if s == "Tema:" {
+        return "Theme:".clone()
+    }
+    if s == "Tamaño de fuente:" {
+        return "Font size:".clone()
+    }
+    if s == "Mapeo de teclas:" {
+        return "Key mapping:".clone()
+    }
+    if s == "Ancho de sangría:" {
+        return "Indentation width:".clone()
+    }
+    if s == "Tamaño de tabulador:" {
+        return "Tab size:".clone()
+    }
+    if s == "Sangrar con:" {
+        return "Indent with:".clone()
+    }
+    if s == "Pestañas" {
+        return "Tabs".clone()
+    }
+    if s == "Espacios" {
+        return "Spaces".clone()
+    }
+    if s == "Modo de tabulador:" {
+        return "Tab mode:".clone()
+    }
+    if s == "Clásico" {
+        return "Classic".clone()
+    }
+    if s == "Inteligente" {
+        return "Smart".clone()
+    }
+    if s == "Sangría" {
+        return "Indent".clone()
+    }
+    if s == "Resaltar coincidencias de selección:" {
+        return "Highlight selection matches:".clone()
+    }
+    if s == "Cursor" {
+        return "Cursor".clone()
+    }
+    if s == "Encendido" {
+        return "On".clone()
+    }
+    if s == "Apagado" {
+        return "Off".clone()
+    }
+    if s == "Ajuste de línea" {
+        return "Line wrapping".clone()
+    }
+    if s == "Volver a sangrar al escribir" {
+        return "Re-indent on typing".clone()
+    }
+    if s == "Guardar contenido cuando el editor pierde el enfoque" {
+        return "Save content when editor loses focus".clone()
+    }
+    if s == "No mostrar diálogo de confirmación al guardar" {
+        return "Don't show confirmation dialog on save".clone()
+    }
+    if s == "Resaltar espacios finales" {
+        return "Highlight trailing whitespace".clone()
+    }
+    if s == "Eliminar espacios en blanco al final de las líneas modificadas" {
+        return "Trim trailing whitespace from modified lines".clone()
+    }
+    if s == "Comprobación de sintaxis automática al escribir" {
+        return "Automatic syntax check on typing".clone()
+    }
+    if s == "Tamaño máximo de la comprobación de sintaxis automática:" {
+        return "Maximum size for automatic syntax check:".clone()
+    }
+    if s == "Configuración de Linter Personalizada:" {
+        return "Custom linter configuration:".clone()
+    }
+    if s == "Preferencias del editor guardadas" {
+        return "Editor preferences saved".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }

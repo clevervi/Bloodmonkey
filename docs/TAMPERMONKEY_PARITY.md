@@ -150,6 +150,8 @@ Leyenda: ✅ lo tenemos · 🟡 parcial · ❌ falta · ➖ no aplica / desconti
 | Editar el "fixed source" / compatibilidad (`for each`, wrappedJSObject) | Sí | No | ➖/❌ |
 | Chequeo de sintaxis máximo por tamaño, linter custom | Sí | No | ❌ |
 
+> **Actualización 2.24.0 (Blood 3.0.0)**: la sección «Editor» de Configuración replica los controles de Tampermonkey 5.5.1 (editor mejorado sí/no, tema con 8 opciones incluido Claude propio, zoom 50–150%, mapeo de teclas Windows/VSCode/Sublime/Emacs/Vim, ancho de sangría y tamaño de tabulador 1–11, sangrar con pestañas/espacios, modo de tabulador clásico/inteligente/sangría, resaltar coincidencias, ajuste de línea, volver a sangrar al escribir, guardar al perder el foco, confirmación al guardar, resaltar espacios finales, recortar espacios en líneas modificadas, comprobación de sintaxis automática con tamaño máximo y Linter personalizado) normalizada en Blood (`Core.editorPrefs`) y aplicada a CodeMirror con keymaps, temas y addons vendorizados; el chequeo de sintaxis sigue siendo Acorn (el Linter personalizado se guarda pero aún no ejecuta reglas).
+
 ### 4.4 Gestor / dashboard y ajustes
 
 | Capacidad | Tampermonkey | ScriptDeck 2.1 | Estado |
@@ -510,3 +512,13 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **Configuración**: nueva tarjeta «Búsqueda de Userscript» con «Integración de Búsqueda de Userscript:» (Desactivado / Al hacer clic / En el menú de acción / Añadir al texto de la insignia del icono) guardada en `settings.userSearch`.
 - **Popup**: fila «Buscar nuevos scripts…» (#pmSearch, 33px) que abre Greasy Fork en una pestaña nueva; se oculta con la integración desactivada.
 - Pruebas: Blood 53/53; `validate.mjs` 373; nueva UI 2.22 (16); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19 y UI 2.21 en verde.
+
+## Actualización 2.24.0 - Editor estilo Tampermonkey (Blood 3.0.0)
+
+- **Blood 3.0.0**: nuevo `blood/editor.blood` con `OP_EDITOR_PREFS` (32) → `Core.editorPrefs(campos)` (normaliza tema, zoom, keymap, sangría, tabulador, resaltados, guardado y sintaxis con valores permitidos y predeterminados) y `OP_EDITOR_OPTS` (33) → `Core.editorOpts()` (temas, zoom, keymaps, anchos 1–11, sangrar con, modos de tabulador y resaltado). 27 cadenas i18n nuevas (229 entradas).
+- **Configuración > Editor** (modo avanzado): tarjeta con todos los controles de la sección Editor de Tampermonkey 5.5.1 y botón Guardar; preferencias en `localStorage['sd-editor']`; migración de `sd-tab`/`sd-wrap`/`sd-autocomplete`; Apariencia conserva tema de UI, fuente en px, favicon y plantilla.
+- **CodeMirror**: temas vendorizados (monokai, solarized, mdn-like, eclipse, railscasts, zenburn) + `claude.css` propio; keymaps sublime/emacs/vim; addons trailingspace y match-highlighter; tema Predeterminado sigue al tema de la UI; zoom por porcentaje; Tab/Shift-Tab según sangrar con, ancho y modo de tabulador.
+- **Guardado y sintaxis**: confirmación opcional al guardar, guardado al perder el foco, recorte de espacios finales en líneas modificadas, interruptor de comprobación automática con tamaño máximo (guardar sigue validando siempre), y editor básico con textarea plano.
+- Pruebas: Blood 55/55; `validate.mjs` 406; nueva UI 2.24 (57); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22 y UI 2.23 en verde.
+
+Pendiente: notificación de actualización configurable, menú contextual completo, Seguridad avanzada (@connect/sandbox/lista negra de páginas), Descargas, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas y port a Firefox.

@@ -8,6 +8,13 @@
     <link rel="stylesheet" href="vendor/codemirror/addon/dialog.min.css" />
     <link rel="stylesheet" href="vendor/codemirror/addon/show-hint.min.css" />
     <link rel="stylesheet" href="vendor/codemirror/theme/material-darker.min.css" />
+    <link rel="stylesheet" href="vendor/codemirror/theme/monokai.min.css" />
+    <link rel="stylesheet" href="vendor/codemirror/theme/solarized.min.css" />
+    <link rel="stylesheet" href="vendor/codemirror/theme/mdn-like.min.css" />
+    <link rel="stylesheet" href="vendor/codemirror/theme/eclipse.min.css" />
+    <link rel="stylesheet" href="vendor/codemirror/theme/railscasts.min.css" />
+    <link rel="stylesheet" href="vendor/codemirror/theme/zenburn.min.css" />
+    <link rel="stylesheet" href="vendor/codemirror/theme/claude.css" />
     <link rel="stylesheet" href="manager.css" />
   </head>
   <body>
@@ -361,14 +368,6 @@
                 <option value="16">16 px</option>
               </select>
             </label>
-            <label class="sf-field"><span>Tabulación:</span>
-              <select id="prefTabSize">
-                <option value="2">2 espacios</option>
-                <option value="4">4 espacios</option>
-              </select>
-            </label>
-            <label class="sf-check"><input type="checkbox" id="prefWrap" /><span>Ajustar líneas largas (word wrap)</span></label>
-            <label class="sf-check"><input type="checkbox" id="prefAutocomplete" /><span>Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)</span></label>
             <label class="sf-field adv-only"><span>Servicio de Favicon:</span>
               <select id="prefFavicon">
                 <option value="native">Nativo</option>
@@ -383,6 +382,52 @@
               </label>
               <div class="sf-actions"><button id="saveTemplateBtn" class="btn" type="button">Guardar plantilla</button></div>
             </div>
+          </div>
+        </div>
+
+        <div class="tm-card adv-only" id="editorSettingsCard">
+          <h3>Editor</h3>
+          <div class="settings-form">
+            <label class="sf-check"><input type="checkbox" id="edEnabled" /><span>Habilitar editor mejorado</span></label>
+            <label class="sf-field"><span>Tema:</span>
+              <select id="edTheme"></select>
+            </label>
+            <label class="sf-field"><span>Tamaño de fuente:</span>
+              <select id="edZoom"></select>
+            </label>
+            <label class="sf-field"><span>Mapeo de teclas:</span>
+              <select id="edKeymap"></select>
+            </label>
+            <label class="sf-field"><span>Ancho de sangría:</span>
+              <select id="edIndentWidth"></select>
+            </label>
+            <label class="sf-field"><span>Tamaño de tabulador:</span>
+              <select id="edTabSize"></select>
+            </label>
+            <label class="sf-field"><span>Sangrar con:</span>
+              <select id="edIndentWith"></select>
+            </label>
+            <label class="sf-field"><span>Modo de tabulador:</span>
+              <select id="edTabMode"></select>
+            </label>
+            <label class="sf-field"><span>Resaltar coincidencias de selección:</span>
+              <select id="edHighlightSel"></select>
+            </label>
+            <label class="sf-check"><input type="checkbox" id="edWrap" /><span>Ajuste de línea</span></label>
+            <label class="sf-check"><input type="checkbox" id="edReindent" /><span>Volver a sangrar al escribir</span></label>
+            <label class="sf-check"><input type="checkbox" id="edSaveOnBlur" /><span>Guardar contenido cuando el editor pierde el enfoque</span></label>
+            <label class="sf-check"><input type="checkbox" id="edNoConfirm" /><span>No mostrar diálogo de confirmación al guardar</span></label>
+            <label class="sf-check"><input type="checkbox" id="edHighlightWs" /><span>Resaltar espacios finales</span></label>
+            <label class="sf-check"><input type="checkbox" id="edTrimWs" /><span>Eliminar espacios en blanco al final de las líneas modificadas</span></label>
+            <label class="sf-check"><input type="checkbox" id="edSyntaxCheck" /><span>Comprobación de sintaxis automática al escribir</span></label>
+            <label class="sf-field"><span>Tamaño máximo de la comprobación de sintaxis automática:</span>
+              <input type="number" id="edMaxSyntax" min="1000" max="100000000" step="1000" />
+            </label>
+            <label class="sf-field sf-field-wide"><span>Configuración de Linter Personalizada:</span>
+              <textarea id="edLinterConfig" class="template-area" spellcheck="false" placeholder='{"reglas": []}'></textarea>
+            </label>
+            <label class="sf-check"><input type="checkbox" id="edAutocomplete" /><span>Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)</span></label>
+            <div class="sf-actions"><button id="edSaveBtn" class="btn" type="button">Guardar</button></div>
           </div>
         </div>
 
@@ -727,6 +772,11 @@
     <script src="vendor/codemirror/addon/closebrackets.min.js"></script>
     <script src="vendor/codemirror/addon/matchbrackets.min.js"></script>
     <script src="vendor/codemirror/addon/show-hint.min.js"></script>
+    <script src="vendor/codemirror/addon/edit/trailingspace.min.js"></script>
+    <script src="vendor/codemirror/addon/search/match-highlighter.min.js"></script>
+    <script src="vendor/codemirror/keymap/sublime.min.js"></script>
+    <script src="vendor/codemirror/keymap/emacs.min.js"></script>
+    <script src="vendor/codemirror/keymap/vim.min.js"></script>
     <script src="vendor/acorn.js"></script>
     <script src="core.js"></script>
     <script src="manager.js"></script>

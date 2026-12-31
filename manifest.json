@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tampermonkey",
   "short_name": "Tampermonkey",
-  "version": "2.23.0",
+  "version": "2.24.0",
   "description": "Tampermonkey: el popular gestor de userscripts (n\u00facleo Blood WASM, APIs GM_*/GM.*, MCP y WebDAV).",
   "minimum_chrome_version": "133",
   "content_security_policy": {

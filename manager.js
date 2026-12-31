@@ -153,9 +153,26 @@ body {
   const saveUpdateBtn = $('saveUpdateBtn');
   const prefTheme = $('prefTheme');
   const prefFontSize = $('prefFontSize');
-  const prefTabSize = $('prefTabSize');
-  const prefWrap = $('prefWrap');
-  const prefAutocomplete = $('prefAutocomplete');
+  const edEnabled = $('edEnabled');
+  const edTheme = $('edTheme');
+  const edZoom = $('edZoom');
+  const edKeymap = $('edKeymap');
+  const edIndentWidth = $('edIndentWidth');
+  const edTabSize = $('edTabSize');
+  const edIndentWith = $('edIndentWith');
+  const edTabMode = $('edTabMode');
+  const edHighlightSel = $('edHighlightSel');
+  const edWrap = $('edWrap');
+  const edReindent = $('edReindent');
+  const edSaveOnBlur = $('edSaveOnBlur');
+  const edNoConfirm = $('edNoConfirm');
+  const edHighlightWs = $('edHighlightWs');
+  const edTrimWs = $('edTrimWs');
+  const edSyntaxCheck = $('edSyntaxCheck');
+  const edMaxSyntax = $('edMaxSyntax');
+  const edLinterConfig = $('edLinterConfig');
+  const edAutocomplete = $('edAutocomplete');
+  const edSaveBtn = $('edSaveBtn');
   const prefConfigMode = $('prefConfigMode');
   const prefLang = $('prefLang');
   const helpKeymapRows = $('helpKeymapRows');
@@ -268,19 +285,75 @@ body {
   const prefs = {
     theme: 'light',
     fontSize: '13',
-    tabSize: '2',
-    wrap: false,
-    autocomplete: true,
+    editor: null,
     configMode: 'novato',
     lang: 'es'
   };
+  // Claves de las preferencias del editor (orden fijo compartido con Blood OP_EDITOR_PREFS).
+  const EDITOR_KEYS = ['theme', 'zoom', 'keymap', 'indentWidth', 'tabSize', 'indentWith', 'tabMode', 'highlightSelection', 'enabled', 'wrap', 'reindent', 'saveOnBlur', 'noConfirm', 'highlightWs', 'trimWs', 'syntaxCheck', 'maxSyntaxSize', 'linterConfig', 'autocomplete'];
+  const EDITOR_FALLBACK = {
+    theme: 'default', zoom: '100', keymap: 'windows', indentWidth: '4', tabSize: '4', indentWith: 'spaces', tabMode: 'indent',
+    highlightSelection: 'cursor', enabled: true, wrap: false, reindent: true, saveOnBlur: false, noConfirm: true,
+    highlightWs: true, trimWs: true, syntaxCheck: true, maxSyntaxSize: '1000000', linterConfig: '', autocomplete: true
+  };
+
+  // Normaliza las preferencias del editor con el núcleo Blood (OP_EDITOR_PREFS); si no está, respaldo JS.
+  function normalizeEditorPrefs(src) {
+    const o = src && typeof src === 'object' ? src : {};
+    const parts = EDITOR_KEYS.map((k) => {
+      const v = o[k];
+      if (v === undefined || v === null) return '';
+      if (typeof v === 'boolean') return v ? '1' : '0';
+      return String(v);
+    });
+    let out = null;
+    if (Core && typeof Core.editorPrefs === 'function') {
+      try {
+        out = Core.editorPrefs(parts);
+      } catch (_) {
+        out = null;
+      }
+    }
+    if (!out || typeof out !== 'object') {
+      out = Object.assign({}, EDITOR_FALLBACK);
+      for (const k of EDITOR_KEYS) {
+        const v = o[k];
+        if (v === undefined || v === null || v === '') continue;
+        out[k] = typeof EDITOR_FALLBACK[k] === 'boolean' ? v === true || v === '1' || v === 'true' : String(v);
+      }
+    }
+    return out;
+  }
+
+  function persistEditorPrefs() {
+    try {
+      localStorage.setItem('sd-editor', JSON.stringify(prefs.editor));
+    } catch (_) {
+      /* noop */
+    }
+  }
+
   try {
     const storedTheme = localStorage.getItem('sd-theme');
     prefs.theme = storedTheme === 'dark' || storedTheme === 'auto' || storedTheme === 'light' ? storedTheme : 'light';
     prefs.fontSize = localStorage.getItem('sd-font') || '13';
-    prefs.tabSize = localStorage.getItem('sd-tab') || '2';
-    prefs.wrap = localStorage.getItem('sd-wrap') === '1';
-    prefs.autocomplete = localStorage.getItem('sd-autocomplete') !== '0';
+    let rawEditor = {};
+    try {
+      rawEditor = JSON.parse(localStorage.getItem('sd-editor') || '{}') || {};
+    } catch (_) {
+      rawEditor = {};
+    }
+    // Migración de las preferencias antiguas (sd-tab / sd-wrap / sd-autocomplete) a la sección Editor.
+    if (!localStorage.getItem('sd-editor')) {
+      const oldTab = localStorage.getItem('sd-tab');
+      if (oldTab === '2' || oldTab === '4') {
+        rawEditor.indentWidth = oldTab;
+        rawEditor.tabSize = oldTab;
+      }
+      if (localStorage.getItem('sd-wrap') === '1') rawEditor.wrap = true;
+      if (localStorage.getItem('sd-autocomplete') === '0') rawEditor.autocomplete = false;
+    }
+    prefs.editor = normalizeEditorPrefs(rawEditor);
     const storedMode = localStorage.getItem('sd-config-mode');
     prefs.configMode = storedMode === 'novato' || storedMode === 'principiante' || storedMode === 'avanzado' ? storedMode : 'novato';
     const storedLang = localStorage.getItem('sd-lang');
@@ -398,36 +471,178 @@ body {
     }
     if (prefTheme) prefTheme.value = prefs.theme;
     if (cm) {
-      cm.setOption('theme', eff === 'light' ? 'default' : 'material-darker');
+      cm.setOption('theme', editorCodeTheme());
       cm.refresh();
     }
   }
 
-  function applyEditorPrefs() {
-    const size = parseInt(prefs.fontSize, 10) || 13;
-    const tab = parseInt(prefs.tabSize, 10) || 2;
-    if (prefFontSize) prefFontSize.value = String(size);
-    if (prefTabSize) prefTabSize.value = String(tab);
-    if (prefWrap) prefWrap.checked = !!prefs.wrap;
-    if (prefAutocomplete) prefAutocomplete.checked = !!prefs.autocomplete;
-    if (cm) {
-      cm.getWrapperElement().style.fontSize = size + 'px';
-      cm.setOption('lineWrapping', !!prefs.wrap);
-      cm.setOption('tabSize', tab);
-      cm.setOption('indentUnit', tab);
-      cm.refresh();
+  // Tema de CodeMirror: el de Configuración > Editor; «Predeterminado» sigue al tema de la interfaz.
+  function editorCodeTheme() {
+    const t = (prefs.editor && prefs.editor.theme) || 'default';
+    if (t !== 'default') return t;
+    return effectiveTheme() === 'light' ? 'default' : 'material-darker';
+  }
+
+  // Opciones de la sección Editor desde el núcleo Blood (OP_EDITOR_OPTS) con respaldo JS.
+  const EDITOR_OPTS_FB = {
+    themes: [['default', 'Predeterminado'], ['monokai', 'Monokai'], ['solarized', 'Solarized'], ['mdn-like', 'MDN-like'], ['eclipse', 'Eclipse'], ['railscasts', 'RailsCasts'], ['zenburn', 'ZenBurn'], ['claude', 'Claude']],
+    zooms: ['50', '70', '80', '90', '100', '110', '120', '150'],
+    keymaps: [['windows', 'Windows'], ['vscode', 'VSCode'], ['sublime', 'Sublime Text'], ['emacs', 'Emacs'], ['vim', 'Vim']],
+    widths: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
+    indentWith: [['tabs', 'Pestañas'], ['spaces', 'Espacios']],
+    tabModes: [['classic', 'Clásico'], ['smart', 'Inteligente'], ['indent', 'Sangría']],
+    highlightSelection: [['cursor', 'Cursor'], ['on', 'Encendido'], ['off', 'Apagado']]
+  };
+  let editorOptsCache = null;
+
+  function editorOptions() {
+    if (editorOptsCache) return editorOptsCache;
+    let o = null;
+    if (Core && typeof Core.editorOpts === 'function') {
+      try {
+        o = Core.editorOpts();
+      } catch (_) {
+        o = null;
+      }
     }
+    editorOptsCache = o && typeof o === 'object' ? o : EDITOR_OPTS_FB;
+    return editorOptsCache;
+  }
+
+  function fillOptionSelect(el, items) {
+    if (!el) return;
+    el.textContent = '';
+    for (const it of items || []) {
+      const opt = document.createElement('option');
+      if (Array.isArray(it)) {
+        opt.value = String(it[0]);
+        opt.textContent = tr(String(it[1]));
+      } else {
+        opt.value = String(it);
+        opt.textContent = String(it);
+      }
+      el.append(opt);
+    }
+  }
+
+  function renderEditorOptions() {
+    const o = editorOptions();
+    fillOptionSelect(edTheme, o.themes);
+    fillOptionSelect(edZoom, o.zooms);
+    fillOptionSelect(edKeymap, o.keymaps);
+    fillOptionSelect(edIndentWidth, o.widths);
+    fillOptionSelect(edTabSize, o.widths);
+    fillOptionSelect(edIndentWith, o.indentWith);
+    fillOptionSelect(edTabMode, o.tabModes);
+    fillOptionSelect(edHighlightSel, o.highlightSelection);
+  }
+
+  function setSelectValue(el, value) {
+    if (!el) return;
+    const v = String(value == null ? '' : value);
+    if (Array.from(el.options).some((o) => o.value === v)) el.value = v;
+  }
+
+  function editorRawFields() {
+    return {
+      theme: edTheme ? edTheme.value : '',
+      zoom: edZoom ? edZoom.value : '',
+      keymap: edKeymap ? edKeymap.value : '',
+      indentWidth: edIndentWidth ? edIndentWidth.value : '',
+      tabSize: edTabSize ? edTabSize.value : '',
+      indentWith: edIndentWith ? edIndentWith.value : '',
+      tabMode: edTabMode ? edTabMode.value : '',
+      highlightSelection: edHighlightSel ? edHighlightSel.value : '',
+      enabled: !!(edEnabled && edEnabled.checked),
+      wrap: !!(edWrap && edWrap.checked),
+      reindent: !!(edReindent && edReindent.checked),
+      saveOnBlur: !!(edSaveOnBlur && edSaveOnBlur.checked),
+      noConfirm: !!(edNoConfirm && edNoConfirm.checked),
+      highlightWs: !!(edHighlightWs && edHighlightWs.checked),
+      trimWs: !!(edTrimWs && edTrimWs.checked),
+      syntaxCheck: !!(edSyntaxCheck && edSyntaxCheck.checked),
+      maxSyntaxSize: edMaxSyntax ? edMaxSyntax.value : '',
+      linterConfig: edLinterConfig ? edLinterConfig.value : '',
+      autocomplete: !!(edAutocomplete && edAutocomplete.checked)
+    };
+  }
+
+  function applyEditorPrefs() {
+    const ed = prefs.editor || EDITOR_FALLBACK;
+    const size = parseInt(prefs.fontSize, 10) || 13;
+    const zoom = parseInt(ed.zoom, 10) || 100;
+    if (prefFontSize) prefFontSize.value = String(size);
+    if (edEnabled) edEnabled.checked = !!ed.enabled;
+    setSelectValue(edTheme, ed.theme);
+    setSelectValue(edZoom, ed.zoom);
+    setSelectValue(edKeymap, ed.keymap);
+    setSelectValue(edIndentWidth, ed.indentWidth);
+    setSelectValue(edTabSize, ed.tabSize);
+    setSelectValue(edIndentWith, ed.indentWith);
+    setSelectValue(edTabMode, ed.tabMode);
+    setSelectValue(edHighlightSel, ed.highlightSelection);
+    if (edWrap) edWrap.checked = !!ed.wrap;
+    if (edReindent) edReindent.checked = !!ed.reindent;
+    if (edSaveOnBlur) edSaveOnBlur.checked = !!ed.saveOnBlur;
+    if (edNoConfirm) edNoConfirm.checked = !!ed.noConfirm;
+    if (edHighlightWs) edHighlightWs.checked = !!ed.highlightWs;
+    if (edTrimWs) edTrimWs.checked = !!ed.trimWs;
+    if (edSyntaxCheck) edSyntaxCheck.checked = !!ed.syntaxCheck;
+    if (edMaxSyntax && document.activeElement !== edMaxSyntax) edMaxSyntax.value = String(ed.maxSyntaxSize);
+    if (edLinterConfig && document.activeElement !== edLinterConfig) edLinterConfig.value = String(ed.linterConfig || '');
+    if (edAutocomplete) edAutocomplete.checked = !!ed.autocomplete;
+    // Editor mejorado (CodeMirror) o editor básico (textarea).
+    const basic = !ed.enabled;
+    if (editorHostEl) editorHostEl.hidden = basic;
+    if (sourceEditor) {
+      sourceEditor.hidden = !basic;
+      sourceEditor.classList.toggle('is-basic', basic);
+      if (basic) sourceEditor.removeAttribute('aria-hidden');
+      else sourceEditor.setAttribute('aria-hidden', 'true');
+      if (basic) {
+        sourceEditor.style.fontSize = Math.round((size * zoom) / 100) + 'px';
+        sourceEditor.style.tabSize = String(parseInt(ed.tabSize, 10) || 4);
+      }
+    }
+    if (!cm) return;
+    const ws = cm.getWrapperElement();
+    ws.style.fontSize = Math.round((size * zoom) / 100) + 'px';
+    cm.setOption('theme', editorCodeTheme());
+    cm.setOption('lineWrapping', !!ed.wrap);
+    cm.setOption('indentUnit', parseInt(ed.indentWidth, 10) || 4);
+    cm.setOption('tabSize', parseInt(ed.tabSize, 10) || 4);
+    cm.setOption('indentWithTabs', ed.indentWith === 'tabs');
+    cm.setOption('indentOnInput', !!ed.reindent);
+    cm.setOption('showTrailingSpace', !!ed.highlightWs);
+    cm.setOption('highlightSelectionMatches', ed.highlightSelection === 'on' ? { showToken: /\w/, minChars: 2, delay: 100 } : ed.highlightSelection === 'cursor' ? { showToken: false, minChars: 2, delay: 100 } : false);
+    const km = ed.keymap === 'windows' ? 'default' : ed.keymap === 'vscode' ? 'sublime' : ed.keymap;
+    cm.setOption('keyMap', km);
+    cm.setOption('extraKeys', buildExtraKeys());
+    cm.refresh();
   }
 
   function savePref(key, value) {
     prefs[key] = value;
     try {
-      const map = { theme: 'sd-theme', fontSize: 'sd-font', tabSize: 'sd-tab', wrap: 'sd-wrap', autocomplete: 'sd-autocomplete' };
-      const raw = typeof value === 'boolean' ? (value ? '1' : '0') : String(value);
-      localStorage.setItem(map[key], raw);
+      const map = { theme: 'sd-theme', fontSize: 'sd-font' };
+      if (map[key]) localStorage.setItem(map[key], String(value));
     } catch (_) {
       /* noop */
     }
+    applyEditorPrefs();
+  }
+
+  function saveEditorPref(key, value) {
+    const next = Object.assign({}, prefs.editor || EDITOR_FALLBACK);
+    next[key] = value;
+    prefs.editor = normalizeEditorPrefs(next);
+    persistEditorPrefs();
+    applyEditorPrefs();
+  }
+
+  function saveAllEditorPrefs() {
+    prefs.editor = normalizeEditorPrefs(editorRawFields());
+    persistEditorPrefs();
     applyEditorPrefs();
   }
 
@@ -508,6 +723,9 @@ body {
         }
       }
     }
+    // Las opciones de Configuración > Editor se generan desde Blood: regenerarlas en el nuevo idioma.
+    renderEditorOptions();
+    applyEditorPrefs();
   }
 
   function applyConfigMode() {
@@ -1703,7 +1921,7 @@ body {
   }
 
   function showHints() {
-    if (!cm || !prefs.autocomplete) return;
+    if (!cm || !prefs.editor || !prefs.editor.autocomplete) return;
     try {
       cm.showHint({ hint: hintSource, completeSingle: false });
     } catch (_) {
@@ -1711,33 +1929,69 @@ body {
     }
   }
 
+  let touchedLines = new Set();
+
+  function indentUnitText(ed) {
+    const n = Math.max(1, parseInt(ed.indentWidth, 10) || 4);
+    return ed.indentWith === 'tabs' ? '\t' : ' '.repeat(n);
+  }
+
+  // Tecla Tab según «Modo de tabulador» (clásico, inteligente o sangría) y «Sangrar con».
+  function handleTab(inst) {
+    const ed = prefs.editor || EDITOR_FALLBACK;
+    if (inst.somethingSelected() || ed.tabMode === 'indent') {
+      inst.execCommand('indentMore');
+      return;
+    }
+    if (ed.tabMode === 'smart') {
+      const cur = inst.getCursor();
+      const before = inst.getLine(cur.line).slice(0, cur.ch);
+      if (/^\s*$/.test(before)) {
+        inst.execCommand('indentMore');
+        return;
+      }
+    }
+    inst.replaceSelection(indentUnitText(ed), 'end');
+  }
+
+  function buildExtraKeys() {
+    return {
+      'Ctrl-S': () => saveDraft(),
+      'Cmd-S': () => saveDraft(),
+      'Ctrl-Space': () => showHints(),
+      Tab: (inst) => handleTab(inst),
+      'Shift-Tab': (inst) => inst.execCommand('indentLess')
+    };
+  }
+
   function initCodeMirror() {
     if (cm || !globalThis.CodeMirror || !editorHostEl) return;
+    const ed = prefs.editor || EDITOR_FALLBACK;
     cm = CodeMirror(editorHostEl, {
       value: '',
       mode: 'javascript',
-      theme: effectiveTheme() === 'light' ? 'default' : 'material-darker',
+      theme: editorCodeTheme(),
       lineNumbers: true,
-      lineWrapping: !!prefs.wrap,
-      indentUnit: parseInt(prefs.tabSize, 10) || 2,
-      tabSize: parseInt(prefs.tabSize, 10) || 2,
-      indentWithTabs: false,
+      lineWrapping: !!ed.wrap,
+      indentUnit: parseInt(ed.indentWidth, 10) || 4,
+      tabSize: parseInt(ed.tabSize, 10) || 4,
+      indentWithTabs: ed.indentWith === 'tabs',
+      indentOnInput: !!ed.reindent,
+      showTrailingSpace: !!ed.highlightWs,
+      highlightSelectionMatches: ed.highlightSelection === 'on' ? { showToken: /\w/, minChars: 2, delay: 100 } : ed.highlightSelection === 'cursor' ? { showToken: false, minChars: 2, delay: 100 } : false,
+      keyMap: ed.keymap === 'windows' ? 'default' : ed.keymap === 'vscode' ? 'sublime' : ed.keymap,
       matchBrackets: true,
       autoCloseBrackets: true,
-      extraKeys: {
-        'Ctrl-S': () => saveDraft(),
-        'Cmd-S': () => saveDraft(),
-        'Ctrl-Space': () => showHints(),
-        Tab: (inst) => {
-          if (inst.somethingSelected()) inst.indentSelection('add');
-          else inst.replaceSelection('  ', 'end');
-        }
-      }
+      extraKeys: buildExtraKeys()
     });
     cm.on('change', (inst, change) => {
       if (syncingCm) return;
       const val = inst.getValue();
       if (sourceEditor.value !== val) sourceEditor.value = val;
+      if (change && change.from) {
+        const last = Math.min(inst.lineCount() - 1, change.to ? change.to.line : change.from.line);
+        for (let ln = change.from.line; ln <= last; ln++) touchedLines.add(ln);
+      }
       if (draft) {
         draft.source = val;
         dirty = true;
@@ -1746,7 +2000,7 @@ body {
       }
       clearTimeout(previewTimer);
       previewTimer = setTimeout(() => updateMetaPreview(), 160);
-      if (prefs.autocomplete && change && change.text && change.text.length === 1 && change.text[0] === '@' && change.origin === '+input') {
+      if (prefs.editor.autocomplete && change && change.text && change.text.length === 1 && change.text[0] === '@' && change.origin === '+input') {
         setTimeout(showHints, 30);
       }
     });
@@ -1757,13 +2011,18 @@ body {
       emInfoEl.textContent = 'CodeMirror · ' + langName + ' · Lín ' + (pos.line + 1) + ', Col ' + (pos.ch + 1);
     });
     cm.on('keyup', (inst, e) => {
-      if (e && e.key === '@' && prefs.autocomplete) setTimeout(showHints, 20);
+      if (e && e.key === '@' && prefs.editor.autocomplete) setTimeout(showHints, 20);
+    });
+    // Guardar contenido cuando el editor pierde el enfoque (opción de Configuración > Editor).
+    cm.on('blur', () => {
+      if (prefs.editor && prefs.editor.saveOnBlur && prefs.editor.enabled && dirty && draft && !draft.managed) saveDraft();
     });
     applyEditorPrefs();
   }
 
   function setEditorValue(text, lang) {
     const value = String(text == null ? '' : text);
+    touchedLines.clear();
     if (cm) {
       syncingCm = true;
       cm.setValue(value);
@@ -1821,11 +2080,18 @@ body {
   }
 
   // Chequeo de sintaxis del JavaScript resultante con Acorn (vendor/acorn.js, sin eval).
-  function checkSyntax() {
+  // `auto` = comprobación automática al escribir: respeta «Comprobación de sintaxis automática al escribir»
+  // y el «Tamaño máximo de la comprobación de sintaxis automática» de Configuración > Editor.
+  function checkSyntax(auto) {
     if (!draft) return { ok: true };
     const lang = resolvedLanguage();
     if (lang === 'css' || lang === 'scss') return { ok: true };
     let code = String(draft.source || '');
+    if (auto && prefs.editor) {
+      if (!prefs.editor.syntaxCheck) return { ok: true, skipped: 'off' };
+      const max = parseInt(prefs.editor.maxSyntaxSize, 10) || 1000000;
+      if (code.length > max) return { ok: true, skipped: 'big' };
+    }
     if (lang === 'typescript') {
       if (Core && Core.available()) {
         const out = Core.transpileTS(code);
@@ -1866,8 +2132,10 @@ body {
       base = 'JavaScript tal cual';
     }
     if (!isStyle) {
-      const syn = checkSyntax();
-      base += syn.ok ? ' · sintaxis JS correcta (Acorn)' : ' · ✖ error de sintaxis JS' + syn.message;
+      const syn = checkSyntax(true);
+      if (syn.skipped === 'off') base += ' · comprobación de sintaxis desactivada';
+      else if (syn.skipped === 'big') base += ' · demasiado grande para comprobar la sintaxis';
+      else base += syn.ok ? ' · sintaxis JS correcta (Acorn)' : ' · ✖ error de sintaxis JS' + syn.message;
     }
     compileHintEl.textContent = base;
   }
@@ -2339,14 +2607,55 @@ body {
     return (meta && meta.name) || (draft && draft.id) || 'script';
   }
 
+  let savingDraft = false;
+
+  // «Eliminar espacios en blanco al final de las líneas modificadas»: limpia las líneas tocadas antes de guardar.
+  function trimTrailingWhitespaceForSave() {
+    const ed = prefs.editor;
+    if (!ed || !ed.trimWs || !draft) return;
+    if (cm && ed.enabled) {
+      if (!touchedLines.size) return;
+      const doc = cm.getDoc();
+      const lines = Array.from(touchedLines).sort((a, b) => b - a);
+      touchedLines.clear();
+      const ops = [];
+      for (const ln of lines) {
+        if (ln < 0 || ln >= doc.lineCount()) continue;
+        const text = doc.getLine(ln);
+        const trimmed = text.replace(/[ \t]+$/, '');
+        if (trimmed.length !== text.length) ops.push({ line: ln, from: trimmed.length, to: text.length });
+      }
+      if (!ops.length) return;
+      syncingCm = true;
+      for (const op of ops) doc.replaceRange('', { line: op.line, ch: op.from }, { line: op.line, ch: op.to }, '+trim');
+      syncingCm = false;
+      const val = cm.getValue();
+      sourceEditor.value = val;
+      draft.source = val;
+      return;
+    }
+    const val = String(sourceEditor.value || '');
+    const trimmed = val.split('\n').map((l) => l.replace(/[ \t]+$/, '')).join('\n');
+    if (trimmed !== val) {
+      sourceEditor.value = trimmed;
+      draft.source = trimmed;
+    }
+  }
+
   async function saveDraft() {
-    if (!draft) return;
+    if (!draft || savingDraft) return;
     if (draft.managed) {
       toast('Script gestionado por política: no se puede editar', 'error');
       return;
     }
+    if (prefs.editor && !prefs.editor.noConfirm && dirty) {
+      if (!window.confirm('¿Guardar los cambios de «' + currentName() + '»?')) return;
+    }
+    savingDraft = true;
+    trimTrailingWhitespaceForSave();
     const syn = checkSyntax();
     if (!syn.ok) {
+      savingDraft = false;
       setStatus('Error de sintaxis JS', true);
       showMessages('error', ['Error de sintaxis JavaScript' + syn.message + '. Corrige el código antes de guardar.']);
       return;
@@ -2363,6 +2672,7 @@ body {
     };
     if (draft.id) payload.id = draft.id;
     const res = await send({ type: 'SD_SAVE_SCRIPT', payload });
+    savingDraft = false;
     saveBtn.disabled = false;
     if (!res || !res.ok) {
       setStatus('No se guardó', true);
@@ -2645,9 +2955,8 @@ body {
     renderSystemTags();
     prefTheme.value = prefs.theme;
     prefFontSize.value = String(parseInt(prefs.fontSize, 10) || 13);
-    prefTabSize.value = String(parseInt(prefs.tabSize, 10) || 2);
-    prefWrap.checked = !!prefs.wrap;
-    prefAutocomplete.checked = !!prefs.autocomplete;
+    renderEditorOptions();
+    applyEditorPrefs();
     if (prefTemplate && document.activeElement !== prefTemplate) prefTemplate.value = settings.newScriptTemplate || '';
     if (webdavUrlInput && document.activeElement !== webdavUrlInput) webdavUrlInput.value = settings.webdavUrl || '';
     if (webdavUserInput && document.activeElement !== webdavUserInput) webdavUserInput.value = settings.webdavUser || '';
@@ -2968,6 +3277,7 @@ body {
     }
     draft.source = v;
     dirty = true;
+    if (saveStatusEl && saveStatusEl.textContent !== 'Cambios sin guardar') setStatus('Cambios sin guardar', false);
     updateMetaPreview();
   });
 
@@ -3287,9 +3597,45 @@ body {
     });
   }
   prefFontSize.addEventListener('change', () => savePref('fontSize', prefFontSize.value));
-  prefTabSize.addEventListener('change', () => savePref('tabSize', prefTabSize.value));
-  prefWrap.addEventListener('change', () => savePref('wrap', prefWrap.checked));
-  prefAutocomplete.addEventListener('change', () => savePref('autocomplete', prefAutocomplete.checked));
+  // Sección Editor: cada cambio se normaliza en Blood (OP_EDITOR_PREFS) y se aplica al momento.
+  renderEditorOptions();
+  const edSelects = [
+    [edTheme, 'theme'], [edZoom, 'zoom'], [edKeymap, 'keymap'], [edIndentWidth, 'indentWidth'], [edTabSize, 'tabSize'],
+    [edIndentWith, 'indentWith'], [edTabMode, 'tabMode'], [edHighlightSel, 'highlightSelection']
+  ];
+  for (const pair of edSelects) {
+    const el = pair[0], key = pair[1];
+    if (el) el.addEventListener('change', () => saveEditorPref(key, el.value));
+  }
+  const edChecks = [
+    [edEnabled, 'enabled'], [edWrap, 'wrap'], [edReindent, 'reindent'], [edSaveOnBlur, 'saveOnBlur'], [edNoConfirm, 'noConfirm'],
+    [edHighlightWs, 'highlightWs'], [edTrimWs, 'trimWs'], [edSyntaxCheck, 'syntaxCheck'], [edAutocomplete, 'autocomplete']
+  ];
+  for (const pair of edChecks) {
+    const el = pair[0], key = pair[1];
+    if (!el) continue;
+    el.addEventListener('change', () => {
+      // Al alternar editor mejorado/básico, conservar el texto editado en el otro editor.
+      if (key === 'enabled' && cm && sourceEditor) {
+        if (el.checked && cm.getValue() !== sourceEditor.value) {
+          syncingCm = true;
+          cm.setValue(sourceEditor.value);
+          syncingCm = false;
+        } else if (!el.checked && cm.getValue() !== sourceEditor.value) {
+          sourceEditor.value = cm.getValue();
+        }
+      }
+      saveEditorPref(key, el.checked);
+    });
+  }
+  if (edMaxSyntax) edMaxSyntax.addEventListener('change', () => saveEditorPref('maxSyntaxSize', edMaxSyntax.value));
+  if (edLinterConfig) edLinterConfig.addEventListener('change', () => saveEditorPref('linterConfig', edLinterConfig.value));
+  if (edSaveBtn) {
+    edSaveBtn.addEventListener('click', () => {
+      saveAllEditorPrefs();
+      toast('Preferencias del editor guardadas', 'ok');
+    });
+  }
   if (prefFavicon) {
     prefFavicon.addEventListener('change', async () => {
       const v = ['google', 'duckduckgo', 'native'].indexOf(prefFavicon.value) !== -1 ? prefFavicon.value : 'native';
@@ -3563,6 +3909,8 @@ body {
         coreOn = false;
       }
     }
+    // Renormalizar las preferencias del editor con el nucleo Blood ya cargado (OP_EDITOR_PREFS).
+    prefs.editor = normalizeEditorPrefs(prefs.editor);
     applyI18n();
     await refreshState();
     applyI18n();

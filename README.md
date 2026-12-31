@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.23
+# Tampermonkey (Bloodmonkey) 2.24
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -36,7 +36,7 @@ La extensión se instala **vacía**: no hay scripts, catálogo ni metadatos empa
 - **+ Nuevo**: plantilla de userscript JavaScript; al cambiar el lenguaje a TypeScript o SCSS se ofrece la plantilla correspondiente.
 - **Importar…**: selecciona uno o varios archivos `.user.js`, `.ts`, `.user.ts`, `.scss`, `.css`… Si traen cabecera `// ==UserScript==` se instalan directamente; si no, se abren en el editor con una plantilla de cabecera para que añadas tus `@match`.
 - **Instalar desde URL…**: descarga el script (http/https) y lo instala; guarda la URL como origen. Los `@require` se descargan en el momento de guardar y se almacenan con el script.
-- **Editor**: código fuente, selector de **lenguaje** (Automático / JavaScript / TypeScript / SCSS / CSS), selector de **mundo** (Automático / Página MAIN / Aislado), interruptor **Activo**, resumen en vivo de la cabecera parseada por Blood (nombre, versión, matches, mundo, `@run-at`, GM, avisos/errores), mensajes de guardado y pista de compilación.
+- **Editor**: código fuente, selector de **lenguaje** (Automático / JavaScript / TypeScript / SCSS / CSS), selector de **mundo** (Automático / Página MAIN / Aislado), interruptor **Activo**, resumen en vivo de la cabecera parseada por Blood (nombre, versión, matches, mundo, `@run-at`, GM, avisos/errores), mensajes de guardado y pista de compilación. La tarjeta **Configuración > Editor** (2.24) permite elegir tema de CodeMirror, zoom, mapeo de teclas, sangría, tabulador, ajuste de línea, resaltados y opciones de guardado.
 - **Guardar** (o `Ctrl+S`): valida la cabecera con Blood, compila TypeScript/SCSS, descarga `@require`, guarda en `chrome.storage.local` y re-sincroniza los registros.
 - **Activar/Desactivar**, **Exportar** (descarga el fuente) y **Eliminar** (con confirmación).
 
@@ -149,6 +149,18 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.24: Editor estilo Tampermonkey 5.5.1 (Configuración > Editor, temas, keymaps y guardado) con Blood 3.0.0
+
+- **Núcleo Blood 3.0.0** (`wasm/core.wasm` recompilado, 55 tests): nuevo `blood/editor.blood` con:
+  - `OP_EDITOR_PREFS` (32) → `Core.editorPrefs(...)`: normaliza las 19 preferencias del editor (tema, zoom, mapeo de teclas, ancho de sangría, tamaño de tabulador, sangrar con, modo de tabulador, resaltado de coincidencias, editor mejorado, ajuste de línea, volver a sangrar al escribir, guardar al perder el enfoque, sin diálogo de confirmación, resaltar espacios finales, eliminar espacios al final, comprobación de sintaxis automática, tamaño máximo, linter personalizado y autocompletado) con valores permitidos y predeterminados de Tampermonkey.
+  - `OP_EDITOR_OPTS` (33) → `Core.editorOpts()`: listas de temas, zoom, mapeos de teclas, anchos (1–11), sangría, modos de tabulador y resaltado.
+  - i18n: 27 cadenas nuevas es→en para la tarjeta Editor (229 entradas en total).
+- **Configuración > Editor** (solo modo avanzado, como Tampermonkey 5.5.1): *Habilitar editor mejorado*, *Tema* (Predeterminado, Monokai, Solarized, MDN-like, Eclipse, RailsCasts, ZenBurn y Claude propio), *Tamaño de fuente* (zoom 50/70/80/90/100/110/120/150% sobre la fuente de Apariencia), *Mapeo de teclas* (Windows, VSCode→Sublime, Sublime Text, Emacs, Vim), *Ancho de sangría* y *Tamaño de tabulador* (1–11), *Sangrar con* (Pestañas/Espacios), *Modo de tabulador* (Clásico/Inteligente/Sangría), *Resaltar coincidencias de selección* (Cursor/Encendido/Apagado), *Ajuste de línea*, *Volver a sangrar al escribir*, *Guardar contenido cuando el editor pierde el enfoque*, *No mostrar diálogo de confirmación al guardar*, *Resaltar espacios finales*, *Eliminar espacios en blanco al final de las líneas modificadas*, *Comprobación de sintaxis automática al escribir*, *Tamaño máximo de la comprobación de sintaxis automática*, *Configuración de Linter Personalizada* y botón *Guardar*. Las preferencias se guardan en `localStorage['sd-editor']` normalizadas por Blood (con migración de `sd-tab`/`sd-wrap`/`sd-autocomplete`); tabulación, ajuste de línea y autocompletado salen de Apariencia, que conserva Diseño UI (auto/claro/oscuro), Tamaño de fuente del editor (px), Servicio de Favicon y plantilla.
+- **CodeMirror 5.65.16**: vendorizados los temas `monokai`, `solarized`, `mdn-like`, `eclipse`, `railscasts`, `zenburn` y el tema propio `claude` (`vendor/codemirror/theme/claude.css`); keymaps `sublime`, `emacs`, `vim`; addons `trailingspace` y `match-highlighter`. *Tema Predeterminado* sigue al tema de la interfaz (`default` en claro, `material-darker` en oscuro). `Ctrl+S`/`Cmd+S` y `Ctrl+Espacio` se mantienen; `Tab`/`Shift-Tab` respetan «Sangrar con», «Ancho de sangría» y «Modo de tabulador».
+- **Guardado**: si «No mostrar diálogo de confirmación al guardar» está desactivado, *Guardar* pide confirmación (`¿Guardar los cambios de «…»?`); «Guardar contenido cuando el editor pierde el enfoque» guarda al salir del editor; «Eliminar espacios al final de las líneas modificadas» limpia las líneas tocadas antes de guardar; la comprobación automática al escribir respeta el interruptor y el tamaño máximo, pero guardar sigue validando siempre la sintaxis JS con Acorn.
+- **Editor básico**: con «Habilitar editor mejorado» desactivado se muestra un `textarea` plano visible (`#sourceEditor.is-basic`) sincronizado con el borrador; al volver a CodeMirror se conserva lo editado.
+- Pruebas: `blood check` + **55** tests Blood; `validate.mjs` **406**; nueva UI 2.24 (**57**); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16) y UI 2.23 (30) en verde.
 
 ## Bloodmonkey 2.23: Configuración avanzada estilo Tampermonkey (Menú de Acciones, Externos, Servicio de Favicon y más) con Blood 2.9.0
 

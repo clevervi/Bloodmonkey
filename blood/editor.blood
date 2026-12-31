@@ -1,0 +1,316 @@
+namespace scriptdeck;
+
+// Preferencias del editor (sección «Editor» estilo Tampermonkey 5.5.1) en el núcleo Blood (3.0+):
+//   - editor_prefs_json (OP_EDITOR_PREFS, 32): normaliza las preferencias del editor (tema, zoom,
+//     mapeo de teclas, sangría, tabulación, resaltado, guardado, sintaxis...) con valores
+//     permitidos y valores por defecto. Entrada: campos separados por 0x1f en orden fijo.
+//   - editor_opts_json (OP_EDITOR_OPTS, 33): listas de opciones para construir los selects de la UI.
+
+fn ed_split(text: str, sep: u8) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        if i == text.len() || text.byte(i) == sep {
+            out.push(own(text[start..i]))
+            start = i + 1
+        }
+        i += 1
+    }
+    out
+}
+
+fn ed_field(rec: str, idx: u64) -> str {
+    let n: u64 = 0
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= rec.len() {
+        if i == rec.len() || rec.byte(i) == 0x1f {
+            if n == idx {
+                return rec[start..i]
+            }
+            n += 1
+            start = i + 1
+        }
+        i += 1
+    }
+    ""
+}
+
+fn ed_in(val: str, allowed: str) -> bool {
+    let parts = ed_split(allowed, '|')
+    let i: u64 = 0
+    while i < parts.len() {
+        if val == parts[i] {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+fn ed_pick(raw: str, allowed: str, def: str) -> str {
+    let v = lower_ascii(trim_str(raw))
+    if ed_in(v, allowed) {
+        return v
+    }
+    def.clone()
+}
+
+fn ed_flag(raw: str, def: bool) -> bool {
+    let v = lower_ascii(trim_str(raw))
+    if v == "1" || v == "true" || v == "on" || v == "yes" || v == "si" || v == "sí" {
+        return true
+    }
+    if v == "0" || v == "false" || v == "off" || v == "no" {
+        return false
+    }
+    def
+}
+
+// Entero en [lo, hi] como texto decimal; si no es válido devuelve `def`.
+fn ed_int(raw: str, lo: u64, hi: u64, def: str) -> str {
+    let t = trim_str(raw)
+    if t.len() == 0 {
+        return def.clone()
+    }
+    let v: u64 = 0
+    let i: u64 = 0
+    while i < t.len() {
+        let c = t.byte(i)
+        if c < '0' || c > '9' {
+            return def.clone()
+        }
+        v = v * 10 + (c - 48).to_u64()
+        if v > 1000000000 {
+            return def.clone()
+        }
+        i += 1
+    }
+    if v < lo || v > hi {
+        return def.clone()
+    }
+    let b = std.bytes.Bytes.new()
+    b.push_u64(v)
+    b.to_str() ?? def.clone()
+}
+
+fn ed_cap(raw: str, max: u64) -> str {
+    let t = trim_str(raw)
+    if t.len() > max {
+        return own(t[0..max])
+    }
+    own(t)
+}
+
+// Entrada (19 campos separados por 0x1f):
+//   0 theme | 1 zoom | 2 keymap | 3 indentWidth | 4 tabSize | 5 indentWith | 6 tabMode |
+//   7 highlightSelection | 8 enabled | 9 wrap | 10 reindent | 11 saveOnBlur | 12 noConfirm |
+//   13 highlightWs | 14 trimWs | 15 syntaxCheck | 16 maxSyntaxSize | 17 linterConfig | 18 autocomplete
+pub fn editor_prefs_json(input: str) -> str {
+    let theme = ed_pick(ed_field(input, 0), "default|monokai|solarized|mdn-like|eclipse|railscasts|zenburn|claude", "default")
+    let zoom = ed_pick(ed_field(input, 1), "50|70|80|90|100|110|120|150", "100")
+    let keymap = ed_pick(ed_field(input, 2), "windows|vscode|sublime|emacs|vim", "windows")
+    let indent_width = ed_int(ed_field(input, 3), 1, 11, "4")
+    let tab_size = ed_int(ed_field(input, 4), 1, 11, "4")
+    let indent_with = ed_pick(ed_field(input, 5), "tabs|spaces", "spaces")
+    let tab_mode = ed_pick(ed_field(input, 6), "classic|smart|indent", "indent")
+    let highlight_sel = ed_pick(ed_field(input, 7), "cursor|on|off", "cursor")
+    let enabled = ed_flag(ed_field(input, 8), true)
+    let wrap = ed_flag(ed_field(input, 9), false)
+    let reindent = ed_flag(ed_field(input, 10), true)
+    let save_on_blur = ed_flag(ed_field(input, 11), false)
+    let no_confirm = ed_flag(ed_field(input, 12), true)
+    let highlight_ws = ed_flag(ed_field(input, 13), true)
+    let trim_ws = ed_flag(ed_field(input, 14), true)
+    let syntax_check = ed_flag(ed_field(input, 15), true)
+    let max_size = ed_int(ed_field(input, 16), 1000, 100000000, "1000000")
+    let linter = ed_cap(ed_field(input, 17), 4000)
+    let autocomplete = ed_flag(ed_field(input, 18), true)
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_kv_str(mut b, "theme", theme)
+    b.push_byte(',')
+    push_kv_str(mut b, "zoom", zoom)
+    b.push_byte(',')
+    push_kv_str(mut b, "keymap", keymap)
+    b.push_byte(',')
+    push_kv_str(mut b, "indentWidth", indent_width)
+    b.push_byte(',')
+    push_kv_str(mut b, "tabSize", tab_size)
+    b.push_byte(',')
+    push_kv_str(mut b, "indentWith", indent_with)
+    b.push_byte(',')
+    push_kv_str(mut b, "tabMode", tab_mode)
+    b.push_byte(',')
+    push_kv_str(mut b, "highlightSelection", highlight_sel)
+    b.push_byte(',')
+    push_kv_bool(mut b, "enabled", enabled)
+    b.push_byte(',')
+    push_kv_bool(mut b, "wrap", wrap)
+    b.push_byte(',')
+    push_kv_bool(mut b, "reindent", reindent)
+    b.push_byte(',')
+    push_kv_bool(mut b, "saveOnBlur", save_on_blur)
+    b.push_byte(',')
+    push_kv_bool(mut b, "noConfirm", no_confirm)
+    b.push_byte(',')
+    push_kv_bool(mut b, "highlightWs", highlight_ws)
+    b.push_byte(',')
+    push_kv_bool(mut b, "trimWs", trim_ws)
+    b.push_byte(',')
+    push_kv_bool(mut b, "syntaxCheck", syntax_check)
+    b.push_byte(',')
+    push_kv_str(mut b, "maxSyntaxSize", max_size)
+    b.push_byte(',')
+    push_kv_str(mut b, "linterConfig", linter)
+    b.push_byte(',')
+    push_kv_bool(mut b, "autocomplete", autocomplete)
+    b.push_byte('}')
+    b.to_str() ?? "{}"
+}
+
+fn ed_pair(mut b: std.bytes.Bytes, val: str, label: str) {
+    b.push_byte('[')
+    push_json_string(mut b, val)
+    b.push_byte(',')
+    push_json_string(mut b, label)
+    b.push_byte(']')
+}
+
+fn ed_number_list(mut b: std.bytes.Bytes, from: u64, to: u64) {
+    b.push_byte('[')
+    let n = from
+    while n <= to {
+        if n > from {
+            b.push_byte(',')
+        }
+        let t = std.bytes.Bytes.new()
+        t.push_u64(n)
+        push_json_string(mut b, t.to_str() ?? "")
+        n += 1
+    }
+    b.push_byte(']')
+}
+
+// Listas de opciones de la sección Editor: temas, zoom, mapeos de teclas, anchos, sangría,
+// modo de tabulador y resaltado de coincidencias.
+pub fn editor_opts_json() -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    b.push_str("\"themes\":[")
+    ed_pair(mut b, "default", "Predeterminado")
+    b.push_byte(',')
+    ed_pair(mut b, "monokai", "Monokai")
+    b.push_byte(',')
+    ed_pair(mut b, "solarized", "Solarized")
+    b.push_byte(',')
+    ed_pair(mut b, "mdn-like", "MDN-like")
+    b.push_byte(',')
+    ed_pair(mut b, "eclipse", "Eclipse")
+    b.push_byte(',')
+    ed_pair(mut b, "railscasts", "RailsCasts")
+    b.push_byte(',')
+    ed_pair(mut b, "zenburn", "ZenBurn")
+    b.push_byte(',')
+    ed_pair(mut b, "claude", "Claude")
+    b.push_str("],\"zooms\":[\"50\",\"70\",\"80\",\"90\",\"100\",\"110\",\"120\",\"150\"]")
+    b.push_str(",\"keymaps\":[")
+    ed_pair(mut b, "windows", "Windows")
+    b.push_byte(',')
+    ed_pair(mut b, "vscode", "VSCode")
+    b.push_byte(',')
+    ed_pair(mut b, "sublime", "Sublime Text")
+    b.push_byte(',')
+    ed_pair(mut b, "emacs", "Emacs")
+    b.push_byte(',')
+    ed_pair(mut b, "vim", "Vim")
+    b.push_str("],\"widths\":")
+    ed_number_list(mut b, 1, 11)
+    b.push_str(",\"indentWith\":[")
+    ed_pair(mut b, "tabs", "Pestañas")
+    b.push_byte(',')
+    ed_pair(mut b, "spaces", "Espacios")
+    b.push_str("],\"tabModes\":[")
+    ed_pair(mut b, "classic", "Clásico")
+    b.push_byte(',')
+    ed_pair(mut b, "smart", "Inteligente")
+    b.push_byte(',')
+    ed_pair(mut b, "indent", "Sangría")
+    b.push_str("],\"highlightSelection\":[")
+    ed_pair(mut b, "cursor", "Cursor")
+    b.push_byte(',')
+    ed_pair(mut b, "on", "Encendido")
+    b.push_byte(',')
+    ed_pair(mut b, "off", "Apagado")
+    b.push_str("]}")
+    b.to_str() ?? "{}"
+}
+
+test "editor: preferencias, opciones y valores por defecto" {
+    let u = ctl(0x1f)
+    let def = editor_prefs_json("")
+    assert find_sub(def, "\"theme\":\"default\"", 0).is_some()
+    assert find_sub(def, "\"zoom\":\"100\"", 0).is_some()
+    assert find_sub(def, "\"keymap\":\"windows\"", 0).is_some()
+    assert find_sub(def, "\"indentWidth\":\"4\"", 0).is_some()
+    assert find_sub(def, "\"tabSize\":\"4\"", 0).is_some()
+    assert find_sub(def, "\"indentWith\":\"spaces\"", 0).is_some()
+    assert find_sub(def, "\"tabMode\":\"indent\"", 0).is_some()
+    assert find_sub(def, "\"highlightSelection\":\"cursor\"", 0).is_some()
+    assert find_sub(def, "\"enabled\":true", 0).is_some()
+    assert find_sub(def, "\"wrap\":false", 0).is_some()
+    assert find_sub(def, "\"reindent\":true", 0).is_some()
+    assert find_sub(def, "\"saveOnBlur\":false", 0).is_some()
+    assert find_sub(def, "\"noConfirm\":true", 0).is_some()
+    assert find_sub(def, "\"highlightWs\":true", 0).is_some()
+    assert find_sub(def, "\"trimWs\":true", 0).is_some()
+    assert find_sub(def, "\"syntaxCheck\":true", 0).is_some()
+    assert find_sub(def, "\"maxSyntaxSize\":\"1000000\"", 0).is_some()
+    assert find_sub(def, "\"linterConfig\":\"\"", 0).is_some()
+    assert find_sub(def, "\"autocomplete\":true", 0).is_some()
+    let custom = "monokai${u}120${u}vim${u}2${u}8${u}tabs${u}smart${u}on${u}0${u}1${u}0${u}1${u}0${u}0${u}0${u}0${u}500${u}{\"a\":1}${u}0"
+    let out = editor_prefs_json(custom)
+    assert find_sub(out, "\"theme\":\"monokai\"", 0).is_some()
+    assert find_sub(out, "\"zoom\":\"120\"", 0).is_some()
+    assert find_sub(out, "\"keymap\":\"vim\"", 0).is_some()
+    assert find_sub(out, "\"indentWidth\":\"2\"", 0).is_some()
+    assert find_sub(out, "\"tabSize\":\"8\"", 0).is_some()
+    assert find_sub(out, "\"indentWith\":\"tabs\"", 0).is_some()
+    assert find_sub(out, "\"tabMode\":\"smart\"", 0).is_some()
+    assert find_sub(out, "\"highlightSelection\":\"on\"", 0).is_some()
+    assert find_sub(out, "\"enabled\":false", 0).is_some()
+    assert find_sub(out, "\"wrap\":true", 0).is_some()
+    assert find_sub(out, "\"reindent\":false", 0).is_some()
+    assert find_sub(out, "\"saveOnBlur\":true", 0).is_some()
+    assert find_sub(out, "\"noConfirm\":false", 0).is_some()
+    assert find_sub(out, "\"highlightWs\":false", 0).is_some()
+    assert find_sub(out, "\"trimWs\":false", 0).is_some()
+    assert find_sub(out, "\"syntaxCheck\":false", 0).is_some()
+    assert find_sub(out, "\"maxSyntaxSize\":\"500\"", 0).is_none()
+    assert find_sub(out, "\"maxSyntaxSize\":\"1000000\"", 0).is_some()
+    assert find_sub(out, "\"autocomplete\":false", 0).is_some()
+    let bad = "nope${u}99${u}emacs2${u}0${u}12${u}tab${u}weird${u}x${u}maybe${u}${u}${u}${u}${u}${u}${u}${u}abc${u}${u}"
+    let badOut = editor_prefs_json(bad)
+    assert find_sub(badOut, "\"theme\":\"default\"", 0).is_some()
+    assert find_sub(badOut, "\"zoom\":\"100\"", 0).is_some()
+    assert find_sub(badOut, "\"keymap\":\"windows\"", 0).is_some()
+    assert find_sub(badOut, "\"indentWidth\":\"4\"", 0).is_some()
+    assert find_sub(badOut, "\"tabSize\":\"4\"", 0).is_some()
+    assert find_sub(badOut, "\"indentWith\":\"spaces\"", 0).is_some()
+    assert find_sub(badOut, "\"tabMode\":\"indent\"", 0).is_some()
+    assert find_sub(badOut, "\"highlightSelection\":\"cursor\"", 0).is_some()
+    assert find_sub(badOut, "\"enabled\":true", 0).is_some()
+    assert find_sub(badOut, "\"maxSyntaxSize\":\"1000000\"", 0).is_some()
+    let opts = editor_opts_json()
+    assert find_sub(opts, "[\"default\",\"Predeterminado\"]", 0).is_some()
+    assert find_sub(opts, "[\"zenburn\",\"ZenBurn\"]", 0).is_some()
+    assert find_sub(opts, "[\"claude\",\"Claude\"]", 0).is_some()
+    assert find_sub(opts, "[\"50\",\"70\",\"80\",\"90\",\"100\",\"110\",\"120\",\"150\"]", 0).is_some()
+    assert find_sub(opts, "[\"windows\",\"Windows\"]", 0).is_some()
+    assert find_sub(opts, "[\"vim\",\"Vim\"]", 0).is_some()
+    assert find_sub(opts, "[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\"]", 0).is_some()
+    assert find_sub(opts, "[\"tabs\",\"Pestañas\"]", 0).is_some()
+    assert find_sub(opts, "[\"smart\",\"Inteligente\"]", 0).is_some()
+    assert find_sub(opts, "[\"cursor\",\"Cursor\"]", 0).is_some()
+}

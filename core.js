@@ -36,6 +36,8 @@
     BADGE_TEXT: 28,
     EXT_DUE: 29,
     POPUP_ORDER: 31,
+    EDITOR_PREFS: 32,
+    EDITOR_OPTS: 33,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -638,6 +640,93 @@
     return raw ? raw.split('\n') : [];
   }
 
+  // --- Editor (sección Editor estilo Tampermonkey 5.5.1) en Blood 3.0+ ---
+  var EDITOR_OPTS_FB = {
+    themes: [['default', 'Predeterminado'], ['monokai', 'Monokai'], ['solarized', 'Solarized'], ['mdn-like', 'MDN-like'], ['eclipse', 'Eclipse'], ['railscasts', 'RailsCasts'], ['zenburn', 'ZenBurn'], ['claude', 'Claude']],
+    zooms: ['50', '70', '80', '90', '100', '110', '120', '150'],
+    keymaps: [['windows', 'Windows'], ['vscode', 'VSCode'], ['sublime', 'Sublime Text'], ['emacs', 'Emacs'], ['vim', 'Vim']],
+    widths: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
+    indentWith: [['tabs', 'Pestañas'], ['spaces', 'Espacios']],
+    tabModes: [['classic', 'Clásico'], ['smart', 'Inteligente'], ['indent', 'Sangría']],
+    highlightSelection: [['cursor', 'Cursor'], ['on', 'Encendido'], ['off', 'Apagado']]
+  };
+  var EDITOR_DEFAULTS = {
+    theme: 'default', zoom: '100', keymap: 'windows', indentWidth: '4', tabSize: '4', indentWith: 'spaces',
+    tabMode: 'indent', highlightSelection: 'cursor', enabled: true, wrap: false, reindent: true, saveOnBlur: false,
+    noConfirm: true, highlightWs: true, trimWs: true, syntaxCheck: true, maxSyntaxSize: '1000000', linterConfig: '', autocomplete: true
+  };
+
+  // Listas de opciones de la sección Editor (temas, zoom, mapeos de teclas, anchos, sangría...).
+  function editorOpts() {
+    if (ex) {
+      var raw = call(OP.EDITOR_OPTS, '');
+      if (raw) {
+        try {
+          return JSON.parse(raw);
+        } catch (_) {
+          /* respaldo */
+        }
+      }
+    }
+    return JSON.parse(JSON.stringify(EDITOR_OPTS_FB));
+  }
+
+  // Normaliza las preferencias del editor (campos en orden fijo, separados por \x1f) -> objeto.
+  function editorPrefs(fields) {
+    var parts = Array.isArray(fields) ? fields : String(fields == null ? '' : fields).split('\x1f');
+    var input = parts.map(function (x) { return String(x == null ? '' : x); }).join('\x1f');
+    if (ex) {
+      var raw = call(OP.EDITOR_PREFS, input);
+      if (raw) {
+        try {
+          return JSON.parse(raw);
+        } catch (_) {
+          /* respaldo */
+        }
+      }
+    }
+    // Respaldo JS sin WASM: mismas reglas de normalizacion que Blood (OP_EDITOR_PREFS).
+    var p = input.split('\x1f');
+    function f(i) { return p[i] === undefined || p[i] === null ? '' : String(p[i]).trim(); }
+    function pick(i, list, def) {
+      var v = f(i).toLowerCase();
+      return list.indexOf(v) !== -1 ? v : def;
+    }
+    function flag(i, def) {
+      var v = f(i).toLowerCase();
+      if (v === '1' || v === 'true' || v === 'on' || v === 'yes' || v === 'si' || v === 's\u00ed') return true;
+      if (v === '0' || v === 'false' || v === 'off' || v === 'no') return false;
+      return def;
+    }
+    function intIn(i, lo, hi, def) {
+      var v = f(i);
+      if (!/^[0-9]+$/.test(v)) return def;
+      var n = parseInt(v, 10);
+      return n >= lo && n <= hi ? String(n) : def;
+    }
+    var out = {};
+    out.theme = pick(0, EDITOR_OPTS_FB.themes.map(function (x) { return x[0]; }), 'default');
+    out.zoom = pick(1, EDITOR_OPTS_FB.zooms, '100');
+    out.keymap = pick(2, EDITOR_OPTS_FB.keymaps.map(function (x) { return x[0]; }), 'windows');
+    out.indentWidth = intIn(3, 1, 11, '4');
+    out.tabSize = intIn(4, 1, 11, '4');
+    out.indentWith = pick(5, EDITOR_OPTS_FB.indentWith.map(function (x) { return x[0]; }), 'spaces');
+    out.tabMode = pick(6, EDITOR_OPTS_FB.tabModes.map(function (x) { return x[0]; }), 'indent');
+    out.highlightSelection = pick(7, EDITOR_OPTS_FB.highlightSelection.map(function (x) { return x[0]; }), 'cursor');
+    out.enabled = flag(8, true);
+    out.wrap = flag(9, false);
+    out.reindent = flag(10, true);
+    out.saveOnBlur = flag(11, false);
+    out.noConfirm = flag(12, true);
+    out.highlightWs = flag(13, true);
+    out.trimWs = flag(14, true);
+    out.syntaxCheck = flag(15, true);
+    out.maxSyntaxSize = intIn(16, 1000, 100000000, '1000000');
+    out.linterConfig = f(17).slice(0, 4000);
+    out.autocomplete = flag(18, true);
+    return out;
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -821,6 +910,8 @@
     badgeText: badgeText,
     extDue: extDue,
     popupOrder: popupOrder,
+    editorOpts: editorOpts,
+    editorPrefs: editorPrefs,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

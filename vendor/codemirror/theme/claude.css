@@ -1,0 +1,31 @@
+/* Tema «Claude» para CodeMirror 5: paleta cálida propia de ScriptDeck. */
+.cm-s-claude.CodeMirror { background: #faf9f5; color: #3d3929; }
+.cm-s-claude .CodeMirror-gutters { background: #f0eee6; border-right: 1px solid #e5e2d8; }
+.cm-s-claude .CodeMirror-linenumber { color: #8a8577; }
+.cm-s-claude .CodeMirror-cursor { border-left: 1px solid #c96442; }
+.cm-s-claude .CodeMirror-selected { background: #e8e4d9; }
+.cm-s-claude.CodeMirror-focused .CodeMirror-selected { background: #ddd7c8; }
+.cm-s-claude .CodeMirror-line::selection,
+.cm-s-claude .CodeMirror-line > span::selection,
+.cm-s-claude .CodeMirror-line > span > span::selection { background: #ddd7c8; }
+.cm-s-claude .CodeMirror-activeline-background { background: #f1efe8; }
+.cm-s-claude .cm-comment { color: #8a8577; font-style: italic; }
+.cm-s-claude .cm-keyword { color: #b8552e; }
+.cm-s-claude .cm-atom { color: #9a5b2f; }
+.cm-s-claude .cm-number { color: #a8622d; }
+.cm-s-claude .cm-def { color: #4f5d95; }
+.cm-s-claude .cm-variable { color: #3d3929; }
+.cm-s-claude .cm-variable-2 { color: #5b6b8c; }
+.cm-s-claude .cm-property { color: #6b5b95; }
+.cm-s-claude .cm-operator { color: #7a6a55; }
+.cm-s-claude .cm-string,
+.cm-s-claude .cm-string-2 { color: #4f7a4a; }
+.cm-s-claude .cm-meta { color: #8a6f3d; }
+.cm-s-claude .cm-builtin { color: #7a4f8f; }
+.cm-s-claude .cm-tag { color: #b8552e; }
+.cm-s-claude .cm-attribute { color: #6b5b95; }
+.cm-s-claude .cm-qualifier { color: #6b5b95; }
+.cm-s-claude .cm-error { color: #c0392b; background: #f6e3df; }
+.cm-s-claude .CodeMirror-matchingbracket { color: #b8552e !important; text-decoration: underline; }
+.cm-s-claude .cm-trailingspace { background: #f2c9c0; }
+.cm-s-claude .cm-matchhighlight { background: #f0e0c8; }

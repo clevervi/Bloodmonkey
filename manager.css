@@ -1359,6 +1359,52 @@ html[data-theme='dark'] .cm-wrap {
   pointer-events: none;
 }
 
+/* Editor básico (cuando «Habilitar editor mejorado» está desactivado): textarea plano. */
+.legacy-textarea.is-basic {
+  position: static;
+  left: auto;
+  top: auto;
+  width: 100%;
+  height: 500px;
+  min-height: 320px;
+  opacity: 1;
+  pointer-events: auto;
+  display: block;
+  resize: vertical;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #d0d0d0;
+  border-radius: 3px;
+  background: #fff;
+  color: #222;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.45;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+
+html[data-theme='dark'] .legacy-textarea.is-basic {
+  background: #1e1e1e;
+  color: #ddd;
+  border-color: #444;
+}
+
+/* Resaltado de espacios finales y coincidencias de selección (addons de CodeMirror). */
+.CodeMirror .cm-trailingspace {
+  background: rgba(238, 49, 49, 0.22);
+  border-bottom: 1px dotted #ee3131;
+}
+
+html[data-theme='dark'] .CodeMirror .cm-trailingspace {
+  background: rgba(238, 49, 49, 0.35);
+}
+
+.CodeMirror .cm-matchhighlight {
+  background: rgba(255, 196, 0, 0.28);
+}
+
 .editor-foot {
   display: flex;
   align-items: center;
