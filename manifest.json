@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Bloodmonkey \u2014 Userscripts nativos",
   "short_name": "Bloodmonkey",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Bloodmonkey: gestor de userscripts para Brave/Chromium con núcleo Blood (WASM), APIs GM_*/GM.*, TypeScript/SCSS, MCP y WebDAV.",
   "minimum_chrome_version": "133",
   "content_security_policy": {
@@ -28,8 +28,11 @@
   "background": {
     "service_worker": "background.js"
   },
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
   "action": {
-    "default_title": "ScriptDeck",
+    "default_title": "Bloodmonkey",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

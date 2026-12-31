@@ -185,23 +185,45 @@
     footerStatusEl.textContent = active + '/' + scripts.length + ' activos · ' + onPage + ' en esta página';
   }
 
-  function popupSiteUrl(s) {
-    const list = [].concat(s.matches || [], (s.includes || []).filter((x) => /^https?:\/\//i.test(String(x || ''))));
+  // Mismo análisis de patrones que el Studio: *://*.dominio/* → https://dominio/
+  function popupSiteFor(s) {
+    const list = [].concat(s.matches || [], s.includes || []);
     for (const raw of list) {
-      let p = String(raw || '').trim();
-      if (!p) continue;
-      if (p === '<all_urls>') return 'https://example.com/';
-      if (!/^(\*|https?):\/\//i.test(p)) continue;
-      p = p.replace(/^\*:\/\//, 'https://').replace(/\*/g, '');
+      const pattern = String(raw || '').trim();
+      if (!pattern || pattern === '<all_urls>' || pattern === '*') continue;
+      const m = /^([a-z*]+):\/\/([^/?#]*)/i.exec(pattern);
+      if (!m) continue;
+      const schemeRaw = m[1].toLowerCase();
+      if (schemeRaw !== 'http' && schemeRaw !== 'https' && schemeRaw !== '*') continue;
+      let authority = m[2].replace(/^[^@]*@/, '');
+      let port = '';
+      const pm = /:(\d+)$/.exec(authority);
+      if (pm) {
+        port = pm[1];
+        authority = authority.slice(0, authority.length - port.length - 1);
+      }
+      if (!authority || authority === '*') continue;
+      const host = authority
+        .replace(/\*/g, '')
+        .replace(/\.{2,}/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+        .toLowerCase();
+      if (!host || !/[a-z0-9\u00a1-\uffff]/.test(host)) continue;
+      const scheme = schemeRaw === 'http' ? 'http' : 'https';
       try {
-        const u = new URL(p);
+        const u = new URL(scheme + '://' + host + (port ? ':' + port : '') + '/');
         if (!/^https?:$/.test(u.protocol) || !u.hostname) continue;
-        return u.protocol + '//' + u.hostname + '/';
+        return { site: scheme + '://' + u.hostname.toLowerCase() + (u.port ? ':' + u.port : '') + '/', host: u.hostname.toLowerCase() + (u.port ? ':' + u.port : '') };
       } catch (_) {
         /* siguiente */
       }
     }
-    return '';
+    return null;
+  }
+
+  function popupSiteUrl(s) {
+    const info = popupSiteFor(s);
+    return info ? info.site : '';
   }
 
   function popupAvatar(s) {

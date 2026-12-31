@@ -78,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.7.0', 'versión del manifest = 2.7.0');
+check(manifest.version === '2.8.0', 'versión del manifest = 2.8.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -394,6 +394,14 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   check(contains(bg, 'newScriptTemplate') && contains(manager, 'prefTemplate') && contains(manager, 'defaultTemplate'), 'plantilla personalizable para nuevos userscripts');
   check(contains(manager, 'siteListFor') && contains(manager, 'renderSitesStrip') && contains(manager, 'site-fav') && contains(read('manager.css'), '.site-fav'), 'columna Sitios estilo Tampermonkey: favicon-enlace por dominio asociado, globo para <all_urls> y +N si hay más de 8');
   check(contains(manager, 'siteListFor(s, 8)') && contains(manager, 'site-fav-more') && contains(manager, 'Se ejecuta en cualquier sitio web'), 'detalles de la columna Sitios (máx. 8 + contador, tooltip de patrón y caso wildcard)');
+  check(contains(manager, 'parseSitePattern') && contains(manager, '.replace(/^\\.+|\\.+$/g, \'\')') && contains(popup, 'popupSiteFor'), 'patrones con subdominio comodín (*://*.dominio/*) se normalizan a https://dominio/ (favicon y enlace válidos)');
+  check(fs.existsSync(path.join(ROOT, 'managed_schema.json')) && manifest.storage && manifest.storage.managed_schema === 'managed_schema.json', 'esquema de política gestionada managed_schema.json declarado en el manifest');
+  const schema = JSON.parse(read('managed_schema.json'));
+  check(schema.properties && schema.properties.settings && schema.properties.forceScripts && schema.properties.blockedHosts && schema.properties.disableScriptEditing && schema.properties.disableScriptDelete, 'managed_schema.json: ajustes forzados, scripts forzados, dominios bloqueados y bloqueos de edición/borrado');
+  check(contains(bg, 'applyManagedPolicy') && contains(bg, 'normalizeManagedPolicy') && contains(bg, 'filterMatchesByPolicy') && contains(bg, 'chrome.storage.managed') && contains(bg, 'isHostBlocked'), 'background.js: política gestionada (chrome.storage.managed) con ajustes/scripts forzados y lista negra de dominios');
+  check(contains(bg, 'Script gestionado por política') && contains(bg, 'disableScriptEditing') && contains(bg, 'disableScriptDelete'), 'background.js: protege scripts gestionados y bloqueos de edición/borrado');
+  check(contains(manager, 'managedBanner') && contains(manager, 'renderManagedBanner') && contains(manager, 'applyManagedSettingLocks') && contains(manager, 'chip managed'), 'manager.js: banner de política gestionada, bloqueo de ajustes y chip «gestionado»');
+  check(contains(bg, 'SD_GM_WRITE') && contains(bg, 'world: \'MAIN\'') && contains(manager, 'gmWrite') && contains(manager, 'gm-save-btn') && contains(manager, 'gm-del-btn') && contains(manager, 'gm-add-btn'), 'editor/borrado de almacenamiento GM desde el Studio (SD_GM_WRITE escribe en la pestaña abierta del sitio)');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
   check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "[data-theme='light']"), 'manager.js/css: tema claro/oscuro conmutables');
   check(contains(read('vendor/acorn.js'), 'acorn') && fs.statSync(path.join(ROOT, 'vendor/acorn.js')).size > 50000, 'vendor/acorn.js presente (parser JS, MIT)');

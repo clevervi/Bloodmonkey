@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.7
+# Bloodmonkey 2.8
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,14 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.8: iconos corregidos, editor de almacenamiento GM y despliegue gestionado
+
+- **Iconos de sitio corregidos (patrones con subdominio comodín)**: los patrones habituales tipo `*://*.twitch.tv/*` o `https://*.youtube.com/watch*` se normalizan a `https://twitch.tv/` / `https://youtube.com/` (antes se generaba `https://.twitch.tv/`, un enlace y un `pageUrl` de favicon inválidos, así que el icono y el enlace de la mayoría de scripts reales fallaban). Afecta al avatar, a la tira *Sitios* y al popup; los patrones `file://`/no web ya no muestran el globo. El título del botón de la extensión también es ya «Bloodmonkey».
+- **Editor/borrado de almacenamiento GM en el Studio** (*Ajustes del script → Almacenamiento GM*): además de ver la instantánea sincronizada, ahora puedes editar valores (en JSON), añadir claves nuevas y borrar claves. `SD_GM_WRITE` escribe en el `localStorage` real de una pestaña abierta del sitio (mundo MAIN vía `chrome.scripting.executeScript`), actualiza la instantánea del SW y avisa si no hay ninguna pestaña abierta de ese origen. Recarga la página para que el script lea los cambios.
+- **Despliegue gestionado (`chrome.storage.managed`)**: nuevo `managed_schema.json` (declarado en el manifest) y `docs/MANAGED_POLICY.md`. Políticas: `settings` (ajustes forzados y bloqueados en el Studio), `forceScripts` (userscripts forzados con chip *gestionado*, no editables/desactivables/eliminables, que se instalan y actualizan solos y se retiran al salir de la política), `blockedHosts` (lista negra de dominios: ningún userscript se ejecuta en ellos; en scripts mixtos solo se registran los dominios permitidos), `disableScriptEditing` y `disableScriptDelete`. El Studio muestra un banner con la política activa.
+- **Arreglo del refresco del Studio**: cualquier cambio en `chrome.storage.local` refresca el Studio con debounce (antes solo `scripts`/`gmValues`, lo que dejaba la papelera desactualizada al borrar) y `refreshState` vuelve a aplicar el layout (el editor vuelve a su estado vacío al eliminar el script seleccionado).
+- Pruebas: `validate.mjs` 332 comprobaciones; E2E 2.7 ampliado 39/39 (iconos comodín, editor GM); E2E 2.8 política gestionada 35/35; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25) y WebDAV (13).
 
 ## Bloodmonkey 2.7: iconos de sitio, etiquetas, almacenamiento GM y plantilla
 

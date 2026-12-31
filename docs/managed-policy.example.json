@@ -1,0 +1,17 @@
+{
+  "settings": {
+    "autoReload": false,
+    "updateIntervalHours": 24
+  },
+  "forceScripts": [
+    {
+      "source": "// ==UserScript==\n// @name         Aviso corporativo\n// @namespace    empresa\n// @version      1.0.0\n// @match        https://intranet.empresa.example/*\n// @grant        none\n// ==/UserScript==\nconsole.log('política corporativa');\n",
+      "enabled": true
+    }
+  ],
+  "blockedHosts": [
+    "banco.empresa.example",
+    "*.banca-privada.example"
+  ],
+  "disableScriptDelete": true
+}

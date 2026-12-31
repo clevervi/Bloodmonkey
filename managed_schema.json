@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "properties": {
+    "settings": {
+      "type": "object",
+      "description": "Ajustes forzados por el administrador (se aplican por encima de los del usuario y quedan bloqueados en el Studio).",
+      "properties": {
+        "autoReload": { "type": "boolean" },
+        "urlDetection": { "type": "boolean" },
+        "checkUpdatesOnStart": { "type": "boolean" },
+        "updateIntervalHours": { "type": "integer", "minimum": 1, "maximum": 168 },
+        "trashMode": { "type": "string", "enum": ["trash", "permanent"] }
+      }
+    },
+    "forceScripts": {
+      "type": "array",
+      "description": "Userscripts forzados por el administrador: se instalan o actualizan solos y no se pueden editar, desactivar ni eliminar desde el Studio.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "string", "description": "Código completo del userscript, incluida su cabecera ==UserScript==." },
+          "enabled": { "type": "boolean", "description": "Si es false se instala desactivado (por defecto true)." }
+        },
+        "required": ["source"]
+      }
+    },
+    "blockedHosts": {
+      "type": "array",
+      "description": "Dominios (y sus subdominios) donde no se ejecuta ningún userscript, p. ej. [\"banco.ejemplo.com\", \"intranet.local\"].",
+      "items": { "type": "string" }
+    },
+    "disableScriptEditing": {
+      "type": "boolean",
+      "description": "Impide editar o sobrescribir usuarioscripts ya instalados desde el Studio."
+    },
+    "disableScriptDelete": {
+      "type": "boolean",
+      "description": "Impide eliminar usuarioscripts (incluida la papelera) desde el Studio."
+    }
+  }
+}

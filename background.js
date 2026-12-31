@@ -18,6 +18,7 @@ const STORE_UPDATES = 'updates';
 const STORE_STATS = 'stats';
 const STORE_MCP_STATUS = 'mcpStatus';
 const STORE_GM_VALUES = 'gmValues';
+const STORE_MANAGED = 'managedState';
 const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
 const DEFAULT_ICON = 'icons/icon128.png';
 const DEFAULT_SETTINGS = {
@@ -325,6 +326,225 @@ async function saveSettings(patch) {
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
   setupUpdateAlarm(next).catch(() => {});
   return next;
+}
+
+// ---------------------------------------------------------------------------
+// Despliegue gestionado (chrome.storage.managed): ajustes forzados, scripts
+// forzados y lista negra de dominios (blockedHosts).
+// ---------------------------------------------------------------------------
+let managedPolicy = {
+  active: false,
+  settings: {},
+  forceScripts: 0,
+  blockedHosts: [],
+  disableScriptEditing: false,
+  disableScriptDelete: false,
+  appliedAt: 0,
+  errors: []
+};
+
+async function readManagedRaw() {
+  try {
+    if (!chrome.storage || !chrome.storage.managed || typeof chrome.storage.managed.get !== 'function') return {};
+    const raw = await chrome.storage.managed.get(null);
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function normalizeManagedPolicy(raw) {
+  const out = { active: false, settings: {}, forceScripts: [], blockedHosts: [], disableScriptEditing: false, disableScriptDelete: false };
+  if (!raw || typeof raw !== 'object') return out;
+  const keys = ['settings', 'forceScripts', 'blockedHosts', 'disableScriptEditing', 'disableScriptDelete'];
+  out.active = keys.some((k) => raw[k] !== undefined && raw[k] !== null);
+  if (raw.settings && typeof raw.settings === 'object') {
+    const s = raw.settings;
+    if (typeof s.autoReload === 'boolean') out.settings.autoReload = s.autoReload;
+    if (typeof s.urlDetection === 'boolean') out.settings.urlDetection = s.urlDetection;
+    if (typeof s.checkUpdatesOnStart === 'boolean') out.settings.checkUpdatesOnStart = s.checkUpdatesOnStart;
+    if (Number.isFinite(Number(s.updateIntervalHours))) out.settings.updateIntervalHours = Math.min(168, Math.max(1, Math.round(Number(s.updateIntervalHours))));
+    if (s.trashMode === 'trash' || s.trashMode === 'permanent') out.settings.trashMode = s.trashMode;
+  }
+  if (Array.isArray(raw.forceScripts)) {
+    for (const item of raw.forceScripts) {
+      const src = typeof item === 'string' ? item : item && typeof item.source === 'string' ? item.source : '';
+      if (src && src.trim()) out.forceScripts.push({ source: src, enabled: !(item && typeof item === 'object' && item.enabled === false) });
+    }
+  }
+  if (Array.isArray(raw.blockedHosts)) {
+    out.blockedHosts = uniqueStrings(
+      raw.blockedHosts
+        .map((h) =>
+          String(h || '')
+            .trim()
+            .toLowerCase()
+            .replace(/^[a-z*]+:\/\//, '')
+            .replace(/\/.*$/, '')
+            .replace(/^[^@]*@/, '')
+            .replace(/:\d+$/, '')
+            .replace(/^\*\./, '')
+            .replace(/^\.+|\.+$/g, '')
+        )
+        .filter(Boolean)
+    );
+  }
+  out.disableScriptEditing = raw.disableScriptEditing === true;
+  out.disableScriptDelete = raw.disableScriptDelete === true;
+  return out;
+}
+
+function managedPatternHost(pattern) {
+  const p = String(pattern || '').trim();
+  if (!p || p === '<all_urls>') return '';
+  const m = /^[a-z*]+:\/\/([^/?#]*)/i.exec(p);
+  if (!m) return '';
+  let a = m[1].replace(/^[^@]*@/, '').replace(/:\d+$/, '');
+  if (!a || a === '*') return '';
+  a = a.replace(/\*/g, '').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').toLowerCase();
+  return /[a-z0-9]/.test(a) ? a : '';
+}
+
+function isHostBlocked(host) {
+  const h = String(host || '').toLowerCase();
+  if (!h || !managedPolicy.blockedHosts || !managedPolicy.blockedHosts.length) return false;
+  return managedPolicy.blockedHosts.some((b) => h === b || h.endsWith('.' + b));
+}
+
+function filterMatchesByPolicy(matches) {
+  const list = Array.isArray(matches) ? matches : [];
+  if (!managedPolicy.active || !managedPolicy.blockedHosts.length) return list;
+  return list.filter((p) => {
+    const h = managedPatternHost(p);
+    return !h || !isHostBlocked(h);
+  });
+}
+
+async function applyManagedPolicy(raw, options) {
+  const opts = options || {};
+  const policy = normalizeManagedPolicy(raw);
+  const errors = [];
+  managedPolicy = {
+    active: policy.active,
+    settings: policy.settings,
+    forceScripts: policy.forceScripts.length,
+    blockedHosts: policy.blockedHosts,
+    disableScriptEditing: policy.disableScriptEditing,
+    disableScriptDelete: policy.disableScriptDelete,
+    appliedAt: Date.now(),
+    errors
+  };
+  const forceList = policy.forceScripts;
+  let changed = false;
+  if (policy.active) {
+    if (Object.keys(policy.settings).length) {
+      try {
+        const cur = await getSettings();
+        let diff = false;
+        for (const k of Object.keys(policy.settings)) {
+          if (cur[k] !== policy.settings[k]) diff = true;
+        }
+        if (diff) {
+          const next = await saveSettings(policy.settings);
+          setupUpdateAlarm(next).catch(() => {});
+          changed = true;
+        }
+      } catch (e) {
+        errors.push('settings: ' + errText(e));
+      }
+    }
+    try {
+      if (!opts.skipScripts) {
+        await ScriptDeckCore.ready;
+        const scripts = await getScriptsMap();
+        const keepKeys = [];
+        for (const item of forceList) {
+          let meta = null;
+          try {
+            meta = ScriptDeckCore.parseMeta(item.source);
+          } catch (_) {
+            meta = null;
+          }
+          if (!meta || !meta.ok) {
+            errors.push('forceScripts: cabecera de usuarioscript inválida');
+            continue;
+          }
+          const key = (meta.namespace || '') + '::' + meta.name;
+          keepKeys.push(key);
+          let existing = null;
+          for (const s of Object.values(scripts)) {
+            if (s.managed && s.managedKey === key) {
+              existing = s;
+              break;
+            }
+          }
+          if (existing && existing.source === item.source && !!existing.enabled === !!item.enabled) continue;
+          let res;
+          try {
+            res = await saveScript({
+              id: existing ? existing.id : 'managed-new',
+              source: item.source,
+              language: 'auto',
+              fileName: existing ? existing.fileName || '' : '',
+              enabled: item.enabled,
+              fromUpdate: true,
+              fromManaged: true
+            });
+          } catch (e) {
+            res = { ok: false, errors: [errText(e)] };
+          }
+          if (!res || !res.ok) {
+            errors.push('forceScripts ' + meta.name + ': ' + ((res && res.errors && res.errors[0]) || 'error'));
+            continue;
+          }
+          const map = await getScriptsMap();
+          const rec = map[res.id];
+          if (rec) {
+            rec.managed = true;
+            rec.managedKey = key;
+            if (existing && Array.isArray(existing.userTags)) rec.userTags = existing.userTags;
+            map[res.id] = rec;
+            await setScriptsMap(map);
+            changed = true;
+          }
+        }
+        const map2 = await getScriptsMap();
+        for (const s of Object.values(map2)) {
+          if (s.managed && keepKeys.indexOf(s.managedKey || '') === -1) {
+            await deleteScript(s.id, true, { internal: true });
+            changed = true;
+          }
+        }
+      }
+    } catch (e) {
+      errors.push('forceScripts: ' + errText(e));
+    }
+  }
+  managedPolicy.errors = errors;
+  try {
+    await chrome.storage.local.set({
+      [STORE_MANAGED]: {
+        active: managedPolicy.active,
+        settings: managedPolicy.settings,
+        forceScripts: managedPolicy.forceScripts,
+        blockedHosts: managedPolicy.blockedHosts,
+        disableScriptEditing: managedPolicy.disableScriptEditing,
+        disableScriptDelete: managedPolicy.disableScriptDelete,
+        appliedAt: managedPolicy.appliedAt,
+        errors: errors.slice()
+      }
+    });
+  } catch (_) {
+    /* noop */
+  }
+  if (changed || opts.forceSync !== false) {
+    try {
+      await syncAll();
+    } catch (_) {
+      /* noop */
+    }
+  }
+  return managedPolicy;
 }
 
 // ---------------------------------------------------------------------------
@@ -676,7 +896,9 @@ function summarize(s) {
     enabled: !!s.enabled,
     installedAt: s.installedAt || 0,
     updatedAt: s.updatedAt || 0,
-    warnings: s.warnings || []
+    warnings: s.warnings || [],
+    managed: !!s.managed,
+    managedKey: s.managedKey || ''
   };
 }
 
@@ -687,8 +909,11 @@ async function updateBadge(tabId, url) {
   try {
     const scripts = Object.values(await getScriptsMap());
     let count = 0;
-    for (const s of scripts) {
-      if (s.enabled && matchesAny(s, url)) count++;
+    const blockedHost = isHostBlocked(hostOf(url));
+    if (!blockedHost) {
+      for (const s of scripts) {
+        if (s.enabled && matchesAny(s, url)) count++;
+      }
     }
     await chrome.action.setBadgeText({ tabId, text: count ? String(count) : '' });
     if (count) await chrome.action.setBadgeBackgroundColor({ tabId, color: '#7c3aed' });
@@ -842,7 +1067,9 @@ async function doSyncAll() {
     /* noop */
   }
 
-  const effective = enabled.map((s) => Object.assign({}, s, { world: effectiveWorld(s), runAt: effectiveRunAt(s) }));
+  const effective = enabled.map((s) =>
+    Object.assign({}, s, { world: effectiveWorld(s), runAt: effectiveRunAt(s), matches: filterMatchesByPolicy(s.matches) })
+  );
   if (us) {
     try {
       await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
@@ -852,16 +1079,18 @@ async function doSyncAll() {
     let plan = [];
     try {
       plan = ScriptDeckCore.plan(
-        effective.map((s) => ({
-          id: s.id,
-          world: s.kind === 'style' ? 'USER_SCRIPT' : s.world,
-          runAt: s.runAt,
-          matches: s.matches,
-          excludeMatches: s.excludeMatches,
-          noframes: s.noframes,
-          allFrames: s.allFrames,
-          enabled: true
-        })),
+        effective
+          .filter((s) => (s.matches || []).length > 0)
+          .map((s) => ({
+            id: s.id,
+            world: s.kind === 'style' ? 'USER_SCRIPT' : s.world,
+            runAt: s.runAt,
+            matches: s.matches,
+            excludeMatches: s.excludeMatches,
+            noframes: s.noframes,
+            allFrames: s.allFrames,
+            enabled: true
+          })),
         null
       ) || [];
     } catch (e) {
@@ -1116,6 +1345,12 @@ async function saveScript(payload) {
       }
     }
   }
+  if (existing && existing.managed && !payload.fromManaged) {
+    return { ok: false, errors: ['Script gestionado por política: no se puede editar ni sobrescribir.'], warnings };
+  }
+  if (existing && managedPolicy.active && managedPolicy.disableScriptEditing && !payload.fromUpdate && !payload.fromManaged) {
+    return { ok: false, errors: ['La política gestionada impide editar scripts.'], warnings };
+  }
   const id = existing ? existing.id : newScriptId(scripts, meta.name);
   const now = Date.now();
   const runIn = Array.isArray(meta.runIn) ? meta.runIn : [];
@@ -1207,9 +1442,12 @@ async function saveScript(payload) {
   };
 }
 
-async function deleteScript(id, permanent) {
+async function deleteScript(id, permanent, opts) {
   const scripts = await getScriptsMap();
   if (!scripts[id]) return { ok: true, deleted: false };
+  const internal = !!(opts && opts.internal);
+  if (scripts[id].managed && !internal) return { ok: false, error: 'Script gestionado por política: no se puede eliminar.' };
+  if (managedPolicy.active && managedPolicy.disableScriptDelete && !internal) return { ok: false, error: 'La política gestionada impide eliminar scripts.' };
   const settings = await getSettings();
   const record = scripts[id];
   delete scripts[id];
@@ -1267,6 +1505,7 @@ async function reloadTabsForScript(script) {
 async function toggleScript(id, enabled) {
   const scripts = await getScriptsMap();
   if (!scripts[id]) return { ok: false, error: 'script desconocido' };
+  if (scripts[id].managed) return { ok: false, error: 'Script gestionado por política: su estado lo define el administrador.' };
   scripts[id].enabled = !!enabled;
   scripts[id].updatedAt = Date.now();
   await setScriptsMap(scripts);
@@ -1299,6 +1538,9 @@ async function updateScriptSettings(id, patch) {
   const scripts = await getScriptsMap();
   const s = scripts[id];
   if (!s) return { ok: false, error: 'script desconocido' };
+  if (s.managed && patch && (patch.runAtOverride !== undefined || patch.worldMode !== undefined || patch.checkUpdates !== undefined)) {
+    return { ok: false, error: 'Script gestionado por política: esas opciones las define el administrador.' };
+  }
   if (patch && typeof patch === 'object') {
     if (patch.runAtOverride !== undefined) {
       const v = String(patch.runAtOverride || 'auto');
@@ -1558,6 +1800,9 @@ async function importAll(data) {
     await saveSettings(copy);
   }
   if (data.connectGrants && typeof data.connectGrants === 'object') await setConnectGrants(data.connectGrants);
+  if (managedPolicy.active && managedPolicy.settings && Object.keys(managedPolicy.settings).length) {
+    await saveSettings(managedPolicy.settings);
+  }
   if (data.gmValues && typeof data.gmValues === 'object') {
     const cur = await getGmValues();
     for (const sid of Object.keys(data.gmValues)) {
@@ -2366,6 +2611,7 @@ const HANDLERS = {
       apiAvailable: userScriptsApi() !== null,
       connectGrants,
       gmValues,
+      managed: managedPolicy,
       mcp: { connected: !!mcpStatus.connected, port: mcpStatus.port || 0, lastError: mcpStatus.lastError || '', configured: !!settings.mcpCode },
       runtime: {
         apiAvailable: !!runtime.apiAvailable,
@@ -2417,7 +2663,11 @@ const HANDLERS = {
   },
 
   SD_SAVE_SETTINGS: async (msg) => {
-    const settings = await saveSettings(msg.settings || {});
+    const patch = Object.assign({}, msg.settings || {});
+    if (managedPolicy.active) {
+      for (const k of Object.keys(managedPolicy.settings)) delete patch[k];
+    }
+    const settings = await saveSettings(patch);
     return { ok: true, settings };
   },
 
@@ -2451,12 +2701,14 @@ const HANDLERS = {
   },
 
   SD_DELETE_TRASH: async (msg) => {
+    if (managedPolicy.active && managedPolicy.disableScriptDelete) return { ok: false, error: 'La política gestionada impide eliminar scripts.' };
     const trash = await getTrash();
     await setTrash(trash.filter((t) => t.id !== msg.id));
     return { ok: true };
   },
 
   SD_EMPTY_TRASH: async () => {
+    if (managedPolicy.active && managedPolicy.disableScriptDelete) return { ok: false, error: 'La política gestionada impide eliminar scripts.' };
     await setTrash([]);
     return { ok: true };
   },
@@ -2514,6 +2766,75 @@ const HANDLERS = {
       await setGmValues(all);
       return { ok: true };
     });
+  },
+
+  SD_GM_WRITE: async (msg) => {
+    const sid = String(msg.id || '');
+    const origin = String(msg.origin || '');
+    const key = String(msg.key || '');
+    const remove = !!msg.remove;
+    if (!sid || !origin || !key) return { ok: false, error: 'Faltan datos (script, origen o clave)' };
+    if (!/^https?:\/\/[^/]+$/i.test(origin)) return { ok: false, error: 'Origen no válido' };
+    const scripts = await getScriptsMap();
+    if (!scripts[sid]) return { ok: false, error: 'script desconocido' };
+    let raw = null;
+    if (!remove) {
+      if (msg.value === undefined) return { ok: false, error: 'Falta el valor' };
+      try {
+        const json = JSON.stringify(msg.value);
+        raw = json === undefined ? 'null' : json;
+      } catch (_) {
+        return { ok: false, error: 'Valor no serializable' };
+      }
+      if (raw.length > 200000) return { ok: false, error: 'valor demasiado grande' };
+    }
+    // Buscar una pestaña abierta del origen para escribir en su localStorage real
+    let tabId = null;
+    try {
+      const tabs = await chrome.tabs.query({});
+      const cands = (tabs || []).filter((t) => {
+        if (!t.id || typeof t.url !== 'string') return false;
+        if (t.url === origin) return true;
+        return /^[/?#]/.test(t.url.slice(origin.length)) && t.url.indexOf(origin) === 0;
+      });
+      const chosen = cands.find((t) => t.active) || cands[0];
+      if (chosen) tabId = chosen.id;
+    } catch (_) {
+      /* noop */
+    }
+    if (tabId === null) {
+      return { ok: false, error: 'Abre una pestaña de ' + origin + ' para editar su almacenamiento GM' };
+    }
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        world: 'MAIN',
+        func: (storageKey, valueRaw) => {
+          try {
+            if (valueRaw === null) localStorage.removeItem(storageKey);
+            else localStorage.setItem(storageKey, valueRaw);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+        args: ['__scriptdeck_gm__:' + sid + ':' + key, remove ? null : raw]
+      });
+    } catch (e) {
+      return { ok: false, error: 'No se pudo escribir en la pestaña: ' + errText(e) };
+    }
+    await queueGmSync(async () => {
+      const all = await getGmValues();
+      all[sid] = all[sid] || {};
+      all[sid][origin] = all[sid][origin] && typeof all[sid][origin] === 'object' ? all[sid][origin] : {};
+      if (remove) delete all[sid][origin][key];
+      else all[sid][origin][key] = msg.value;
+      if (!Object.keys(all[sid][origin]).length) delete all[sid][origin];
+      if (!Object.keys(all[sid]).length) delete all[sid];
+      await setGmValues(all);
+    });
+    const fresh = (await getGmValues())[sid] || {};
+    return { ok: true, id: sid, origin, key, removed: remove, values: fresh[origin] || {} };
   },
 
   SD_MSG_REGISTER: async (msg, sender) => {
@@ -2686,13 +3007,32 @@ chrome.runtime.onStartup.addListener(() => {
     .catch(() => {});
 });
 
-// Al despertar el service worker, re-sincronizar (idempotente).
-syncAll().catch((e) => console.error('[Bloodmonkey] sync inicial', e));
-getSettings()
-  .then((st) => {
-    setupUpdateAlarm(st).catch(() => {});
-    if (st.mcpCode && !mcpSocket) {
-      connectMcp(st.mcpCode).catch(() => {});
-    }
-  })
-  .catch(() => {});
+// Al despertar el service worker: aplicar la política gestionada (si existe) y re-sincronizar.
+(async () => {
+  try {
+    await applyManagedPolicy(await readManagedRaw(), { forceSync: false });
+  } catch (e) {
+    console.error('[Bloodmonkey] política gestionada', e);
+  }
+  syncAll().catch((e) => console.error('[Bloodmonkey] sync inicial', e));
+  getSettings()
+    .then((st) => {
+      setupUpdateAlarm(st).catch(() => {});
+      if (st.mcpCode && !mcpSocket) {
+        connectMcp(st.mcpCode).catch(() => {});
+      }
+    })
+    .catch(() => {});
+})();
+
+// Cambios en la política gestionada en caliente (si el navegador los notifica).
+try {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'managed') return;
+    readManagedRaw()
+      .then((raw) => applyManagedPolicy(raw))
+      .catch((e) => console.error('[Bloodmonkey] managed onChanged', e));
+  });
+} catch (_) {
+  /* noop */
+}

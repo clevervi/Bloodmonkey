@@ -136,6 +136,7 @@ body {
   const mcpConnectBtn = $('mcpConnect');
   const mcpDisconnectBtn = $('mcpDisconnect');
   const mcpStatusEl = $('mcpStatus');
+  const managedBannerEl = $('managedBanner');
   const webdavUrlInput = $('webdavUrl');
   const webdavUserInput = $('webdavUser');
   const webdavPassInput = $('webdavPass');
@@ -180,6 +181,7 @@ body {
   let connectGrants = {};
   let gmValues = {};
   let mcp = { connected: false, port: 0, lastError: '', configured: false };
+  let managed = { active: false, settings: {}, forceScripts: 0, blockedHosts: [], disableScriptEditing: false, disableScriptDelete: false, errors: [] };
   let runtimeErrors = {};
   let extensionVersion = '';
   let selectedId = null;
@@ -611,6 +613,51 @@ body {
     return settings.newScriptTemplate && String(settings.newScriptTemplate).trim() ? String(settings.newScriptTemplate) : JS_TEMPLATE;
   }
 
+  // Analiza un patrón @match/@include y devuelve { wildcard } o { site, host, hostname, pattern }.
+  // Importante: patrones con subdominio comodín como *://*.twitch.tv/* deben producir
+  // https://twitch.tv/ (no https://.twitch.tv/, que rompía el favicon y el enlace).
+  function parseSitePattern(raw) {
+    const pattern = String(raw || '').trim();
+    if (!pattern) return null;
+    if (pattern === '<all_urls>' || pattern === '*') return { wildcard: true, pattern };
+    const m = /^([a-z*]+):\/\/([^/?#]*)/i.exec(pattern);
+    if (!m) return null;
+    const schemeRaw = m[1].toLowerCase();
+    if (schemeRaw !== 'http' && schemeRaw !== 'https' && schemeRaw !== '*') return null;
+    let authority = m[2] || '';
+    authority = authority.replace(/^[^@]*@/, '');
+    let port = '';
+    const pm = /:(\d+)$/.exec(authority);
+    if (pm) {
+      port = pm[1];
+      authority = authority.slice(0, authority.length - port.length - 1);
+    }
+    if (!authority || authority === '*') return { wildcard: true, pattern };
+    const host = authority
+      .replace(/\*/g, '')
+      .replace(/\.{2,}/g, '.')
+      .replace(/^\.+|\.+$/g, '')
+      .toLowerCase();
+    if (!host) return { wildcard: true, pattern };
+    const scheme = schemeRaw === 'http' ? 'http' : 'https';
+    const site = scheme + '://' + host + (port ? ':' + port : '') + '/';
+    try {
+      const u = new URL(site);
+      if (!/^https?:$/.test(u.protocol) || !u.hostname) return null;
+      const cleanHost = u.hostname.toLowerCase();
+      if (!/[a-z0-9\u00a1-\uffff]/.test(cleanHost)) return { wildcard: true, pattern };
+      return {
+        wildcard: false,
+        pattern,
+        site,
+        host: cleanHost + (u.port ? ':' + u.port : ''),
+        hostname: cleanHost
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   // Lista de sitios asociados al script (@match / @include), deduplicados por dominio.
   // Igual que Tampermonkey: muestra un favicon por sitio (con enlace para abrirlo) y un globo si aplica a toda la web.
   function siteListFor(s, max) {
@@ -619,43 +666,18 @@ body {
     let wildcard = false;
     const rawList = [].concat((s && s.matches) || [], (s && s.includes) || []);
     for (const raw of rawList) {
-      const p = String(raw || '').trim();
-      if (!p) continue;
-      if (p === '<all_urls>' || /^\*:\/\/\*\/\*$/.test(p) || /^https?:\/\/\*\/\*$/.test(p)) {
+      const info = parseSitePattern(raw);
+      if (!info) continue;
+      if (info.wildcard) {
         wildcard = true;
         continue;
       }
-      if (!/^(\*|https?):\/\//i.test(p)) continue;
-      const cleaned = p.replace(/^\*:\/\//, 'https://').replace(/\*/g, '');
-      let u;
-      try {
-        u = new URL(cleaned);
-      } catch (_) {
-        continue;
-      }
-      if (!/^https?:$/.test(u.protocol) || !u.hostname) continue;
-      const host = u.hostname.toLowerCase();
-      if (seen.has(host)) continue;
-      seen.add(host);
-      const site = u.protocol + '//' + host + '/';
-      out.push({ host, site, pattern: p, favicon: faviconUrl(site, 16) });
-      if (max && out.length >= max) break;
+      if (seen.has(info.host)) continue;
+      seen.add(info.host);
+      if (max && out.length >= max) continue;
+      out.push({ host: info.host, hostname: info.hostname, site: info.site, pattern: info.pattern, favicon: faviconUrl(info.site, 16) });
     }
-    const total = (() => {
-      const hosts = new Set();
-      for (const raw of rawList) {
-        const p = String(raw || '').trim();
-        if (!p || p === '<all_urls>' || !/^(\*|https?):\/\//i.test(p)) continue;
-        try {
-          const u = new URL(p.replace(/^\*:\/\//, 'https://').replace(/\*/g, ''));
-          if (/^https?:$/.test(u.protocol) && u.hostname) hosts.add(u.hostname.toLowerCase());
-        } catch (_) {
-          /* noop */
-        }
-      }
-      return hosts.size;
-    })();
-    return { sites: out, wildcard, total };
+    return { sites: out, wildcard, total: seen.size };
   }
 
   // URL del sitio asociado al script (primer @match/@include http(s) con host real).
@@ -887,6 +909,7 @@ body {
       if (updIds.has(s.id)) top.append(Object.assign(document.createElement('span'), { className: 'chip ok', textContent: 'actualización v' + updIds.get(s.id).version }));
       if (s.localModified) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: 'modificado local', title: 'Editado tras instalarlo desde URL' }));
       if (s.antifeatures && s.antifeatures.length) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: '@antifeature' }));
+      if (s.managed) top.append(Object.assign(document.createElement('span'), { className: 'chip managed', textContent: 'gestionado', title: 'Instalado por la política gestionada del navegador' }));
       const tags = Array.isArray(s.tags) ? s.tags : [];
       tags.slice(0, 4).forEach((tg) => top.append(Object.assign(document.createElement('span'), { className: 'chip tag', textContent: '#' + tg })));
       if (tags.length > 4) top.append(Object.assign(document.createElement('span'), { className: 'chip', textContent: '+' + (tags.length - 4) }));
@@ -935,9 +958,11 @@ body {
       actions.className = 'script-item-actions';
       actions.append(
         actionBtn('Editar', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', '', () => selectScript(s.id)),
-        actionBtn('Exportar', '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>', '', () => exportScriptById(s.id)),
-        actionBtn('Eliminar', '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', 'danger', () => deleteScriptById(s.id))
+        actionBtn('Exportar', '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>', '', () => exportScriptById(s.id))
       );
+      if (!s.managed && !(managed.active && managed.disableScriptDelete)) {
+        actions.append(actionBtn('Eliminar', '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', 'danger', () => deleteScriptById(s.id)));
+      }
 
       li.append(label, iconFor(s), main, actions);
       li.addEventListener('click', () => selectScript(s.id));
@@ -1294,6 +1319,38 @@ body {
     scriptInfoEl.hidden = false;
   }
 
+  function parseGmInput(text) {
+    const raw = String(text == null ? '' : text).trim();
+    if (!raw) return { ok: true, value: '' };
+    try {
+      return { ok: true, value: JSON.parse(raw) };
+    } catch (_) {
+      return { ok: false };
+    }
+  }
+
+  async function gmWrite(origin, key, value, remove) {
+    if (!draft || !draft.id) return null;
+    const res = await send({
+      type: 'SD_GM_WRITE',
+      id: draft.id,
+      origin,
+      key,
+      value: remove ? undefined : value,
+      remove: !!remove
+    });
+    if (res && res.ok) {
+      gmValues[draft.id] = gmValues[draft.id] || {};
+      if (res.values && Object.keys(res.values).length) gmValues[draft.id][origin] = res.values;
+      else delete gmValues[draft.id][origin];
+      renderGmStorage();
+      toast(remove ? 'Clave GM eliminada' : 'Clave GM guardada (recarga la página del sitio para que el script la lea)', 'ok');
+    } else {
+      toast((res && res.error) || 'No se pudo guardar en el almacenamiento GM', 'error');
+    }
+    return res;
+  }
+
   function renderGmStorage() {
     if (!gmStorageEl) return;
     gmStorageEl.textContent = '';
@@ -1305,28 +1362,35 @@ body {
     const data = draft && draft.id && gmValues[draft.id] ? gmValues[draft.id] : {};
     const origins = Object.keys(data);
     if (!origins.length) {
-      info.textContent = 'Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página (instantánea de solo lectura; se incluye en Exportar/WebDAV).';
+      info.textContent =
+        'Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página; también se incluyen en Exportar/WebDAV. Para editar o borrar una clave hace falta tener abierta una pestaña del sitio del script.';
       gmStorageEl.append(info);
       return;
     }
-    info.textContent = 'Instantánea de solo lectura de GM_setValue por origen (se sincroniza al ejecutarse el script).';
+    info.textContent =
+      'Instantánea sincronizada al ejecutarse el script. Los valores se editan en JSON ("texto", 42, true, {"a":1}). Al guardar o borrar se escribe en una pestaña abierta del sitio; recarga la página para que el script lo lea.';
     gmStorageEl.append(info);
     for (const origin of origins) {
       const vals = data[origin] && typeof data[origin] === 'object' ? data[origin] : {};
       const keys = Object.keys(vals);
       const det = document.createElement('details');
       det.className = 'gm-origin';
+      det.open = true;
       const sum = document.createElement('summary');
       sum.textContent = origin + ' · ' + keys.length + ' clave' + (keys.length === 1 ? '' : 's');
       det.append(sum);
       for (const k of keys) {
         const row = document.createElement('div');
-        row.className = 'gm-row';
+        row.className = 'gm-row gm-row-edit';
         const kk = document.createElement('div');
         kk.className = 'gm-key';
         kk.textContent = k;
-        const vv = document.createElement('div');
-        vv.className = 'gm-val';
+        kk.title = k;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'gm-input';
+        input.spellcheck = false;
+        input.setAttribute('data-gm-key', k);
         let txt = '';
         try {
           txt = JSON.stringify(vals[k]);
@@ -1334,11 +1398,73 @@ body {
           txt = String(vals[k]);
         }
         if (txt === undefined) txt = String(vals[k]);
-        vv.textContent = txt.length > 400 ? txt.slice(0, 400) + '…' : txt;
-        vv.title = txt;
-        row.append(kk, vv);
+        input.value = txt;
+        input.title = txt;
+        const btns = document.createElement('div');
+        btns.className = 'gm-edit-actions';
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'btn btn-sm gm-save-btn';
+        saveBtn.textContent = 'Guardar';
+        saveBtn.addEventListener('click', async () => {
+          const parsed = parseGmInput(input.value);
+          if (!parsed.ok) {
+            toast('Valor JSON no válido para «' + k + '»', 'error');
+            input.focus();
+            return;
+          }
+          saveBtn.disabled = true;
+          await gmWrite(origin, k, parsed.value, false);
+        });
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-ghost btn-sm gm-del-btn';
+        delBtn.textContent = 'Borrar';
+        delBtn.title = 'Borrar la clave «' + k + '» del almacenamiento GM';
+        delBtn.addEventListener('click', async () => {
+          if (!window.confirm('¿Borrar la clave GM «' + k + '» en ' + origin + '?')) return;
+          delBtn.disabled = true;
+          await gmWrite(origin, k, undefined, true);
+        });
+        btns.append(saveBtn, delBtn);
+        row.append(kk, input, btns);
         det.append(row);
       }
+      // Fila para añadir una clave nueva en este origen
+      const add = document.createElement('div');
+      add.className = 'gm-row gm-row-edit gm-row-add';
+      const addKey = document.createElement('input');
+      addKey.type = 'text';
+      addKey.className = 'gm-input gm-add-key';
+      addKey.placeholder = 'nueva clave';
+      addKey.spellcheck = false;
+      const addVal = document.createElement('input');
+      addVal.type = 'text';
+      addVal.className = 'gm-input gm-add-val';
+      addVal.placeholder = 'valor JSON, p. ej. "hola" o {"a":1}';
+      addVal.spellcheck = false;
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'btn btn-sm gm-add-btn';
+      addBtn.textContent = 'Añadir';
+      addBtn.addEventListener('click', async () => {
+        const key = String(addKey.value || '').trim();
+        if (!key) {
+          toast('Escribe el nombre de la clave', 'error');
+          addKey.focus();
+          return;
+        }
+        const parsed = parseGmInput(addVal.value);
+        if (!parsed.ok) {
+          toast('Valor JSON no válido', 'error');
+          addVal.focus();
+          return;
+        }
+        addBtn.disabled = true;
+        await gmWrite(origin, key, parsed.value, false);
+      });
+      add.append(addKey, addVal, addBtn);
+      det.append(add);
       gmStorageEl.append(det);
     }
   }
@@ -1363,8 +1489,16 @@ body {
     runAtSelect.disabled = !draft.id;
     checkUpdatesCheck.checked = draft.checkUpdates !== false;
     checkUpdatesCheck.disabled = !draft.id;
-    deleteBtn.disabled = !draft.id;
-    worldSelect.disabled = lang === 'css' || lang === 'scss';
+    const isManaged = !!draft.managed;
+    saveBtn.disabled = isManaged;
+    saveBtn.title = isManaged ? 'Script gestionado por política: no se puede editar' : 'Guardar (Ctrl+S)';
+    enabledCheck.disabled = isManaged;
+    worldSelect.disabled = isManaged || lang === 'css' || lang === 'scss';
+    runAtSelect.disabled = isManaged || !draft.id;
+    checkUpdatesCheck.disabled = isManaged || !draft.id;
+    deleteBtn.disabled = !draft.id || isManaged || (managed.active && managed.disableScriptDelete);
+    deleteBtn.title = isManaged ? 'Script gestionado por política: no se puede eliminar' : '';
+    worldSelect.disabled = isManaged || lang === 'css' || lang === 'scss';
     setEditorValue(draft.source || '', lang);
     updateMetaPreview();
     renderScriptInfo();
@@ -1415,6 +1549,7 @@ body {
       checkUpdates: s.checkUpdates !== false,
       enabled: !!s.enabled,
       kind: s.kind || 'script',
+      managed: !!s.managed,
       sourceUrl: s.sourceUrl || '',
       fileName: s.fileName || ''
     };
@@ -1449,6 +1584,10 @@ body {
 
   async function saveDraft() {
     if (!draft) return;
+    if (draft.managed) {
+      toast('Script gestionado por política: no se puede editar', 'error');
+      return;
+    }
     const syn = checkSyntax();
     if (!syn.ok) {
       setStatus('Error de sintaxis JS', true);
@@ -1632,8 +1771,58 @@ body {
   // ---------------------------------------------------------------------------
   // Ajustes globales
   // ---------------------------------------------------------------------------
+  function renderManagedBanner() {
+    if (!managedBannerEl) return;
+    managedBannerEl.textContent = '';
+    if (!managed || !managed.active) {
+      managedBannerEl.hidden = true;
+      return;
+    }
+    managedBannerEl.hidden = false;
+    const h = document.createElement('h3');
+    h.textContent = 'Política gestionada activa';
+    const p = document.createElement('p');
+    p.className = 'muted small';
+    p.textContent = 'Bloodmonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio.';
+    managedBannerEl.append(h, p);
+    const ul = document.createElement('ul');
+    const items = [];
+    const lockedKeys = Object.keys(managed.settings || {});
+    if (lockedKeys.length) items.push('Ajustes forzados: ' + lockedKeys.join(', '));
+    if (managed.forceScripts) items.push('Scripts forzados: ' + managed.forceScripts);
+    if (managed.blockedHosts && managed.blockedHosts.length) items.push('Dominios bloqueados (sin userscripts): ' + managed.blockedHosts.join(', '));
+    if (managed.disableScriptEditing) items.push('Edición de scripts deshabilitada');
+    if (managed.disableScriptDelete) items.push('Eliminación de scripts deshabilitada');
+    if (managed.errors && managed.errors.length) items.push('Avisos: ' + managed.errors.join(' · '));
+    for (const text of items) {
+      const li = document.createElement('li');
+      li.className = 'small';
+      li.textContent = text;
+      ul.append(li);
+    }
+    managedBannerEl.append(ul);
+  }
+
+  function applyManagedSettingLocks() {
+    const locked = managed && managed.active && managed.settings ? managed.settings : {};
+    const map = [
+      ['autoReload', sfAutoReload],
+      ['urlDetection', sfUrlDetection],
+      ['checkUpdatesOnStart', sfCheckOnStart],
+      ['updateIntervalHours', sfInterval],
+      ['trashMode', sfTrashMode]
+    ];
+    for (const [key, el] of map) {
+      if (!el) continue;
+      const isLocked = Object.prototype.hasOwnProperty.call(locked, key);
+      el.disabled = isLocked;
+      el.title = isLocked ? 'Forzado por la política gestionada' : '';
+    }
+  }
+
   function renderSettingsView() {
     if (!settingsForm) return;
+    renderManagedBanner();
     sfAutoReload.checked = settings.autoReload !== false;
     sfUrlDetection.checked = settings.urlDetection !== false;
     sfCheckOnStart.checked = settings.checkUpdatesOnStart !== false;
@@ -1653,6 +1842,7 @@ body {
     if (mcpStatusEl) {
       mcpStatusEl.textContent = mcp.connected ? 'Conectado (puerto ' + mcp.port + ')' : 'Desconectado' + (mcp.lastError ? ' · ' + mcp.lastError : '');
     }
+    applyManagedSettingLocks();
   }
 
   async function saveGlobalSettings() {
@@ -1694,6 +1884,9 @@ body {
     connectGrants = state.connectGrants && typeof state.connectGrants === 'object' ? state.connectGrants : {};
     gmValues = state.gmValues && typeof state.gmValues === 'object' ? state.gmValues : {};
     mcp = state.mcp && typeof state.mcp === 'object' ? state.mcp : { connected: false, port: 0, lastError: '', configured: false };
+    managed = state.managed && typeof state.managed === 'object'
+      ? Object.assign({ active: false, settings: {}, forceScripts: 0, blockedHosts: [], disableScriptEditing: false, disableScriptDelete: false, errors: [] }, state.managed)
+      : { active: false, settings: {}, forceScripts: 0, blockedHosts: [], disableScriptEditing: false, disableScriptDelete: false, errors: [] };
     apiAvailable = state.apiAvailable !== false;
     runtimeErrors = (state.runtime && state.runtime.errors) || {};
     renderHeader(state);
@@ -1711,7 +1904,7 @@ body {
       renderTagsAndGm();
       if (activeDTab === 'settings') renderMetaTable();
     }
-    if (!detailOpen) renderEmptyState();
+    if (!detailOpen) renderLayout();
     return state;
   }
 
@@ -2025,10 +2218,17 @@ body {
     }
   });
 
+  // Cualquier cambio en chrome.storage.local (scripts, papelera, ajustes, stats, gmValues,
+  // política gestionada...) refresca el Studio; con un pequeño debounce para agrupar
+  // escrituras encadenadas (p. ej. al borrar: scripts + papelera) y no refrescar a medias.
+  let storageRefreshTimer = null;
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (!changes.scripts && !changes.gmValues) return;
-    refreshState();
+    if (storageRefreshTimer) clearTimeout(storageRefreshTimer);
+    storageRefreshTimer = setTimeout(() => {
+      storageRefreshTimer = null;
+      refreshState();
+    }, 90);
   });
 
   // ---------------------------------------------------------------------------

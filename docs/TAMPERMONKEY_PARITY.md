@@ -373,3 +373,15 @@ Hecho en Bloodmonkey:
 - Pruebas: `validate.mjs` 325 comprobaciones; E2E 2.7 (iconos/favicon, etiquetas, visor GM, plantilla) 29/29; regresiones 2.2, 2.3, UI 2.5, MCP/Message Passing 2.6 y WebDAV en verde.
 
 Pendiente: i18n completa (es/en+), despliegue gestionado (`chrome.storage.managed`), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive), `@include` regex y `@run-at document-body|context-menu`, port a Firefox, editor/borrado de storage GM desde el Studio.
+
+
+## Actualización 2.8.0 — iconos corregidos, editor GM y política gestionada
+
+Hecho en esta iteración:
+- **Fix de iconos con subdominios comodín**: `parseSitePattern` / `popupSiteFor` convierten `*://*.twitch.tv/*` en `https://twitch.tv/` (y conservan esquema http/https, puerto y ruta), evitando hosts con punto inicial (`https://.twitch.tv/`) que rompían el enlace y el `_favicon`. `file://` y esquemas no web ya no cuentan como «toda la web».
+- **Editor/borrado del almacenamiento GM** desde el Studio: `SD_GM_WRITE` (escritura real en `localStorage` del origen vía `chrome.scripting.executeScript` en MAIN + actualización serializada de `gmValues`), con añadir/editar/borrar claves en JSON, validación y errores claros si no hay pestaña abierta del sitio.
+- **Despliegue gestionado (`chrome.storage.managed`)**: `managed_schema.json`, `docs/MANAGED_POLICY.md` y `docs/managed-policy.example.json`; ajustes forzados, `forceScripts` (scripts gestionados), `blockedHosts` (lista negra de dominios aplicada al plan de registro), `disableScriptEditing` y `disableScriptDelete`; banner en Ajustes, chip «gestionado», controles bloqueados y protecciones en el SW.
+- **Refresco del Studio**: listener de `chrome.storage.onChanged` con debounce para cualquier cambio local + `renderLayout` tras refrescar (papelera y estado vacío correctos tras eliminar).
+- Pruebas: `validate.mjs` 332; E2E 2.7 (39), E2E 2.8 política gestionada (35); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP/Message Passing (25), WebDAV (13).
+
+Pendiente: i18n completa (es/en+), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive), `@include` regex y `@run-at document-body|context-menu`, port a Firefox.

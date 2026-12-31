@@ -1260,6 +1260,50 @@ html[data-theme='light'] .template-area {
 .gm-key {
   color: #c4b5fd;
   overflow-wrap: anywhere;
+  align-self: center;
+}
+
+.gm-row-edit {
+  grid-template-columns: minmax(80px, 150px) minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.gm-input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  outline: none;
+}
+
+html[data-theme='light'] .gm-input {
+  background: var(--panel);
+}
+
+.gm-input:focus {
+  border-color: var(--violet);
+}
+
+.gm-edit-actions {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.gm-edit-actions .btn,
+.gm-row-add .btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.gm-row-add {
+  background: rgba(139, 92, 246, 0.05);
 }
 
 html[data-theme='light'] .gm-key {
@@ -1609,4 +1653,44 @@ html[data-theme='light'] .sf-field select {
 .CodeMirror-hint-active {
   background: #7c3aed !important;
   color: #fff !important;
+}
+
+.managed-banner {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.managed-banner h3 {
+  margin: 0 0 6px;
+  color: #fbbf24;
+}
+
+html[data-theme='light'] .managed-banner h3 {
+  color: #b45309;
+}
+
+.managed-banner ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.managed-banner li {
+  margin: 2px 0;
+}
+
+.chip.managed {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+html[data-theme='light'] .chip.managed {
+  color: #92400e;
+}
+
+.sf-field input:disabled,
+.sf-field select:disabled,
+.sf-check input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
