@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="ScriptDeck: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# ScriptDeck 2.3
+# ScriptDeck 2.4
 
 **ScriptDeck** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -150,6 +150,14 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
 
+## Editor (2.4)
+
+- **Chequeo de sintaxis JavaScript** con **Acorn** vendorizado (`vendor/acorn.js`, sin CDN) antes de guardar: en TypeScript se transpila primero con Blood y se valida el JavaScript resultante. Si hay error se indica línea/columna y no se guarda.
+- **Tema claro/oscuro** conmutable desde el botón *Tema* del Studio (se recuerda en `localStorage`).
+- Plantillas JS / TypeScript / SCSS al crear scripts, tabulación con Tab, `Ctrl+S` para guardar, `@run-at` override y búsqueda de updates por script, barra de actualizaciones, papelera, ajustes y respaldo JSON en el propio Studio.
+
+Pendiente del roadmap (ver `docs/TAMPERMONKEY_PARITY.md`): editor con resaltado/autocompletado (CodeMirror), i18n, sync WebDAV/nube, MCP propio y despliegue gestionado.
+
 ## Arquitectura: Blood → WASM + glue JS
 
 ```
@@ -225,6 +233,7 @@ manager.html/css/js  Studio: instalar, importar, editar, compilar y gestionar sc
 popup.html/css/js interfaz del popup
 examples/         ejemplos importables de TypeScript y SCSS
 install.html/css/js página de confirmación de instalación de usuarioscripts
+vendor/acorn.js   parser JavaScript vendorizado para el chequeo de sintaxis del Studio
 tools/            build_wasm.ps1, sdcli.mjs, validate.mjs
 icons/            iconos PNG de la extensión
 docs/             banner del README

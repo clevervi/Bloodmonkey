@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ScriptDeck \u2014 Userscripts nativos",
   "short_name": "ScriptDeck",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Gestor de userscripts para Brave/Chromium: instala, edita y ejecuta userscripts propios con APIs GM_*/GM.*, TypeScript/SCSS y núcleo en Blood (WASM).",
   "minimum_chrome_version": "133",
   "content_security_policy": {

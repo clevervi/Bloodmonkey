@@ -48,7 +48,7 @@ for (const k of Object.keys(manifest.icons)) {
     check(b.readUInt32BE(16) === Number(k) && b.readUInt32BE(20) === Number(k), 'PNG dimensiones ' + manifest.icons[k]);
   }
 }
-for (const rel of [manifest.background.service_worker, manifest.action.default_popup, manifest.options_ui.page, 'manager.js', 'manager.css', 'popup.js', 'popup.css', 'install.html', 'install.css', 'install.js', 'core.js', 'gm-core.js', 'transport-user.js', 'transport-main.js', 'bridge.js', 'wasm/core.wasm']) {
+for (const rel of [manifest.background.service_worker, manifest.action.default_popup, manifest.options_ui.page, 'manager.js', 'manager.css', 'popup.js', 'popup.css', 'install.html', 'install.css', 'install.js', 'vendor/acorn.js', 'core.js', 'gm-core.js', 'transport-user.js', 'transport-main.js', 'bridge.js', 'wasm/core.wasm']) {
   check(fs.existsSync(path.join(ROOT, rel)), 'existe ' + rel);
 }
 
@@ -76,7 +76,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.3.0', 'versión del manifest = 2.3.0');
+check(manifest.version === '2.4.0', 'versión del manifest = 2.4.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -367,6 +367,10 @@ check(core.languageFor('foo.user.ts', '') === 'typescript' && core.languageFor('
   check(contains(bg, 'SD_SCRIPT_RUN') && contains(bg, 'getStats'), 'background.js: estadísticas de ejecución');
   check(contains(manager, 'SD_CHECK_UPDATES') && contains(manager, 'SD_APPLY_UPDATE') && contains(manager, 'SD_EXPORT_ALL') && contains(manager, 'SD_IMPORT_ALL') && contains(manager, 'SD_RESTORE_TRASH') && contains(manager, 'SD_SAVE_SETTINGS'), 'manager.js: UI de updates, papelera, ajustes y respaldo');
   check(contains(read('install.js'), 'SD_SAVE_SCRIPT') && contains(read('install.js'), 'antifeature'), 'install.js: página de confirmación de instalación con avisos @antifeature');
+  check(contains(read('manager.html'), 'vendor/acorn.js'), 'manager.html carga Acorn vendorizado (sin CDN, CSP self)');
+  check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
+  check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "[data-theme='light']"), 'manager.js/css: tema claro/oscuro conmutables');
+  check(contains(read('vendor/acorn.js'), 'acorn') && fs.statSync(path.join(ROOT, 'vendor/acorn.js')).size > 50000, 'vendor/acorn.js presente (parser JS, MIT)');
   check(contains(coreJs, 'SD_SCRIPT_RUN'), 'gm-core.js registra la ejecución para estadísticas');
   check(contains(tUser, "indexOf('SD_SCRIPT_RUN') === -1") === false, 'transport-user.js envía peticiones con sdScriptId');
   check(!contains(popup, 'SCRIPTDECK_CATALOG') && !contains(manager, 'SCRIPTDECK_CATALOG'), 'ni popup ni gestor usan catálogo fijo');

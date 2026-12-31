@@ -15,6 +15,34 @@
   --mono: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Courier New', monospace;
 }
 
+html[data-theme='light'] {
+  --bg: #f5f3fc;
+  --panel: #ffffff;
+  --panel-2: #f1eefb;
+  --panel-3: #e6e0f7;
+  --border: #d6d0ec;
+  --text: #1a1530;
+  --muted: #5f5a7a;
+}
+
+html[data-theme='light'] body {
+  background: radial-gradient(1100px 420px at 12% -10%, rgba(139, 92, 246, 0.14), transparent 60%),
+    radial-gradient(900px 380px at 105% 0%, rgba(34, 211, 238, 0.1), transparent 55%), var(--bg);
+}
+
+html[data-theme='light'] .source-editor {
+  background: #ffffff;
+  color: #1a1530;
+}
+
+html[data-theme='light'] .script-item {
+  background: #ffffff;
+}
+
+html[data-theme='light'] .script-item.active {
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.14), rgba(255, 255, 255, 0.95));
+}
+
 * {
   box-sizing: border-box;
 }

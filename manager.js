@@ -106,6 +106,7 @@ body {
   const runAtSelect = el('runAtSelect');
   const checkUpdatesCheck = el('checkUpdatesCheck');
   const scriptInfoEl = el('scriptInfo');
+  const themeToggleBtn = el('themeToggle');
   const checkUpdatesBtn = el('checkUpdates');
   const openSettingsBtn = el('openSettings');
   const openTrashBtn = el('openTrash');
@@ -661,18 +662,56 @@ body {
     updateCompileHint(lang, isStyle);
   }
 
+  // Chequeo de sintaxis del JavaScript resultante con Acorn (vendor/acorn.js, sin eval).
+  function checkSyntax() {
+    if (!draft) return { ok: true };
+    const lang = resolvedLanguage();
+    if (lang === 'css' || lang === 'scss') return { ok: true };
+    let code = String(draft.source || '');
+    if (lang === 'typescript') {
+      if (Core && Core.available()) {
+        const out = Core.transpileTS(code);
+        if (out !== null) code = out;
+      } else {
+        return { ok: true };
+      }
+    }
+    const A = globalThis.acorn;
+    if (!A || typeof A.parse !== 'function') return { ok: true };
+    try {
+      A.parse(code, {
+        ecmaVersion: 'latest',
+        sourceType: 'script',
+        allowReturnOutsideFunction: true,
+        allowAwaitOutsideFunction: true,
+        allowHashBang: true,
+        allowImportExportEverywhere: true
+      });
+      return { ok: true };
+    } catch (e) {
+      const loc = e && e.loc ? ' (línea ' + e.loc.line + ', columna ' + e.loc.column + ')' : '';
+      return { ok: false, message: String((e && e.message) || e) + loc };
+    }
+  }
+
   function updateCompileHint(lang, isStyle) {
     if (!draft) {
       compileHintEl.textContent = '';
       return;
     }
+    let base = '';
     if (isStyle) {
-      compileHintEl.textContent = lang === 'scss' ? 'SCSS → CSS (núcleo Blood)' : 'CSS tal cual';
+      base = lang === 'scss' ? 'SCSS → CSS (núcleo Blood)' : 'CSS tal cual';
     } else if (lang === 'typescript') {
-      compileHintEl.textContent = 'TypeScript → JavaScript (núcleo Blood)';
+      base = 'TypeScript → JavaScript (núcleo Blood)';
     } else {
-      compileHintEl.textContent = 'JavaScript tal cual';
+      base = 'JavaScript tal cual';
     }
+    if (!isStyle) {
+      const syn = checkSyntax();
+      base += syn.ok ? ' · sintaxis JS correcta (Acorn)' : ' · ✖ error de sintaxis JS' + syn.message;
+    }
+    compileHintEl.textContent = base;
   }
 
   function renderEditor() {
@@ -757,6 +796,12 @@ body {
 
   async function saveDraft() {
     if (!draft) return;
+    const syn = checkSyntax();
+    if (!syn.ok) {
+      setStatus('Error de sintaxis JS', true);
+      showMessages('error', ['Error de sintaxis JavaScript' + syn.message + '. Corrige el código antes de guardar.']);
+      return;
+    }
     saveBtn.disabled = true;
     setStatus('Guardando…');
     const payload = {
@@ -1158,6 +1203,21 @@ body {
     }
   });
 
+  function applyTheme(theme) {
+    const t = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    try {
+      localStorage.setItem('sd-theme', t);
+    } catch (_) {
+      /* noop */
+    }
+    themeToggleBtn.textContent = t === 'light' ? 'Tema oscuro' : 'Tema claro';
+  }
+
+  themeToggleBtn.addEventListener('click', () => {
+    applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  });
+
   saveBtn.addEventListener('click', saveDraft);
   exportBtn.addEventListener('click', exportDraft);
   deleteBtn.addEventListener('click', deleteDraft);
@@ -1217,6 +1277,11 @@ body {
   // Arranque
   // ---------------------------------------------------------------------------
   (async () => {
+    try {
+      applyTheme(localStorage.getItem('sd-theme') || 'dark');
+    } catch (_) {
+      applyTheme('dark');
+    }
     if (Core) {
       try {
         await Core.ready;
