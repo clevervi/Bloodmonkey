@@ -613,7 +613,34 @@ body {
     return settings.newScriptTemplate && String(settings.newScriptTemplate).trim() ? String(settings.newScriptTemplate) : JS_TEMPLATE;
   }
 
-  // Analiza un patrón @match/@include y devuelve { wildcard } o { site, host, hostname, pattern }.
+  function isRegexPattern(raw) {
+    const s = String(raw || '').trim();
+    if (s.length < 3 || s[0] !== '/') return false;
+    const last = s.lastIndexOf('/');
+    if (last <= 0) return false;
+    return /^[a-z]*$/i.test(s.slice(last + 1));
+  }
+
+  // Heurística para sacar el dominio de un @include con regex (p. ej. /^https:\/\/docs\.ejemplo\.org\/v[0-9]+\//)
+  function siteFromRegex(raw) {
+    const s = String(raw || '').trim();
+    const m = /^\/(.*)\/([a-z]*)$/i.exec(s);
+    if (!m) return '';
+    const body = m[1].replace(/\\\//g, '/').replace(/\\\./g, '.');
+    const hm = /https?:\/\/([a-z0-9*._-]+)/i.exec(body);
+    if (!hm) return '';
+    const host = hm[1].replace(/\*/g, '').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').toLowerCase();
+    if (!host || !/[a-z0-9\u00a1-\uffff]/.test(host)) return '';
+    try {
+      const u = new URL('https://' + host + '/');
+      const clean = u.hostname.toLowerCase();
+      return { wildcard: false, pattern: s, site: 'https://' + clean + '/', host: clean, hostname: clean };
+    } catch (_) {
+      return '';
+    }
+  }
+
+  // Analiza un patrón @match/@include y devuelve { wildcard } o { site, host, hostname, pattern }. 
   // Importante: patrones con subdominio comodín como *://*.twitch.tv/* deben producir
   // https://twitch.tv/ (no https://.twitch.tv/, que rompía el favicon y el enlace).
   function parseSitePattern(raw) {
@@ -666,14 +693,20 @@ body {
     let wildcard = false;
     const rawList = [].concat((s && s.matches) || [], (s && s.includes) || []);
     for (const raw of rawList) {
-      const info = parseSitePattern(raw);
+      let info = parseSitePattern(raw);
+      if (!info) {
+        const fromRegex = siteFromRegex(raw);
+        if (fromRegex && typeof fromRegex === 'object') info = fromRegex;
+      }
       if (!info) continue;
       if (info.wildcard) {
         wildcard = true;
         continue;
       }
-      if (seen.has(info.host)) continue;
-      seen.add(info.host);
+      // Deduplicar también www.dominio vs dominio (como hace Tampermonkey por dominio)
+      const key = info.host.replace(/^www\./i, '');
+      if (seen.has(key)) continue;
+      seen.add(key);
       if (max && out.length >= max) continue;
       out.push({ host: info.host, hostname: info.hostname, site: info.site, pattern: info.pattern, favicon: faviconUrl(info.site, 16) });
     }
@@ -910,6 +943,9 @@ body {
       if (s.localModified) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: 'modificado local', title: 'Editado tras instalarlo desde URL' }));
       if (s.antifeatures && s.antifeatures.length) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: '@antifeature' }));
       if (s.managed) top.append(Object.assign(document.createElement('span'), { className: 'chip managed', textContent: 'gestionado', title: 'Instalado por la política gestionada del navegador' }));
+      if (s.runAt === 'context-menu') top.append(Object.assign(document.createElement('span'), { className: 'chip ctx', textContent: 'context-menu', title: 'Se ejecuta a mano desde el popup o el menú contextual' }));
+      else if (s.runAt === 'document_body') top.append(Object.assign(document.createElement('span'), { className: 'chip body', textContent: 'document-body', title: 'Se ejecuta en cuanto existe <body>' }));
+      if (s.regexIncludes && s.regexIncludes.length) top.append(Object.assign(document.createElement('span'), { className: 'chip regex', textContent: 'regex', title: (s.regexIncludes || []).join(' · ') }));
       const tags = Array.isArray(s.tags) ? s.tags : [];
       tags.slice(0, 4).forEach((tg) => top.append(Object.assign(document.createElement('span'), { className: 'chip tag', textContent: '#' + tg })));
       if (tags.length > 4) top.append(Object.assign(document.createElement('span'), { className: 'chip', textContent: '+' + (tags.length - 4) }));
@@ -934,8 +970,12 @@ body {
       }
       bits.push(s.kind === 'style' ? 'Estilo' : worldText(s.world));
       bits.push(langText(s.language));
-      bits.push((s.matches || []).length + ' match' + ((s.matches || []).length === 1 ? '' : 'es'));
-      if (s.grants && s.grants.length) bits.push(s.grants.length + ' GM');
+      const mCount = (s.matches || []).length;
+      const rxCount = (s.regexIncludes || []).length;
+      if (mCount) bits.push(mCount + ' match' + (mCount === 1 ? '' : 'es'));
+      if (rxCount) bits.push(rxCount + ' regex');
+      const grantCount = (s.grants || []).filter((g) => g && String(g).toLowerCase() !== 'none').length;
+      if (grantCount) bits.push(grantCount + ' GM');
       const stt = stats[s.id];
       if (stt && stt.runs) bits.push(stt.runs + ' ejec.');
       if (s.updatedAt) bits.push('Actualizado ' + fmtDate(s.updatedAt));
@@ -1186,12 +1226,19 @@ body {
         chip('@name ' + meta.name, 'ok');
         if (meta.version) chip('v' + meta.version);
         const matches = [].concat(meta.matches || [], meta.includes || []).filter((p) => (Core ? Core.validPattern(p) : true));
-        chip(matches.length + ' match' + (matches.length === 1 ? '' : 'es'), matches.length ? 'violet' : 'bad');
+        const rxIncludes = (meta.includes || []).filter(isRegexPattern);
+        const patBits = [];
+        if (matches.length) patBits.push(matches.length + ' match' + (matches.length === 1 ? '' : 'es'));
+        if (rxIncludes.length) patBits.push(rxIncludes.length + ' regex');
+        chip(patBits.length ? patBits.join(' · ') : '0 matches', patBits.length ? 'violet' : 'bad');
         if (!isStyle) {
           const world = draft.worldMode === 'main' ? 'MAIN' : draft.worldMode === 'isolated' ? 'Aislado' : meta.world === 'MAIN' ? 'Página (MAIN)' : 'Aislado';
           chip('mundo: ' + world);
-          chip('@run-at ' + String(meta.runAt || 'document_start').replace(/_/g, '-'));
-          if (meta.grants && meta.grants.length) chip(meta.grants.length + ' GM');
+          const rawRa = String(meta.runAtRaw || '').trim().toLowerCase().replace(/_/g, '-');
+          const raText = rawRa === 'context-menu' || rawRa === 'contextmenu' ? 'context-menu' : rawRa === 'document-body' ? 'document-body' : String(meta.runAt || 'document_start').replace(/_/g, '-');
+          chip('@run-at ' + raText);
+          const gmCount = (meta.grants || []).filter((g) => g && String(g).toLowerCase() !== 'none').length;
+          if (gmCount) chip(gmCount + ' GM');
           if (meta.reqs && meta.reqs.length) chip('@require ×' + meta.reqs.length);
           if (meta.resources && meta.resources.length) chip('@resource ×' + meta.resources.length);
         } else {
@@ -1199,7 +1246,13 @@ body {
         }
         if (meta.tags && meta.tags.length) chip('@tag ' + meta.tags.join(', '));
         for (const a of meta.antifeatures || []) chip('⚠ @antifeature ' + a, 'warn');
-        for (const w of meta.warnings || []) chip('⚠ ' + w, 'warn');
+        const rawRaW = String(meta.runAtRaw || '').trim().toLowerCase().replace(/_/g, '-');
+        for (const w of meta.warnings || []) {
+          // Blood aún avisa de @include regex y @run-at extendidos; ya están soportados por el glue JS
+          if (/@include con regex/i.test(w)) continue;
+          if ((rawRaW === 'context-menu' || rawRaW === 'contextmenu' || rawRaW === 'document-body') && /Valor @run-at desconocido/i.test(w)) continue;
+          chip('⚠ ' + w, 'warn');
+        }
         for (const e of meta.errors || []) chip('✖ ' + e, 'bad');
       } else {
         for (const e of meta.errors || []) chip('✖ ' + e, 'bad');
@@ -1248,6 +1301,12 @@ body {
         return all.join(', ') || '—';
       })()],
       ['@antifeature', (meta.antifeatures || []).join('\n') || '—'],
+      ['@run-at', (() => {
+        const raw = String(meta.runAtRaw || '').trim().toLowerCase();
+        if (raw === 'context-menu' || raw === 'contextmenu') return 'context-menu (manual: popup / menú)';
+        if (raw === 'document-body') return 'document-body (espera al <body>)';
+        return meta.runAt || (summary && summary.runAt) || 'document_start';
+      })()],
       ['Lenguaje', langText(lang)],
       ['Mundo', draft.kind === 'style' ? 'Estilo (USER_SCRIPT)' : summary.world ? worldText(summary.world) : draft.worldMode || 'auto']
     ];

@@ -40,12 +40,36 @@
     return new RegExp('^' + schemeRe + '://' + hostRe + '(?::\\d+)?' + pathRe + '$', 'i');
   }
 
+  function regexTest(raw, url) {
+    const t = String(raw || '').trim();
+    if (t.length < 3 || t[0] !== '/') return false;
+    const last = t.lastIndexOf('/');
+    if (last <= 0) return false;
+    const flags = t.slice(last + 1);
+    if (!/^[a-z]*$/i.test(flags)) return false;
+    try {
+      return new RegExp(t.slice(1, last), flags).test(url);
+    } catch (_) {
+      return false;
+    }
+  }
+
   function matches(s, url) {
     if (!url || !Array.isArray(s.matches)) return false;
-    if (coreOn && Core && Core.available()) {
-      return s.matches.some((p) => Core.match(p, url));
+    for (const raw of s.regexExcludes || []) {
+      if (regexTest(raw, url)) return false;
     }
-    return s.matches.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
+    let base = false;
+    if (coreOn && Core && Core.available()) {
+      base = s.matches.some((p) => Core.match(p, url)) || (Array.isArray(s.includes) && s.includes.some((p) => Core.match(p, url)));
+    } else {
+      base = s.matches.map(patternToRegex).filter(Boolean).some((re) => re.test(url));
+    }
+    if (base) return true;
+    for (const raw of s.regexIncludes || []) {
+      if (regexTest(raw, url)) return true;
+    }
+    return false;
   }
 
   function isWebUrl(url) {
@@ -218,6 +242,23 @@
         /* siguiente */
       }
     }
+    // Heurística: @include con regex (p. ej. /^https:\/\/docs\.ejemplo\.org\//) → sacar el dominio
+    for (const raw of list) {
+      const pattern = String(raw || '').trim();
+      const rm = /^\/(.*)\/([a-z]*)$/i.exec(pattern);
+      if (!rm) continue;
+      const body = rm[1].replace(/\\\//g, '/').replace(/\\\./g, '.');
+      const hm = /https?:\/\/([a-z0-9*._-]+)/i.exec(body);
+      if (!hm) continue;
+      const host = hm[1].replace(/\*/g, '').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').toLowerCase();
+      if (!host || !/[a-z0-9\u00a1-\uffff]/.test(host)) continue;
+      try {
+        const u = new URL('https://' + host + '/');
+        return { site: 'https://' + u.hostname.toLowerCase() + '/', host: u.hostname.toLowerCase() };
+      } catch (_) {
+        /* siguiente */
+      }
+    }
     return null;
   }
 
@@ -344,13 +385,46 @@
       const chips = document.createElement('div');
       chips.className = 'script-chips';
       if (matches(s, currentUrl)) chips.append(buildChip('● En esta página', 'on-page'));
-      const grantCount = (s.grants || []).length;
+      const grantCount = (s.grants || []).filter((g) => g && String(g).toLowerCase() !== 'none').length;
       if (grantCount) chips.append(buildChip(grantCount + ' APIs GM', 'gm'));
       chips.append(buildChip(worldLabel(s)));
       chips.append(buildChip(langLabel(s.language)));
-      chips.append(buildChip((s.matches || []).length + ' patrones'));
+      const patCount = (s.matches || []).length;
+      if (patCount) chips.append(buildChip(patCount + ' patrones'));
+      if (s.runAt === 'context-menu') chips.append(buildChip('context-menu', 'ctx'));
+      else if (s.runAt === 'document_body') chips.append(buildChip('document-body', 'body'));
+      if (s.regexIncludes && s.regexIncludes.length) chips.append(buildChip(s.regexIncludes.length > 1 ? s.regexIncludes.length + ' regex' : 'regex', 'regex'));
 
       info.append(nameEl, descEl, chips);
+
+      if (s.runAt === 'context-menu') {
+        const canRun = !!s.enabled && isWebUrl(currentUrl) && matches(s, currentUrl);
+        const runBox = document.createElement('div');
+        runBox.className = 'run-context';
+        const runBtn = document.createElement('button');
+        runBtn.type = 'button';
+        runBtn.className = 'btn btn-sm run-context-btn';
+        runBtn.textContent = 'Ejecutar en esta página';
+        runBtn.disabled = !canRun;
+        runBtn.title = canRun
+          ? 'Ejecutar «' + s.name + '» ahora en esta pestaña'
+          : !s.enabled
+            ? 'Activa el script para poder ejecutarlo'
+            : 'La URL actual no coincide con los patrones del script';
+        runBtn.addEventListener('click', async () => {
+          runBtn.disabled = true;
+          let r = null;
+          try {
+            r = await chrome.runtime.sendMessage({ type: 'SD_RUN_SCRIPT', id: s.id, tabId: currentTabId === null ? undefined : currentTabId });
+          } catch (e) {
+            r = { ok: false, error: String((e && e.message) || e) };
+          }
+          runBtn.disabled = false;
+          setHint(r && r.ok ? 'Ejecutado «' + s.name + '» en esta página' : 'No se pudo ejecutar: ' + ((r && r.error) || 'error'));
+        });
+        runBox.append(runBtn);
+        info.append(runBox);
+      }
 
       const scriptMenus = menus.filter((m) => m.scriptId === s.id);
       if (scriptMenus.length) {

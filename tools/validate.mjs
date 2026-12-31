@@ -78,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.8.0', 'versión del manifest = 2.8.0');
+check(manifest.version === '2.9.0', 'versión del manifest = 2.9.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -402,6 +402,13 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   check(contains(bg, 'Script gestionado por política') && contains(bg, 'disableScriptEditing') && contains(bg, 'disableScriptDelete'), 'background.js: protege scripts gestionados y bloqueos de edición/borrado');
   check(contains(manager, 'managedBanner') && contains(manager, 'renderManagedBanner') && contains(manager, 'applyManagedSettingLocks') && contains(manager, 'chip managed'), 'manager.js: banner de política gestionada, bloqueo de ajustes y chip «gestionado»');
   check(contains(bg, 'SD_GM_WRITE') && contains(bg, 'world: \'MAIN\'') && contains(manager, 'gmWrite') && contains(manager, 'gm-save-btn') && contains(manager, 'gm-del-btn') && contains(manager, 'gm-add-btn'), 'editor/borrado de almacenamiento GM desde el Studio (SD_GM_WRITE escribe en la pestaña abierta del sitio)');
+  check(contains(bg, 'parseRegexLiteral') && contains(bg, 'buildRegexGate') && contains(bg, 'regexIncludes') && contains(popup, 'regexTest') && contains(bg, 'scriptMatchesUrl'), '@include/@exclude con regex: registrados con patrón amplio + puerta JS en tiempo de ejecución, badge y popup');
+  check(contains(bg, 'wrapDocumentBody') && contains(bg, 'document_body') && contains(bg, 'document-body') && contains(manager, 'document-body') && contains(popup, 'document-body'), '@run-at document-body: registro en document_start y espera al <body> con MutationObserver');
+  check(contains(bg, 'runContextMenuScript') && contains(bg, 'chrome.userScripts.execute') && contains(bg, 'SD_RUN_SCRIPT') && contains(bg, "'sd-run:'") && contains(popup, 'run-context-btn') && contains(popup, 'SD_RUN_SCRIPT'), '@run-at context-menu: ejecución manual desde popup y menú contextual con chrome.userScripts.execute (sin auto-registro)');
+  check(contains(bg, "s.runAt !== 'context-menu'") && contains(bg, 'context-menu') && contains(manager, 'context-menu') && contains(popup, 'context-menu'), 'los scripts context-menu no se auto-registran y se marcan en Studio y popup');
+  check(contains(manager, 'siteFromRegex') && contains(manager, 'isRegexPattern') && contains(popup, 'Heurística: @include con regex') && contains(manager, "replace(/^www\\./i, '')"), 'interfaces: dominio heurístico para @include regex y deduplicación www. en la tira Sitios');
+  check(contains(manager, "String(g).toLowerCase() !== 'none'") && contains(popup, "String(g).toLowerCase() !== 'none'") && contains(manager, 'rxIncludes') && contains(popup, "' regex'"), 'interfaces: contador GM sin @grant none y patrones regex en Studio y popup');
+  check(contains(read('popup.css'), 'overflow-x: hidden') && contains(read('manager.html'), 'favicon') && /i18n completa, editor externo VS Code/.test(read('manager.html')), 'interfaces: popup sin scroll horizontal y vista Acerca de actualizada (permisos y roadmap)');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
   check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "[data-theme='light']"), 'manager.js/css: tema claro/oscuro conmutables');
   check(contains(read('vendor/acorn.js'), 'acorn') && fs.statSync(path.join(ROOT, 'vendor/acorn.js')).size > 50000, 'vendor/acorn.js presente (parser JS, MIT)');

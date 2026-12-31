@@ -1694,3 +1694,33 @@ html[data-theme='light'] .chip.managed {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+.chip.ctx {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.chip.body {
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.chip.regex {
+  color: #f9a8d4;
+  border-color: rgba(236, 72, 153, 0.4);
+  background: rgba(236, 72, 153, 0.1);
+}
+
+html[data-theme='light'] .chip.ctx {
+  color: #92400e;
+}
+
+html[data-theme='light'] .chip.body {
+  color: #065f46;
+}
+
+html[data-theme='light'] .chip.regex {
+  color: #9d174d;
+}

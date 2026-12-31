@@ -385,3 +385,15 @@ Hecho en esta iteración:
 - Pruebas: `validate.mjs` 332; E2E 2.7 (39), E2E 2.8 política gestionada (35); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP/Message Passing (25), WebDAV (13).
 
 Pendiente: i18n completa (es/en+), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive), `@include` regex y `@run-at document-body|context-menu`, port a Firefox.
+
+
+## Actualización 2.9.0 — `@include` regex, `@run-at document-body|context-menu` y revisión de UI
+
+Hecho en esta iteración:
+- **`@include`/`@exclude` regex**: `parseRegexLiteral` en el SW; el registro añade `*://*/*` cuando hay regex incluidas y `buildRegexGate` genera una puerta JS (matches reales + regex includes − regex excludes − blockedHosts); `scriptMatchesUrl` en SW y `matches()`/`regexTest` en popup para badge, popup y modo manual; chips y tabla de metadatos actualizados; la lista *Sitios* extrae el dominio del regex como heurística.
+- **`@run-at document-body`**: se guarda como `document_body`, se registra en `document_start` y `wrapDocumentBody` espera a `<body>` con MutationObserver/DOMContentLoaded.
+- **`@run-at context-menu`**: se guarda como `context-menu`, no se auto-registra; `runContextMenuScript`/`SD_RUN_SCRIPT` lo ejecuta con `chrome.userScripts.execute` (mundo MAIN o USER_SCRIPT con `worldId: scriptdeck` y messaging); botón en el popup, entradas en el menú contextual (`sd-run:<id>`) y validación de URL/estado/blockedHosts.
+- **Revisión visual de interfaces** (capturas de Studio oscuro/claro, editor, ajustes de script, ajustes globales, utilidades, acerca de, ventana estrecha, popup y página de instalación): corregido «1 GM» con `@grant none`, «0 matches» en scripts regex, deduplicación `www.` en *Sitios*, scrollbar horizontal del popup, permisos/roadmap en *Acerca de*.
+- Pruebas: `validate.mjs` 336; E2E 2.9 (37/37); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7 y 2.8.
+
+Pendiente: i18n completa (es/en+), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox.

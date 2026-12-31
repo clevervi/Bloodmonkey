@@ -374,7 +374,7 @@
             <div><span class="muted small">Extensión</span><strong id="aboutExtVersion2">—</strong></div>
             <div><span class="muted small">Núcleo Blood</span><strong id="aboutCore">—</strong></div>
             <div><span class="muted small">Scripts instalados</span><strong id="aboutScripts">0</strong></div>
-            <div><span class="muted small">Permisos</span><strong>userScripts · scripting · storage · tabs · downloads · cookies · notifications · contextMenus · alarms</strong></div>
+            <div><span class="muted small">Permisos</span><strong>userScripts · scripting · storage · unlimitedStorage · tabs · downloads · clipboardWrite · cookies · notifications · contextMenus · alarms · favicon</strong></div>
           </div>
           <ul class="about-list">
             <li><strong>Editor</strong>: CodeMirror con resaltado, búsqueda (Ctrl+F), autocompletado de <code>@</code> y APIs GM (Ctrl+Espacio), chequeo de sintaxis con Acorn y plantillas JS/TS/SCSS.</li>
@@ -383,8 +383,9 @@
             <li><strong>Ciclo de vida</strong>: actualizaciones automáticas, página de instalación con confirmación, papelera, respaldo JSON y exportación/importación.</li>
           </ul>
           <p class="muted small">
-            Pendiente del roadmap: sincronización WebDAV/nube, servidor MCP propio, despliegue gestionado por
-            <code>chrome.storage.managed</code>, i18n completa y editor externo. Detalle en <code>docs/TAMPERMONKEY_PARITY.md</code>.
+            Incluye servidor MCP propio, sincronización WebDAV, despliegue gestionado con <code>chrome.storage.managed</code>,
+            <code>@include</code>/<code>@exclude</code> con regex, <code>@run-at document-body</code> y <code>context-menu</code>, editor de almacenamiento GM y mensajería entre userscripts.
+            Pendiente del roadmap: i18n completa, editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox. Detalle en <code>docs/TAMPERMONKEY_PARITY.md</code>.
           </p>
         </div>
       </section>

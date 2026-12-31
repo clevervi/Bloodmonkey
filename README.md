@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.8
+# Bloodmonkey 2.9
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,17 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.9: `@include` regex, `@run-at document-body|context-menu` y revisión de interfaces
+
+- **`@include` / `@exclude` con regex** (`/patrón/` o `/patrón/flags`): se pueden usar solos o combinados con `@match`. Chrome no acepta regex como match pattern, así que el script se registra con un patrón amplio (`*://*/*`) y una **puerta JS** generada en el código decide en tiempo de ejecución (comprueba los `@match` reales, los `@include` regex y los `@exclude` regex, y respeta `blockedHosts`). El badge, el popup, la lista *Sitios* (con heurística para sacar el dominio del regex) y la papelera de patrones lo tienen en cuenta; ya no se muestra el aviso de «no se evalúan».
+- **`@run-at document-body`**: el script se registra en `document_start` y espera a que exista `document.body` (MutationObserver + `DOMContentLoaded`) antes de ejecutarse.
+- **`@run-at context-menu`**: estos scripts **no se auto-registran**; se ejecutan a mano en la página activa desde el popup (**Ejecutar en esta página**) o desde el menú contextual de Bloodmonkey (submenú *Ejecutar: …*), usando `chrome.userScripts.execute` en el mundo correcto (`USER_SCRIPT` con `worldId: scriptdeck` y mensajería, o `MAIN`). Solo se ejecutan si la URL coincide y el script está activo.
+- **Revisión de interfaces (capturas reales del Studio, popup y página de instalación, en oscuro y claro)**:
+  - Corregido el contador «1 GM» que aparecía en scripts con `@grant none` (ahora solo cuenta APIs GM reales) y los scripts solo-regex ya no muestran «0 matches» sino «N regex».
+  - La tira *Sitios* deduplica `www.dominio` con `dominio` (como Tampermonkey) y saca el dominio de los `@include` con regex (p. ej. `/^https:\/\/docs\.ejemplo\.org\//` → `docs.ejemplo.org`).
+  - El popup ya no muestra scrollbar horizontal; la vista *Acerca de* actualiza permisos y estado real del roadmap.
+  - Chips nuevos en Studio y popup para `context-menu`, `document-body` y `regex`.
 
 ## Bloodmonkey 2.8: iconos corregidos, editor de almacenamiento GM y despliegue gestionado
 

@@ -86,7 +86,39 @@ function matchesScript(s, url) {
 function matchesAny(s, url) {
   if (matchesScript(s, url)) return true;
   if (s && Array.isArray(s.includes) && url && ScriptDeckCore.available()) {
-    return s.includes.some((p) => ScriptDeckCore.match(p, url));
+    return s.includes.some((p) => !parseRegexLiteral(p) && ScriptDeckCore.match(p, url));
+  }
+  return false;
+}
+
+// @include/@exclude con sintaxis regex (/patrón/ o /patrón/flags): Chrome no los acepta
+// como match patterns, así que el script se registra con un patrón amplio (*://*/*) y
+// una puerta JS (buildRegexGate) decide en tiempo de ejecución si debe correr.
+function parseRegexLiteral(raw) {
+  const s = String(raw || '').trim();
+  if (s.length < 3 || s[0] !== '/') return null;
+  const last = s.lastIndexOf('/');
+  if (last <= 0) return null;
+  const body = s.slice(1, last);
+  const flags = s.slice(last + 1);
+  if (!/^[a-z]*$/i.test(flags)) return null;
+  try {
+    return new RegExp(body, flags);
+  } catch (_) {
+    return null;
+  }
+}
+
+function scriptMatchesUrl(s, url) {
+  if (!s || !url) return false;
+  for (const raw of s.regexExcludes || []) {
+    const re = parseRegexLiteral(raw);
+    if (re && re.test(url)) return false;
+  }
+  if (matchesAny(s, url)) return true;
+  for (const raw of s.regexIncludes || []) {
+    const re = parseRegexLiteral(raw);
+    if (re && re.test(url)) return true;
   }
   return false;
 }
@@ -875,6 +907,9 @@ function summarize(s) {
     excludes: s.excludes || [],
     excludeMatches: s.excludeMatches || [],
     runAt: s.runAt || 'document_start',
+    runAtRaw: s.runAtRaw || '',
+    regexIncludes: s.regexIncludes || [],
+    regexExcludes: s.regexExcludes || [],
     runIn: s.runIn || [],
     allFrames: !!s.allFrames,
     noframes: !!s.noframes,
@@ -912,7 +947,7 @@ async function updateBadge(tabId, url) {
     const blockedHost = isHostBlocked(hostOf(url));
     if (!blockedHost) {
       for (const s of scripts) {
-        if (s.enabled && matchesAny(s, url)) count++;
+        if (s.enabled && effectiveRunAt(s) !== 'context-menu' && scriptMatchesUrl(s, url)) count++;
       }
     }
     await chrome.action.setBadgeText({ tabId, text: count ? String(count) : '' });
@@ -980,6 +1015,10 @@ function metaForScript(s, handlerVersion) {
     resourceData: s.resourceData || {},
     resourceMime: s.resourceMime || {},
     runAt: s.runAt || 'document_start',
+    runAtRaw: s.runAtRaw || s.runAt || '',
+    regexIncludes: s.regexIncludes || [],
+    regexExcludes: s.regexExcludes || [],
+    documentBody: effectiveRunAt(s) === 'document_body',
     noframes: !!s.noframes,
     unwrap: !!s.unwrap,
     sandbox: s.sandbox || '',
@@ -1000,6 +1039,39 @@ function styleCode(s) {
   );
 }
 
+function buildRegexGate(s, body) {
+  const inc = (s.regexIncludes || []).filter((p) => parseRegexLiteral(p));
+  const exc = (s.regexExcludes || []).filter((p) => parseRegexLiteral(p));
+  if (!inc.length && !exc.length) return '';
+  const own = [];
+  for (const p of s.matches || []) {
+    const re = patternToRegex(p);
+    if (re) own.push(re.source);
+  }
+  const blocked = (managedPolicy && managedPolicy.blockedHosts) || [];
+  const g = JSON.stringify({ own, inc, exc, blocked });
+  return (
+    '(function(){var __g=' + g + ';var __u=String(location.href);var __h=String(location.hostname||"").toLowerCase();' +
+    'for(var __b=0;__b<__g.blocked.length;__b++){var __bh=__g.blocked[__b];if(__h===__bh||__h.slice(-(__bh.length+1))==="."+__bh)return;}' +
+    'function __mk(src){var t=String(src);var m=/^\\/(.*)\\/([a-z]*)$/.exec(t);try{if(m&&m[1]!=="")return new RegExp(m[1],m[2]);return new RegExp(t,"i");}catch(e){return null;}}' +
+    'var __ok=false,__i,__re;' +
+    'for(__i=0;__i<__g.own.length;__i++){__re=__mk(__g.own[__i]);if(__re&&__re.test(__u)){__ok=true;break;}}' +
+    'if(!__ok){for(__i=0;__i<__g.inc.length;__i++){__re=__mk(__g.inc[__i]);if(__re&&__re.test(__u)){__ok=true;break;}}}' +
+    'if(!__ok)return;' +
+    'for(__i=0;__i<__g.exc.length;__i++){__re=__mk(__g.exc[__i]);if(__re&&__re.test(__u))return;}\n' +
+    body +
+    '\n})();\n'
+  );
+}
+
+function wrapDocumentBody(code) {
+  return (
+    '(function(){function __sdBody(fn){if(document.body){fn();return;}var done=false;function go(){if(done||!document.body)return;done=true;try{if(mo)mo.disconnect();}catch(e){}try{document.removeEventListener("DOMContentLoaded",go);}catch(e){}fn();}var mo=null;try{mo=new MutationObserver(go);mo.observe(document.documentElement||document,{childList:true,subtree:true});}catch(e){}try{document.addEventListener("DOMContentLoaded",go);}catch(e){}go();}__sdBody(function(){\n' +
+    code +
+    '\n});})();\n'
+  );
+}
+
 function buildCode(s, shims, handlerVersion) {
   const metaJs = 'var __SCRIPTDECK_META__ = ' + JSON.stringify(metaForScript(s, handlerVersion)) + ';\n';
   const safeName = String(s.id).replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -1008,14 +1080,10 @@ function buildCode(s, shims, handlerVersion) {
   }
   const transport = s.world === 'MAIN' ? shims.main : shims.user;
   const requires = s.requiresCode ? s.requiresCode + '\n;\n' : '';
-  return (
-    metaJs +
-    transport +
-    '\n;\n' +
-    requires +
-    String(s.code || '') +
-    '\n//# sourceURL=scriptdeck://' + safeName + '/script.js\n'
-  );
+  let body = transport + '\n;\n' + requires + String(s.code || '');
+  if (effectiveRunAt(s) === 'document_body') body = wrapDocumentBody(body);
+  const gated = buildRegexGate(s, body);
+  return metaJs + (gated || body) + '\n//# sourceURL=scriptdeck://' + safeName + '/script.js\n';
 }
 
 // ---------------------------------------------------------------------------
@@ -1067,9 +1135,11 @@ async function doSyncAll() {
     /* noop */
   }
 
-  const effective = enabled.map((s) =>
+  const effectiveAll = enabled.map((s) =>
     Object.assign({}, s, { world: effectiveWorld(s), runAt: effectiveRunAt(s), matches: filterMatchesByPolicy(s.matches) })
   );
+  // Los scripts @run-at context-menu no se registran: se ejecutan a mano desde el popup o el menú.
+  const effective = effectiveAll.filter((s) => s.runAt !== 'context-menu');
   if (us) {
     try {
       await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
@@ -1080,12 +1150,16 @@ async function doSyncAll() {
     try {
       plan = ScriptDeckCore.plan(
         effective
-          .filter((s) => (s.matches || []).length > 0)
           .map((s) => ({
+            s,
+            matches: uniqueStrings([].concat(s.matches || [], s.regexIncludes && s.regexIncludes.length ? ['*://*/*'] : []))
+          }))
+          .filter((x) => x.matches.length > 0)
+          .map(({ s, matches }) => ({
             id: s.id,
             world: s.kind === 'style' ? 'USER_SCRIPT' : s.world,
-            runAt: s.runAt,
-            matches: s.matches,
+            runAt: s.runAt === 'document_body' ? 'document_start' : s.runAt,
+            matches,
             excludeMatches: s.excludeMatches,
             noframes: s.noframes,
             allFrames: s.allFrames,
@@ -1122,8 +1196,10 @@ async function doSyncAll() {
   }
 
   // Puente fijo en ISOLATED solo si hay scripts MAIN habilitados.
-  const mainEnabled = effective.filter((s) => s.kind !== 'style' && s.world === 'MAIN');
-  const bridgeMatches = uniqueStrings(mainEnabled.reduce((acc, s) => acc.concat(s.matches || []), []));
+  const mainEnabled = effectiveAll.filter((s) => s.kind !== 'style' && s.world === 'MAIN');
+  const bridgeMatches = uniqueStrings(
+    mainEnabled.reduce((acc, s) => acc.concat(s.matches || [], s.regexIncludes && s.regexIncludes.length ? ['*://*/*'] : []), [])
+  );
   try {
     const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [BRIDGE_ID] });
     if (bridgeMatches.length) {
@@ -1232,6 +1308,23 @@ async function saveScript(payload) {
   if (!meta || !meta.ok || errors.length) {
     return { ok: false, errors: errors.length ? errors : ['No se pudieron leer los metadatos.'], warnings };
   }
+  // @run-at extendidos: context-menu (manual) y document-body (espera al <body>)
+  const rawRunAt = String(meta.runAtRaw || '').trim().toLowerCase().replace(/_/g, '-');
+  const runAtIsContextMenu = rawRunAt === 'context-menu' || rawRunAt === 'contextmenu';
+  const runAtIsDocumentBody = rawRunAt === 'document-body';
+  if (runAtIsContextMenu || runAtIsDocumentBody) {
+    for (let i = warnings.length - 1; i >= 0; i--) {
+      if (/Valor @run-at desconocido/i.test(String(warnings[i]))) warnings.splice(i, 1);
+    }
+  }
+  // @include/@exclude con regex (/patrón/flags): soportados con puerta JS en tiempo de ejecución
+  const regexIncludes = (meta.includes || []).filter((p) => parseRegexLiteral(p));
+  const regexExcludes = (meta.excludes || []).filter((p) => parseRegexLiteral(p));
+  if (regexIncludes.length) {
+    for (let i = warnings.length - 1; i >= 0; i--) {
+      if (/@include con regex/i.test(String(warnings[i]))) warnings.splice(i, 1);
+    }
+  }
 
   // Idioma: el elegido en el editor o, en automático, @language / extensión del fichero.
   let lang = '';
@@ -1275,10 +1368,10 @@ async function saveScript(payload) {
   // Patrones válidos para la API de Chrome: @match + @include que sean match patterns.
   const valid = (p) => ScriptDeckCore.validPattern(p);
   const matches = uniqueStrings([].concat(meta.matches || [], (meta.includes || []).filter(valid)).filter(valid));
-  if (!matches.length) {
+  if (!matches.length && !regexIncludes.length) {
     return {
       ok: false,
-      errors: ['Añade al menos un @match válido para Chrome (por ejemplo: *://*.ejemplo.com/*).'],
+      errors: ['Añade al menos un @match válido para Chrome (por ejemplo: *://*.ejemplo.com/*) o un @include con regex.'],
       warnings
     };
   }
@@ -1377,8 +1470,11 @@ async function saveScript(payload) {
     matches,
     includes: meta.includes || [],
     excludes: meta.excludes || [],
+    regexIncludes,
+    regexExcludes,
     excludeMatches,
-    runAt: meta.runAt || 'document_start',
+    runAt: runAtIsContextMenu ? 'context-menu' : runAtIsDocumentBody ? 'document_body' : meta.runAt || 'document_start',
+    runAtRaw: rawRunAt,
     runAtOverride: existing && existing.runAtOverride ? existing.runAtOverride : 'auto',
     runIn,
     allFrames: !!meta.allFrames && !meta.noframes,
@@ -1491,7 +1587,7 @@ async function reloadTabsForScript(script) {
     let n = 0;
     for (const tab of tabs) {
       if (!tab.id || !/^https?:\/\//i.test(tab.url || '')) continue;
-      if (matchesAny(script, tab.url)) {
+      if (scriptMatchesUrl(script, tab.url)) {
         chrome.tabs.reload(tab.id).catch(() => {});
         n++;
       }
@@ -1500,6 +1596,65 @@ async function reloadTabsForScript(script) {
   } catch (_) {
     return 0;
   }
+}
+
+// Ejecuta un script @run-at context-menu en la pestaña indicada (manual, desde popup o menú).
+async function runContextMenuScript(id, tabId) {
+  const scripts = await getScriptsMap();
+  const s = scripts[id];
+  if (!s) return { ok: false, error: 'script desconocido' };
+  if (s.kind === 'style') return { ok: false, error: 'el script no es ejecutable' };
+  if (effectiveRunAt(s) !== 'context-menu') return { ok: false, error: 'el script no es @run-at context-menu' };
+  if (!s.enabled) return { ok: false, error: 'el script está desactivado' };
+  let tid = typeof tabId === 'number' ? tabId : null;
+  if (tid === null) {
+    try {
+      const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      if (tabs && tabs[0]) tid = tabs[0].id;
+    } catch (_) {
+      /* noop */
+    }
+  }
+  if (tid === null) return { ok: false, error: 'no hay pestaña activa' };
+  let tab;
+  try {
+    tab = await chrome.tabs.get(tid);
+  } catch (_) {
+    return { ok: false, error: 'pestaña no disponible' };
+  }
+  const url = String(tab.url || '');
+  if (!/^(https?|file):\/\//i.test(url)) return { ok: false, error: 'página no soportada' };
+  if (isHostBlocked(hostOf(url))) return { ok: false, error: 'dominio bloqueado por la política gestionada' };
+  if (!scriptMatchesUrl(s, url)) return { ok: false, error: 'la URL actual no coincide con los patrones del script' };
+  const us = userScriptsApi();
+  if (!us || typeof us.execute !== 'function') return { ok: false, error: 'chrome.userScripts.execute no está disponible en este navegador' };
+  let shims;
+  try {
+    shims = await loadShimTexts();
+  } catch (e) {
+    return { ok: false, error: errText(e) };
+  }
+  const world = effectiveWorld(s);
+  const handlerVersion = chrome.runtime.getManifest().version;
+  const code = buildCode(Object.assign({}, s, { world }), shims, handlerVersion);
+  const injection = { target: { tabId: tid }, js: [{ code }] };
+  if (world === 'MAIN') {
+    injection.world = 'MAIN';
+  } else {
+    injection.world = 'USER_SCRIPT';
+    injection.worldId = USER_WORLD_ID;
+    try {
+      await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
+    } catch (_) {
+      /* noop */
+    }
+  }
+  try {
+    await us.execute(injection);
+  } catch (e) {
+    return { ok: false, error: 'No se pudo ejecutar: ' + errText(e) };
+  }
+  return { ok: true, id, name: s.name };
 }
 
 async function toggleScript(id, enabled) {
@@ -2231,6 +2386,14 @@ async function rebuildContextMenus() {
       if (activeTabId !== null && rec.tabId !== activeTabId) continue;
       items.push({ key, rec });
     }
+    // Scripts @run-at context-menu: se ofrecen para ejecutarlos a mano en la página activa.
+    let runItems = [];
+    try {
+      const scriptsAll = await getScriptsMap();
+      runItems = Object.values(scriptsAll).filter((s) => s.enabled && s.kind !== 'style' && effectiveRunAt(s) === 'context-menu');
+    } catch (_) {
+      runItems = [];
+    }
     await new Promise((resolve) => {
       try {
         chrome.contextMenus.removeAll(() => resolve());
@@ -2244,7 +2407,7 @@ async function rebuildContextMenus() {
     } catch (_) {
       /* noop */
     }
-    if (!items.length) return;
+    if (!items.length && !runItems.length) return;
     await new Promise((resolve) => {
       chrome.contextMenus.create({ id: 'sd-menu-root', title: 'Bloodmonkey', contexts: ['page', 'action', 'selection'] }, () => resolve());
     });
@@ -2254,6 +2417,18 @@ async function rebuildContextMenus() {
       try {
         chrome.contextMenus.create(
           { id, parentId: 'sd-menu-root', title: rec.name + (rec.scriptName ? ' (' + rec.scriptName + ')' : ''), contexts: ['page', 'action', 'selection'] },
+          () => void chrome.runtime.lastError
+        );
+      } catch (_) {
+        /* noop */
+      }
+    }
+    for (const s of runItems) {
+      const id = 'sd-run:' + s.id;
+      contextMenuKeys.set(id, 'run:' + s.id);
+      try {
+        chrome.contextMenus.create(
+          { id, parentId: 'sd-menu-root', title: 'Ejecutar: ' + s.name, contexts: ['page', 'action', 'selection'] },
           () => void chrome.runtime.lastError
         );
       } catch (_) {
@@ -2274,13 +2449,17 @@ async function rebuildContextMenus() {
 }
 
 if (chrome.contextMenus) {
-  chrome.contextMenus.onClicked.addListener((info) => {
+  chrome.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId === 'sd-install-link' && info.linkUrl) {
       chrome.tabs.create({ url: installPageUrl(info.linkUrl) }).catch(() => {});
       return;
     }
     const key = contextMenuKeys.get(info.menuItemId);
     if (!key) return;
+    if (String(key).indexOf('run:') === 0) {
+      runContextMenuScript(String(key).slice(4), tab && typeof tab.id === 'number' ? tab.id : undefined).catch((e) => console.error('[Bloodmonkey] run context-menu', e));
+      return;
+    }
     const rec = menuCommands.get(key);
     if (!rec) return;
     pushToTabFrame(rec.tabId, rec.frameId, rec.ch, { type: 'SD_MENU_CLICK', cmdId: rec.cmdId });
@@ -2646,6 +2825,8 @@ const HANDLERS = {
   SD_DELETE_SCRIPT: async (msg) => await deleteScript(msg.id, !!msg.permanent),
 
   SD_TOGGLE: async (msg) => await toggleScript(msg.id, !!msg.enabled),
+
+  SD_RUN_SCRIPT: async (msg) => await runContextMenuScript(msg.id, msg.tabId),
 
   SD_SCRIPT_RUN: async (msg) => {
     const id = String(msg.sdScriptId || '');
