@@ -193,6 +193,7 @@ body {
   const prefConfigMode = $('prefConfigMode');
   const prefLang = $('prefLang');
   const helpKeymapRows = $('helpKeymapRows');
+  const helpKeymapName = $('helpKeymapName');
   const sfUserSearch = $('sfUserSearch');
   const saveUserSearchBtn = $('saveUserSearchBtn');
   const prefFavicon = $('prefFavicon');
@@ -397,7 +398,7 @@ body {
     try {
       const t = document.createElement('div');
       t.className = 'toast' + (kind ? ' ' + kind : '');
-      t.textContent = text;
+      t.textContent = tr(text);
       document.body.append(t);
       setTimeout(() => t.remove(), 3600);
     } catch (_) {
@@ -655,6 +656,7 @@ body {
     prefs.editor = normalizeEditorPrefs(next);
     persistEditorPrefs();
     applyEditorPrefs();
+    if (key === 'keymap') renderHelpKeymap();
   }
 
   function saveAllEditorPrefs() {
@@ -743,6 +745,7 @@ body {
     // Las opciones de Configuración > Editor se generan desde Blood: regenerarlas en el nuevo idioma.
     renderEditorOptions();
     applyEditorPrefs();
+    renderHelpKeymap();
   }
 
   function applyConfigMode() {
@@ -789,11 +792,15 @@ body {
   // Tabla de atajos de la pestaña Ayuda: los datos vienen del núcleo Blood (OP_HELP, Blood 2.8+).
   function renderHelpKeymap() {
     if (!helpKeymapRows) return;
+    // La pestaña Ayuda muestra la tabla del «Mapeo de teclas» elegido en Configuración > Editor
+    // (windows, vscode, sublime; emacs y vim no tienen lista), como Tampermonkey 5.5.1.
+    const mapping = (prefs.editor && prefs.editor.keymap) || 'windows';
+    if (helpKeymapName) helpKeymapName.textContent = mapping;
     helpKeymapRows.textContent = '';
     let rows = [];
     if (Core && typeof Core.keymap === 'function') {
       try {
-        rows = Core.keymap('windows', currentLang()) || [];
+        rows = Core.keymap(mapping, currentLang()) || [];
       } catch (_) {
         rows = [];
       }
@@ -2064,13 +2071,13 @@ body {
     messagesEl.textContent = '';
     for (const line of list) {
       const p = document.createElement('div');
-      p.textContent = line;
+      p.textContent = tr(line);
       messagesEl.append(p);
     }
   }
 
   function setStatus(text, isError) {
-    saveStatusEl.textContent = text || '';
+    saveStatusEl.textContent = tr(text || '');
     saveStatusEl.classList.toggle('error', !!isError);
   }
 

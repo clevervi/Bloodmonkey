@@ -507,6 +507,111 @@ fn en_lookup(s: str) -> str {
     if s == "No se pudieron guardar las Descargas" {
         return "Could not save Downloads".clone()
     }
+    if s == "Ajustes guardados" {
+        return "Settings saved".clone()
+    }
+    if s == "Cambios sin guardar" {
+        return "Unsaved changes".clone()
+    }
+    if s == "Guardando…" {
+        return "Saving…".clone()
+    }
+    if s == "Guardado" {
+        return "Saved".clone()
+    }
+    if s == "Guardado con avisos" {
+        return "Saved with warnings".clone()
+    }
+    if s == "Error de sintaxis JS" {
+        return "JS syntax error".clone()
+    }
+    if s == "No se guardó" {
+        return "Not saved".clone()
+    }
+    if s == "No se pudo cambiar el estado" {
+        return "Could not change the state".clone()
+    }
+    if s == "Script restaurado" {
+        return "Script restored".clone()
+    }
+    if s == "Etiquetas guardadas" {
+        return "Tags saved".clone()
+    }
+    if s == "Servicio de Favicon guardado" {
+        return "Favicon service saved".clone()
+    }
+    if s == "Script gestionado por política: no se puede editar" {
+        return "Policy-managed script: cannot be edited".clone()
+    }
+    if s == "No se pudo exportar" {
+        return "Could not export".clone()
+    }
+    if s == "No se pudo instalar" {
+        return "Could not install".clone()
+    }
+    if s == "No hay scripts que exportar" {
+        return "No scripts to export".clone()
+    }
+    if s == "Selecciona al menos un script con las casillas de la izquierda" {
+        return "Select at least one script with the checkboxes on the left".clone()
+    }
+    if s == "Elige una acción para los scripts seleccionados" {
+        return "Choose an action for the selected scripts".clone()
+    }
+    if s == "Escribe el nombre de la clave" {
+        return "Enter the key name".clone()
+    }
+    if s == "Escribe una etiqueta" {
+        return "Enter a tag".clone()
+    }
+    if s == "Valor JSON no válido" {
+        return "Invalid JSON value".clone()
+    }
+    if s == "MCP desconectado" {
+        return "MCP disconnected".clone()
+    }
+    if s == "Ese proveedor todavía no está disponible: usa WebDAV" {
+        return "That provider is not available yet: use WebDAV".clone()
+    }
+    if s == "Google Drive, Dropbox y OneDrive todavía no están disponibles: usa WebDAV en Configuración" {
+        return "Google Drive, Dropbox and OneDrive are not available yet: use WebDAV in Settings".clone()
+    }
+    if s == "URL no válida: usa una dirección http:// o https://" {
+        return "Invalid URL: use an http:// or https:// address".clone()
+    }
+    if s == "Pega el código de conexión que te da la herramienta scriptdeck_get_connection_code" {
+        return "Paste the connection code given by the scriptdeck_get_connection_code tool".clone()
+    }
+    if s == "Configura primero la URL WebDAV en Configuración (modo Avanzado)" {
+        return "First set the WebDAV URL in Settings (Advanced mode)".clone()
+    }
+    if s == "Cambia el Modo de configuración a Avanzado para ver la sincronización WebDAV" {
+        return "Switch Configuration mode to Advanced to see WebDAV sync".clone()
+    }
+    if s == "Recarga la pestaña para aplicar" {
+        return "Reload the tab to apply".clone()
+    }
+    if s == "Userscripts activados" {
+        return "Userscripts enabled".clone()
+    }
+    if s == "Userscripts en pausa" {
+        return "Userscripts paused".clone()
+    }
+    if s == "Instrucciones copiadas" {
+        return "Instructions copied".clone()
+    }
+    if s == "No se pudo copiar" {
+        return "Could not copy".clone()
+    }
+    if s == "No se pudo enviar el comando" {
+        return "Could not send the command".clone()
+    }
+    if s == "Buscando actualizaciones…" {
+        return "Checking for updates…".clone()
+    }
+    if s == "Mapeo de teclas" {
+        return "Key Mapping".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }
@@ -773,9 +878,6 @@ fn en_lookup(s: str) -> str {
     }
     if s == "Buscar nuevos scripts…" {
         return "Search for new scripts…".clone()
-    }
-    if s == "Mapeo de teclas" {
-        return "Key map".clone()
     }
     if s == "Atajos de teclado" {
         return "Keyboard shortcuts".clone()

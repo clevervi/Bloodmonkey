@@ -78,8 +78,30 @@
     return typeof url === 'string' && /^https?:\/\//i.test(url);
   }
 
+  // Traduce textos dinámicos del popup (avisos del pie) cuando el idioma es inglés.
+  function trDyn(text) {
+    const s = String(text == null ? '' : text);
+    if (!s) return s;
+    let lang = 'es';
+    try {
+      lang = popupLang();
+    } catch (_) {
+      lang = 'es';
+    }
+    if (lang !== 'en') return s;
+    if (Core && typeof Core.translate === 'function') {
+      try {
+        const out = Core.translate(lang, s);
+        if (out) return out;
+      } catch (_) {
+        /* respaldo: texto original */
+      }
+    }
+    return s;
+  }
+
   function setHint(text) {
-    footerHintEl.textContent = text || '';
+    footerHintEl.textContent = trDyn(text || '');
   }
 
   function markReloadNeeded() {

@@ -565,3 +565,12 @@ Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Cod
 - Pruebas: Blood 66/66; `validate.mjs` 447; nueva UI 2.28 (15); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26 y UI 2.27 en verde.
 
 Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, i18n de textos dinámicos, keymaps de Ayuda según el mapeo de teclas, controles restantes de Seguridad (archivos locales, pestañas, incógnito, `@include`, lista negra remota), otros idiomas y port a Firefox.
+
+## Actualización 2.29.0 - Ayuda con Mapeo de teclas completo e i18n de textos dinámicos (Blood 3.4.0)
+
+- **Blood 3.4.0**: `OP_HELP` (25) → `Core.keymap(mapeo, idioma)` devuelve la tabla real de Tampermonkey 5.5.1 para windows (52), vscode (51) y sublime (89); emacs y vim sin lista. Descripciones en español e inglés (traducidas propias; se corrige «Shist-Ctrl-Z»).
+- **Ayuda > Editor**: la tarjeta sigue el «Mapeo de teclas» de Configuración > Editor y se regenera al cambiarlo o cambiar de idioma.
+- **i18n dinámico**: `toast()`, `showMessages()` y `setStatus()` del gestor y `setHint()` del popup pasan por `translate()`; 34 cadenas nuevas (313 en total). Pendientes los textos con variables.
+- Pruebas: Blood 66/66; `validate.mjs` 452; nueva UI 2.29 (18); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27 y UI 2.28 en verde.
+
+Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, textos dinámicos con variables, controles restantes de Seguridad (archivos locales, pestañas, incógnito, `@include`, lista negra remota), otros idiomas y port a Firefox.
