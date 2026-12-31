@@ -2,6 +2,7 @@
   'use strict';
 
   const Core = globalThis.ScriptDeckCore || null;
+  const $ = (id) => document.getElementById(id);
 
   const JS_TEMPLATE = `// ==UserScript==
 // @name         Mi script
@@ -67,56 +68,88 @@ body {
 }
 `;
 
+  const META_HINTS = ['@name', '@namespace', '@version', '@description', '@author', '@license', '@copyright', '@homepageURL', '@supportURL', '@updateURL', '@downloadURL', '@icon', '@icon64', '@match', '@include', '@exclude', '@exclude-match', '@grant', '@connect', '@require', '@resource', '@run-at', '@noframes', '@all-frames', '@world', '@inject-into', '@sandbox', '@unwrap', '@tag', '@antifeature', '@run-in'];
+  const GM_HINTS = ['GM_getValue', 'GM_setValue', 'GM_deleteValue', 'GM_listValues', 'GM_setValues', 'GM_getValues', 'GM_deleteValues', 'GM_addValueChangeListener', 'GM_removeValueChangeListener', 'GM_addStyle', 'GM_addElement', 'GM_setClipboard', 'GM_log', 'GM_info', 'GM_openInTab', 'GM_download', 'GM_xmlhttpRequest', 'GM_notification', 'GM_registerMenuCommand', 'GM_unregisterMenuCommand', 'GM_getResourceText', 'GM_getResourceURL', 'GM_getTab', 'GM_saveTab', 'GM_getTabs', 'GM_cookie', 'GM_audio', 'GM.getValue', 'GM.setValue', 'GM.deleteValue', 'GM.listValues', 'GM.getValues', 'GM.setValues', 'GM.deleteValues', 'GM.xmlHttpRequest', 'GM.info', 'GM.addStyle', 'GM.addElement', 'GM.setClipboard', 'GM.log', 'GM.openInTab', 'GM.download', 'GM.notification', 'GM.registerMenuCommand', 'GM.unregisterMenuCommand', 'GM.getResourceText', 'GM.getResourceUrl', 'GM.getTab', 'GM.saveTab', 'GM.getTabs', 'GM.cookie', 'GM.audio', 'unsafeWindow', 'window.onurlchange'];
+
   // ---------------------------------------------------------------------------
-  // Referencias del DOM
+  // Referencias
   // ---------------------------------------------------------------------------
-  const el = (id) => document.getElementById(id);
-  const subtitleEl = el('subtitle');
-  const coreBadgeEl = el('coreBadge');
-  const reloadExtBtn = el('reloadExt');
-  const apiBannerEl = el('apiBanner');
-  const openExtensionsBtn = el('openExtensions');
-  const copyInstructionsBtn = el('copyInstructions');
-  const retryApiBtn = el('retryApi');
-  const countBadgeEl = el('countBadge');
-  const newScriptBtn = el('newScript');
-  const importFilesBtn = el('importFilesBtn');
-  const importFilesInput = el('importFiles');
-  const installFromUrlBtn = el('installFromUrl');
-  const urlBoxEl = el('urlBox');
-  const urlInputEl = el('urlInput');
-  const urlInstallBtn = el('urlInstall');
-  const urlCancelBtn = el('urlCancel');
-  const scriptListEl = el('scriptList');
-  const sidebarEmptyEl = el('sidebarEmpty');
-  const editorEmptyEl = el('editorEmpty');
-  const editorEl = el('editor');
-  const editorNameEl = el('editorName');
-  const scriptIdLabelEl = el('scriptIdLabel');
-  const saveBtn = el('saveBtn');
-  const exportBtn = el('exportBtn');
-  const deleteBtn = el('deleteBtn');
-  const langSelect = el('langSelect');
-  const worldSelect = el('worldSelect');
-  const enabledCheck = el('enabledCheck');
-  const metaSummaryEl = el('metaSummary');
-  const connectPromptsEl = el('connectPrompts');
-  const updatesBarEl = el('updatesBar');
-  const panelEl = el('panel');
-  const runAtSelect = el('runAtSelect');
-  const checkUpdatesCheck = el('checkUpdatesCheck');
-  const scriptInfoEl = el('scriptInfo');
-  const themeToggleBtn = el('themeToggle');
-  const checkUpdatesBtn = el('checkUpdates');
-  const openSettingsBtn = el('openSettings');
-  const openTrashBtn = el('openTrash');
-  const exportAllBtn = el('exportAll');
-  const importAllBtn = el('importAllBtn');
-  const importAllInput = el('importAll');
-  const messagesEl = el('messages');
-  const sourceEditor = el('sourceEditor');
-  const saveStatusEl = el('saveStatus');
-  const compileHintEl = el('compileHint');
+  const subtitleEl = $('subtitle');
+  const coreBadgeEl = $('coreBadge');
+  const themeToggleBtn = $('themeToggle');
+  const reloadExtBtn = $('reloadExt');
+  const navBtns = Array.from(document.querySelectorAll('.tm-tab'));
+  const viewEls = { installed: $('viewInstalled'), settings: $('viewSettings'), utilities: $('viewUtilities'), about: $('viewAbout') };
+  const apiBannerEl = $('apiBanner');
+  const openExtensionsBtn = $('openExtensions');
+  const copyInstructionsBtn = $('copyInstructions');
+  const retryApiBtn = $('retryApi');
+  const connectPromptsEl = $('connectPrompts');
+  const updatesBarEl = $('updatesBar');
+  const countBadgeEl = $('countBadge');
+  const listModeEl = $('listMode');
+  const searchInput = $('searchInput');
+  const sortSelect = $('sortSelect');
+  const filterSelect = $('filterSelect');
+  const newScriptTopBtn = $('newScriptTop');
+  const importTopBtn = $('importTop');
+  const scriptListEl = $('scriptList');
+  const sidebarEmptyEl = $('sidebarEmpty');
+  const editorEmptyEl = $('editorEmpty');
+  const editorEl = $('editor');
+  const backToListBtn = $('backToList');
+  const editorNameEl = $('editorName');
+  const scriptIdLabelEl = $('scriptIdLabel');
+  const saveBtn = $('saveBtn');
+  const exportBtn = $('exportBtn');
+  const deleteBtn = $('deleteBtn');
+  const dTabs = Array.from(document.querySelectorAll('.dt-tab'));
+  const dtabEditorEl = $('dtabEditor');
+  const dtabSettingsEl = $('dtabSettings');
+  const langSelect = $('langSelect');
+  const worldSelect = $('worldSelect');
+  const runAtSelect = $('runAtSelect');
+  const enabledCheck = $('enabledCheck');
+  const checkUpdatesCheck = $('checkUpdatesCheck');
+  const findBtn = $('findBtn');
+  const metaSummaryEl = $('metaSummary');
+  const messagesEl = $('messages');
+  const editorHostEl = $('editorHost');
+  const sourceEditor = $('sourceEditor');
+  const saveStatusEl = $('saveStatus');
+  const compileHintEl = $('compileHint');
+  const scriptInfoEl = $('scriptInfo');
+  const metaTableEl = $('metaTable');
+  const settingsForm = $('settingsForm');
+  const sfAutoReload = $('sfAutoReload');
+  const sfUrlDetection = $('sfUrlDetection');
+  const sfCheckOnStart = $('sfCheckOnStart');
+  const sfInterval = $('sfInterval');
+  const sfTrashMode = $('sfTrashMode');
+  const saveSettingsBtn = $('saveSettingsBtn');
+  const prefTheme = $('prefTheme');
+  const prefFontSize = $('prefFontSize');
+  const prefTabSize = $('prefTabSize');
+  const prefWrap = $('prefWrap');
+  const prefAutocomplete = $('prefAutocomplete');
+  const newScriptBtn = $('newScript');
+  const importFilesBtn = $('importFilesBtn');
+  const importFilesInput = $('importFiles');
+  const installFromUrlBtn = $('installFromUrl');
+  const urlBoxEl = $('urlBox');
+  const urlInputEl = $('urlInput');
+  const urlInstallBtn = $('urlInstall');
+  const urlCancelBtn = $('urlCancel');
+  const checkUpdatesBtn = $('checkUpdates');
+  const exportAllBtn = $('exportAll');
+  const importAllBtn = $('importAllBtn');
+  const importAllInput = $('importAll');
+  const trashPanelEl = $('trashPanel');
+  const trashCountEl = $('trashCount');
+  const aboutExtVersion = $('aboutExtVersion');
+  const aboutExtVersion2 = $('aboutExtVersion2');
+  const aboutCore = $('aboutCore');
+  const aboutScripts = $('aboutScripts');
 
   // ---------------------------------------------------------------------------
   // Estado
@@ -130,17 +163,37 @@ body {
   let settings = {};
   let stats = {};
   let connectGrants = {};
-  let panelMode = '';
   let runtimeErrors = {};
+  let extensionVersion = '';
   let selectedId = null;
-  let draft = null; // { id, source, language, worldMode, enabled, sourceUrl, fileName }
+  let draft = null;
   let dirty = false;
+  let detailOpen = false;
+  let activeView = 'installed';
+  let activeDTab = 'editor';
+  let cm = null;
+  let syncingCm = false;
+  let previewTimer = null;
+
+  const prefs = {
+    theme: 'dark',
+    fontSize: '13',
+    tabSize: '2',
+    wrap: false,
+    autocomplete: true
+  };
+  try {
+    prefs.theme = localStorage.getItem('sd-theme') === 'light' ? 'light' : 'dark';
+    prefs.fontSize = localStorage.getItem('sd-font') || '13';
+    prefs.tabSize = localStorage.getItem('sd-tab') || '2';
+    prefs.wrap = localStorage.getItem('sd-wrap') === '1';
+    prefs.autocomplete = localStorage.getItem('sd-autocomplete') !== '0';
+  } catch (_) {
+    /* noop */
+  }
 
   function send(message) {
-    return chrome.runtime.sendMessage(message).catch((e) => ({
-      ok: false,
-      error: String((e && e.message) || e)
-    }));
+    return chrome.runtime.sendMessage(message).catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
   }
 
   function extPageUrl() {
@@ -150,10 +203,19 @@ body {
   }
 
   function instructionsText() {
-    return (
-      'ScriptDeck: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" ' +
-      '(en Chrome: "Allow User Scripts") y recarga la extensión.'
-    );
+    return 'ScriptDeck: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.';
+  }
+
+  function toast(text, kind) {
+    try {
+      const t = document.createElement('div');
+      t.className = 'toast' + (kind ? ' ' + kind : '');
+      t.textContent = text;
+      document.body.append(t);
+      setTimeout(() => t.remove(), 3600);
+    } catch (_) {
+      /* noop */
+    }
   }
 
   function detectLangFromName(name) {
@@ -194,13 +256,183 @@ body {
     );
   }
 
+  function fmtDate(ts) {
+    try {
+      return new Date(ts).toLocaleString('es', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function downloadText(fileName, text, mime) {
+    const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+
   // ---------------------------------------------------------------------------
-  // Cabecera / banner / estado global
+  // Tema y preferencias del editor
+  // ---------------------------------------------------------------------------
+  function applyTheme(theme) {
+    prefs.theme = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = prefs.theme;
+    try {
+      localStorage.setItem('sd-theme', prefs.theme);
+    } catch (_) {
+      /* noop */
+    }
+    if (prefTheme) prefTheme.value = prefs.theme;
+    if (cm) {
+      cm.setOption('theme', prefs.theme === 'light' ? 'default' : 'material-darker');
+      cm.refresh();
+    }
+  }
+
+  function applyEditorPrefs() {
+    const size = parseInt(prefs.fontSize, 10) || 13;
+    const tab = parseInt(prefs.tabSize, 10) || 2;
+    if (prefFontSize) prefFontSize.value = String(size);
+    if (prefTabSize) prefTabSize.value = String(tab);
+    if (prefWrap) prefWrap.checked = !!prefs.wrap;
+    if (prefAutocomplete) prefAutocomplete.checked = !!prefs.autocomplete;
+    if (cm) {
+      cm.getWrapperElement().style.fontSize = size + 'px';
+      cm.setOption('lineWrapping', !!prefs.wrap);
+      cm.setOption('tabSize', tab);
+      cm.setOption('indentUnit', tab);
+      cm.refresh();
+    }
+  }
+
+  function savePref(key, value) {
+    prefs[key] = value;
+    try {
+      const map = { theme: 'sd-theme', fontSize: 'sd-font', tabSize: 'sd-tab', wrap: 'sd-wrap', autocomplete: 'sd-autocomplete' };
+      const raw = typeof value === 'boolean' ? (value ? '1' : '0') : String(value);
+      localStorage.setItem(map[key], raw);
+    } catch (_) {
+      /* noop */
+    }
+    applyEditorPrefs();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cabecera / banners / vistas
   // ---------------------------------------------------------------------------
   function renderBanner() {
     apiBannerEl.hidden = !!apiAvailable;
   }
 
+  function renderHeader(state) {
+    const coreVersion = (state && state.core && state.core.version) || '';
+    if (state && state.ok) {
+      extensionVersion = state.extensionVersion || extensionVersion;
+      subtitleEl.textContent = 'Userscripts nativos · ScriptDeck ' + extensionVersion + (coreVersion ? ' · Blood ' + coreVersion : '');
+      coreBadgeEl.textContent = state.core && state.core.available ? 'Blood ' + coreVersion : 'Blood no disponible';
+    }
+    aboutExtVersion.textContent = extensionVersion || '—';
+    aboutExtVersion2.textContent = extensionVersion || '—';
+    aboutCore.textContent = coreVersion || '—';
+    aboutScripts.textContent = String(scripts.length);
+  }
+
+  function renderAbout() {
+    aboutExtVersion.textContent = extensionVersion || '—';
+    aboutExtVersion2.textContent = extensionVersion || '—';
+    aboutCore.textContent = (Core && Core.available() && Core.version()) || '—';
+    aboutScripts.textContent = String(scripts.length);
+  }
+
+  function showView(view) {
+    if (!viewEls[view]) view = 'installed';
+    activeView = view;
+    for (const b of navBtns) {
+      const on = b.dataset.view === view;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    for (const k of Object.keys(viewEls)) viewEls[k].hidden = k !== view;
+    if (view === 'installed') renderLayout();
+    if (view === 'settings') renderSettingsView();
+    if (view === 'utilities') renderTrash();
+    if (view === 'about') renderAbout();
+  }
+
+  function setActiveDetailTab(tab) {
+    activeDTab = tab === 'settings' ? 'settings' : 'editor';
+    for (const b of dTabs) {
+      const on = b.dataset.dtab === activeDTab;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    dtabEditorEl.hidden = activeDTab !== 'editor';
+    dtabSettingsEl.hidden = activeDTab !== 'settings';
+    if (activeDTab === 'settings') {
+      renderScriptInfo();
+      renderMetaTable();
+    }
+    if (activeDTab === 'editor' && cm) setTimeout(() => cm.refresh(), 20);
+  }
+
+  function renderLayout() {
+    const showDetail = detailOpen && !!draft;
+    listModeEl.hidden = showDetail;
+    editorEl.hidden = !showDetail;
+    editorEmptyEl.hidden = showDetail;
+    if (!showDetail) renderEmptyState();
+  }
+
+  function renderEmptyState() {
+    editorEmptyEl.textContent = '';
+    if (scripts.length === 0) {
+      const h = document.createElement('h2');
+      h.textContent = 'Tu gestor de userscripts';
+      const p = document.createElement('p');
+      p.textContent = 'ScriptDeck no trae scripts de fábrica. Instala los tuyos con su cabecera // ==UserScript== (@name, @match, @grant…) desde Utilidades o con los botones de arriba: se ejecutarán solos en las páginas que coincidan.';
+      const ul = document.createElement('ul');
+      for (const t of [
+        'JavaScript y TypeScript: scripts (el TS se transpila a JS con el núcleo Blood).',
+        'CSS y SCSS: estilos inyectados en las páginas (el SCSS se compila a CSS).',
+        '@grant con APIs GM_* / GM.* → mundo aislado; @grant none o unsafeWindow → mundo de la página (MAIN).',
+        '@require y @resource se descargan al guardar (con SRI opcional); @updateURL/@downloadURL activan las actualizaciones.'
+      ]) {
+        const li = document.createElement('li');
+        li.textContent = t;
+        ul.append(li);
+      }
+      const actions = document.createElement('div');
+      actions.className = 'quick-actions';
+      const mk = (label, cls, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn' + (cls ? ' ' + cls : '');
+        b.textContent = label;
+        b.addEventListener('click', fn);
+        return b;
+      };
+      actions.append(
+        mk('+ Nuevo script', '', () => newDraft(JS_TEMPLATE, 'javascript')),
+        mk('Importar archivos…', 'btn-ghost', () => { importFilesInput.value = ''; importFilesInput.click(); }),
+        mk('Instalar desde URL…', 'btn-ghost', () => { showView('utilities'); urlBoxEl.hidden = false; urlInputEl.focus(); })
+      );
+      editorEmptyEl.append(h, p, ul, actions);
+    } else {
+      const p = document.createElement('p');
+      p.style.margin = '0';
+      p.textContent = 'Selecciona un script de la lista para abrirlo en el editor, o crea uno nuevo con «+ Nuevo script». Cada script tiene su pestaña de Editor y de Ajustes.';
+      editorEmptyEl.append(p);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Prompts @connect y actualizaciones
+  // ---------------------------------------------------------------------------
   function renderConnectPrompts() {
     connectPromptsEl.textContent = '';
     if (!prompts.length) {
@@ -223,7 +455,7 @@ body {
       const mk = (label, decision) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'btn btn-ghost';
+        b.className = 'btn btn-ghost btn-sm';
         b.textContent = label;
         b.addEventListener('click', async () => {
           b.disabled = true;
@@ -256,24 +488,23 @@ body {
       text.className = 'ub-text';
       text.textContent = u.name + ': v' + u.currentVersion + ' → v' + u.version + (u.localModified ? ' · modificado localmente (se sobrescribirá)' : '');
       const apply = document.createElement('button');
-      apply.className = 'btn';
+      apply.className = 'btn btn-sm';
       apply.type = 'button';
       apply.textContent = 'Actualizar';
       apply.addEventListener('click', async () => {
         apply.disabled = true;
-        setStatus('Actualizando…');
         const res = await send({ type: 'SD_APPLY_UPDATE', id: u.id });
         if (res && res.ok) {
           await refreshState();
           await selectScript(res.id);
           showMessages('ok', ['Actualizado a v' + res.script.version + '.']);
+          toast('Actualizado a v' + res.script.version, 'ok');
         } else {
-          showMessages('error', (res && res.errors) || [(res && res.error) || 'No se pudo actualizar']);
-          setStatus('Error al actualizar', true);
+          toast('No se pudo actualizar: ' + ((res && res.error) || 'error'), 'error');
         }
       });
       const dismiss = document.createElement('button');
-      dismiss.className = 'btn btn-ghost';
+      dismiss.className = 'btn btn-ghost btn-sm';
       dismiss.type = 'button';
       dismiss.textContent = 'Descartar';
       dismiss.addEventListener('click', async () => {
@@ -285,268 +516,255 @@ body {
     }
   }
 
-  function renderPanel() {
-    panelEl.textContent = '';
-    if (!panelMode) {
-      panelEl.hidden = true;
+  function renderTrash() {
+    if (!trashPanelEl) return;
+    if (trashCountEl) trashCountEl.textContent = String(trash.length);
+    trashPanelEl.textContent = '';
+    if (!trash.length) {
+      const p = document.createElement('div');
+      p.className = 'muted small';
+      p.textContent = 'La papelera está vacía.';
+      trashPanelEl.append(p);
       return;
     }
-    panelEl.hidden = false;
-    const head = document.createElement('div');
-    head.className = 'panel-head';
-    const h = document.createElement('strong');
-    h.textContent = panelMode === 'settings' ? 'Ajustes' : 'Papelera (' + trash.length + ')';
-    const close = document.createElement('button');
-    close.className = 'btn btn-ghost';
-    close.type = 'button';
-    close.textContent = 'Cerrar';
-    close.addEventListener('click', () => {
-      panelMode = '';
-      renderPanel();
-    });
-    head.append(h, close);
-    panelEl.append(head);
-
-    if (panelMode === 'settings') {
-      const form = document.createElement('div');
-      form.className = 'settings-form';
-      const check = (label, key) => {
-        const l = document.createElement('label');
-        l.className = 'sf-check';
-        const i = document.createElement('input');
-        i.type = 'checkbox';
-        i.checked = settings[key] !== false;
-        i.dataset.key = key;
-        const s = document.createElement('span');
-        s.textContent = label;
-        l.append(i, s);
-        return l;
-      };
-      const intervalLabel = document.createElement('label');
-      intervalLabel.className = 'sf-field';
-      const il = document.createElement('span');
-      il.textContent = 'Intervalo de actualización (horas)';
-      const interval = document.createElement('input');
-      interval.type = 'number';
-      interval.min = '1';
-      interval.max = '168';
-      interval.value = String(settings.updateIntervalHours || 12);
-      interval.id = 'sfInterval';
-      intervalLabel.append(il, interval);
-      const trashLabel = document.createElement('label');
-      trashLabel.className = 'sf-field';
-      const tl = document.createElement('span');
-      tl.textContent = 'Al eliminar un script';
-      const trashSel = document.createElement('select');
-      trashSel.id = 'sfTrashMode';
-      for (const [v, t] of [['trash', 'Papelera (se puede restaurar)'], ['permanent', 'Eliminar permanentemente']]) {
-        const o = document.createElement('option');
-        o.value = v;
-        o.textContent = t;
-        if ((settings.trashMode || 'trash') === v) o.selected = true;
-        trashSel.append(o);
-      }
-      trashLabel.append(tl, trashSel);
-      const save = document.createElement('button');
-      save.className = 'btn';
-      save.type = 'button';
-      save.textContent = 'Guardar ajustes';
-      save.addEventListener('click', async () => {
-        const patch = {
-          autoReload: form.querySelector('[data-key="autoReload"]').checked,
-          urlDetection: form.querySelector('[data-key="urlDetection"]').checked,
-          checkUpdatesOnStart: form.querySelector('[data-key="checkUpdatesOnStart"]').checked,
-          updateIntervalHours: Number(interval.value) || 12,
-          trashMode: trashSel.value
-        };
-        await send({ type: 'SD_SAVE_SETTINGS', settings: patch });
-        await refreshState();
-        showMessages('ok', ['Ajustes guardados.']);
-      });
-      form.append(
-        check('Recargar pestañas automáticamente al activar/desactivar', 'autoReload'),
-        check('Detectar URLs .user.js y abrir la página de instalación', 'urlDetection'),
-        check('Buscar actualizaciones al iniciar el navegador', 'checkUpdatesOnStart'),
-        intervalLabel,
-        trashLabel,
-        save
-      );
-      panelEl.append(form);
-    } else if (panelMode === 'trash') {
-      if (!trash.length) {
-        const p = document.createElement('div');
-        p.className = 'muted small';
-        p.textContent = 'La papelera está vacía.';
-        panelEl.append(p);
-      } else {
-        const list = document.createElement('div');
-        list.className = 'trash-list';
-        for (const t of trash) {
-          const row = document.createElement('div');
-          row.className = 'trash-row';
-          const txt = document.createElement('span');
-          txt.textContent = t.name + ' v' + (t.version || '') + ' · eliminado ' + new Date(t.deletedAt).toLocaleString('es');
-          const restore = document.createElement('button');
-          restore.className = 'btn';
-          restore.type = 'button';
-          restore.textContent = 'Restaurar';
-          restore.addEventListener('click', async () => {
-            const res = await send({ type: 'SD_RESTORE_TRASH', id: t.id });
-            await refreshState();
-            if (res && res.ok) {
-              await selectScript(res.id);
-              showMessages('ok', ['Script restaurado.']);
-            }
-          });
-          const del = document.createElement('button');
-          del.className = 'btn btn-danger';
-          del.type = 'button';
-          del.textContent = 'Eliminar';
-          del.addEventListener('click', async () => {
-            await send({ type: 'SD_DELETE_TRASH', id: t.id });
-            await refreshState();
-          });
-          row.append(txt, restore, del);
-          list.append(row);
-        }
-        panelEl.append(list);
-      }
-      if (trash.length) {
-        const empty = document.createElement('button');
-        empty.className = 'btn btn-danger';
-        empty.type = 'button';
-        empty.textContent = 'Vaciar papelera';
-        empty.addEventListener('click', async () => {
-          if (!window.confirm('¿Vaciar la papelera? No se puede deshacer.')) return;
-          await send({ type: 'SD_EMPTY_TRASH' });
-          await refreshState();
-        });
-        panelEl.append(empty);
-      }
-    }
-  }
-
-  function renderScriptInfo() {
-    if (!draft || !draft.id) {
-      scriptInfoEl.hidden = true;
-      return;
-    }
-    const lines = [];
-    const st = stats[draft.id];
-    lines.push(st && st.runs ? 'Ejecuciones: ' + st.runs + ' · última: ' + new Date(st.lastRun).toLocaleString('es') : 'Ejecuciones: 0 (aún no se ha ejecutado)');
-    const summary = scripts.find((x) => x.id === draft.id);
-    if (summary && summary.localModified) lines.push('⚠ Modificado localmente: se sobrescribirá si aplicas una actualización.');
-    if (draft.sourceUrl) lines.push('Origen: ' + draft.sourceUrl);
-    const g = connectGrants[draft.id] || {};
-    const hosts = Object.keys(g.hosts || {});
-    scriptInfoEl.textContent = '';
-    const text = document.createElement('div');
-    text.textContent = lines.join(' · ');
-    scriptInfoEl.append(text);
-    if (g.all === true || hosts.length) {
+    for (const t of trash) {
       const row = document.createElement('div');
-      row.className = 'grants-row';
-      const label = document.createElement('span');
-      label.textContent = 'Permisos @connect:';
-      row.append(label);
-      if (g.all === true) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'menu-command';
-        b.textContent = 'todos los dominios ✕';
-        b.title = 'Revocar permiso para todos los dominios';
-        b.addEventListener('click', async () => {
-          await send({ type: 'SD_CONNECT_REVOKE', scriptId: draft.id, host: '*' });
-          await refreshState();
-        });
-        row.append(b);
-      }
-      for (const host of hosts) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'menu-command';
-        b.textContent = host + ' (' + g.hosts[host] + ') ✕';
-        b.title = 'Revocar permiso';
-        b.addEventListener('click', async () => {
-          await send({ type: 'SD_CONNECT_REVOKE', scriptId: draft.id, host });
-          await refreshState();
-        });
-        row.append(b);
-      }
-      scriptInfoEl.append(row);
+      row.className = 'trash-row';
+      const txt = document.createElement('span');
+      txt.textContent = t.name + ' v' + (t.version || '') + ' · eliminado ' + fmtDate(t.deletedAt);
+      const restore = document.createElement('button');
+      restore.className = 'btn btn-sm';
+      restore.type = 'button';
+      restore.textContent = 'Restaurar';
+      restore.addEventListener('click', async () => {
+        const res = await send({ type: 'SD_RESTORE_TRASH', id: t.id });
+        await refreshState();
+        if (res && res.ok) {
+          await selectScript(res.id);
+          toast('Script restaurado', 'ok');
+        }
+      });
+      const del = document.createElement('button');
+      del.className = 'btn btn-danger btn-sm';
+      del.type = 'button';
+      del.textContent = 'Eliminar';
+      del.addEventListener('click', async () => {
+        await send({ type: 'SD_DELETE_TRASH', id: t.id });
+        await refreshState();
+      });
+      row.append(txt, restore, del);
+      trashPanelEl.append(row);
     }
-    scriptInfoEl.hidden = false;
-  }
-
-  function renderHeader(state) {
-    const coreVersion = (state && state.core && state.core.version) || '';
-    const extVersion = (state && state.extensionVersion) || '';
-    if (state && state.ok) {
-      subtitleEl.textContent = 'Userscripts nativos · ScriptDeck ' + (extVersion || '') + (coreVersion ? ' · Blood ' + coreVersion : '');
-      coreBadgeEl.textContent = state.core && state.core.available ? 'Blood ' + coreVersion : 'Blood no disponible';
-    }
-  }
-
-  async function refreshState() {
-    const state = await send({ type: 'SD_GET_STATE' });
-    if (!state || !state.ok) {
-      subtitleEl.textContent = 'No se pudo hablar con el service worker: ' + ((state && state.error) || 'sin respuesta');
-      return state;
-    }
-    scripts = Array.isArray(state.scripts) ? state.scripts.slice() : [];
-    prompts = Array.isArray(state.prompts) ? state.prompts.slice() : [];
-    updates = Array.isArray(state.updates) ? state.updates.slice() : [];
-    trash = Array.isArray(state.trash) ? state.trash.slice() : [];
-    settings = state.settings && typeof state.settings === 'object' ? state.settings : {};
-    stats = state.stats && typeof state.stats === 'object' ? state.stats : {};
-    connectGrants = state.connectGrants && typeof state.connectGrants === 'object' ? state.connectGrants : {};
-    apiAvailable = state.apiAvailable !== false;
-    runtimeErrors = (state.runtime && state.runtime.errors) || {};
-    renderHeader(state);
-    renderBanner();
-    renderConnectPrompts();
-    renderUpdatesBar();
-    renderPanel();
-    openTrashBtn.textContent = 'Papelera' + (trash.length ? ' (' + trash.length + ')' : '');
-    renderList();
-    if (selectedId && !scripts.some((s) => s.id === selectedId)) {
-      showEmptyEditor();
-    }
-    if (draft) renderScriptInfo();
-    return state;
+    const empty = document.createElement('button');
+    empty.className = 'btn btn-danger btn-sm';
+    empty.type = 'button';
+    empty.style.marginTop = '8px';
+    empty.textContent = 'Vaciar papelera';
+    empty.addEventListener('click', async () => {
+      if (!window.confirm('¿Vaciar la papelera? No se puede deshacer.')) return;
+      await send({ type: 'SD_EMPTY_TRASH' });
+      await refreshState();
+    });
+    trashPanelEl.append(empty);
   }
 
   // ---------------------------------------------------------------------------
-  // Lista lateral
+  // Lista de scripts
   // ---------------------------------------------------------------------------
+  function filteredScripts() {
+    const q = String(searchInput.value || '').trim().toLowerCase();
+    const filter = filterSelect.value;
+    const sort = sortSelect.value;
+    const updIds = new Set(updates.map((u) => u.id));
+    let list = scripts.slice();
+    if (filter === 'on') list = list.filter((s) => s.enabled);
+    else if (filter === 'off') list = list.filter((s) => !s.enabled);
+    else if (filter === 'updates') list = list.filter((s) => updIds.has(s.id));
+    if (q) {
+      list = list.filter((s) => (s.name + ' ' + (s.description || '') + ' ' + (s.namespace || '') + ' ' + (s.matches || []).join(' ')).toLowerCase().indexOf(q) !== -1);
+    }
+    if (sort === 'updated') list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    else if (sort === 'enabled') list.sort((a, b) => Number(!!b.enabled) - Number(!!a.enabled) || String(a.name).localeCompare(String(b.name)));
+    else list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return list;
+  }
+
+  function iconFor(s) {
+    const av = document.createElement('span');
+    av.className = 'script-avatar';
+    av.textContent = String(s.name || '?').trim().slice(0, 1).toUpperCase();
+    if (s.icon && /^(https?:|data:image\/)/i.test(s.icon)) {
+      const img = document.createElement('img');
+      img.src = s.icon;
+      img.alt = '';
+      img.onerror = () => img.remove();
+      av.append(img);
+    }
+    return av;
+  }
+
+  function actionBtn(title, svgPath, cls, fn) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'row-btn' + (cls ? ' ' + cls : '');
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + svgPath + '</svg>';
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      fn();
+    });
+    return b;
+  }
+
+  async function toggleFromList(s, want) {
+    const res = await send({ type: 'SD_TOGGLE', id: s.id, enabled: want });
+    if (!res || !res.ok) {
+      toast('No se pudo cambiar: ' + ((res && res.error) || 'error'), 'error');
+    } else if (res.registrationError) {
+      toast('Error al registrar: ' + res.registrationError, 'error');
+    } else {
+      toast(want ? 'Activado «' + s.name + '»' : 'Desactivado «' + s.name + '»', 'ok');
+    }
+    await refreshState();
+  }
+
+  async function exportScriptById(id) {
+    const res = await send({ type: 'SD_GET_SCRIPT', id });
+    if (!res || !res.ok || !res.script) {
+      toast('No se pudo exportar', 'error');
+      return;
+    }
+    const s = res.script;
+    let fileName = s.fileName || '';
+    const lang = s.languageMode && s.languageMode !== 'auto' ? s.languageMode : s.language || 'javascript';
+    if (!fileName || !/\.[a-z0-9]+$/i.test(fileName)) {
+      fileName = slugName(s.name) + (s.kind === 'style' ? (lang === 'scss' ? '.scss' : '.css') : extFor(lang));
+    }
+    downloadText(fileName, s.source || '', 'text/plain;charset=utf-8');
+    toast('Exportado como ' + fileName, 'ok');
+  }
+
+  async function deleteScriptById(id) {
+    const s = scripts.find((x) => x.id === id);
+    if (!s) return;
+    const msg = settings.trashMode === 'permanent' ? '¿Eliminar el script «' + s.name + '»? No se puede deshacer.' : '¿Eliminar el script «' + s.name + '»? Se moverá a la papelera.';
+    if (!window.confirm(msg)) return;
+    const res = await send({ type: 'SD_DELETE_SCRIPT', id });
+    if (!res || !res.ok) {
+      toast('No se pudo eliminar: ' + ((res && res.error) || 'error'), 'error');
+      return;
+    }
+    toast(res.trashed ? 'Script movido a la papelera' : 'Script eliminado', 'ok');
+    if (selectedId === id) {
+      detailOpen = false;
+      draft = null;
+      selectedId = null;
+      dirty = false;
+    }
+    await refreshState();
+  }
+
   function renderList() {
     scriptListEl.textContent = '';
     countBadgeEl.textContent = String(scripts.length);
     sidebarEmptyEl.hidden = scripts.length > 0;
-    for (const s of scripts) {
+    if (!scripts.length) {
+      sidebarEmptyEl.textContent = '';
+      const p = document.createElement('p');
+      p.style.margin = '0 0 8px';
+      p.textContent = 'Aún no hay scripts instalados. Crea uno nuevo, importa un archivo o instálalo desde una URL.';
+      sidebarEmptyEl.append(p);
+    }
+    const list = filteredScripts();
+    if (scripts.length && !list.length) {
+      const p = document.createElement('li');
+      p.className = 'tm-list-empty';
+      p.textContent = 'Ningún script coincide con el filtro de búsqueda.';
+      scriptListEl.append(p);
+      return;
+    }
+    const updIds = new Map(updates.map((u) => [u.id, u]));
+    for (const s of list) {
       const li = document.createElement('li');
-      li.className = 'script-item' + (s.enabled ? '' : ' is-off') + (s.id === selectedId ? ' active' : '');
+      li.className = 'script-item' + (s.enabled ? '' : ' is-off') + (s.id === selectedId && detailOpen ? ' active' : '');
       li.dataset.id = s.id;
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
 
+      // switch
+      const label = document.createElement('label');
+      label.className = 'switch';
+      label.title = s.enabled ? 'Desactivar' : 'Activar';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = !!s.enabled;
+      input.setAttribute('aria-label', 'Activar ' + s.name);
+      input.addEventListener('click', (ev) => ev.stopPropagation());
+      input.addEventListener('change', (ev) => {
+        ev.stopPropagation();
+        toggleFromList(s, input.checked);
+      });
+      const slider = document.createElement('span');
+      slider.className = 'slider';
+      label.append(input, slider);
+      label.addEventListener('click', (ev) => ev.stopPropagation());
+
+      const main = document.createElement('div');
+      main.className = 'script-item-main';
+
       const top = document.createElement('div');
       top.className = 'script-item-top';
-      const dot = document.createElement('span');
-      dot.className = 'dot';
       const name = document.createElement('span');
       name.className = 'script-item-name';
       name.textContent = s.name;
-      top.append(dot, name);
+      const ver = document.createElement('span');
+      ver.className = 'ver';
+      ver.textContent = 'v' + (s.version || '0.0.0');
+      top.append(name, ver);
+      if (updIds.has(s.id)) top.append(Object.assign(document.createElement('span'), { className: 'chip ok', textContent: 'actualización v' + updIds.get(s.id).version }));
+      if (s.localModified) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: 'modificado local', title: 'Editado tras instalarlo desde URL' }));
+      if (s.antifeatures && s.antifeatures.length) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: '@antifeature' }));
 
+      main.append(top);
+      if (s.description) {
+        const desc = document.createElement('p');
+        desc.className = 'script-desc';
+        desc.textContent = s.description;
+        main.append(desc);
+      }
       const meta = document.createElement('div');
-      meta.className = 'script-item-meta';
-      const parts = ['v' + (s.version || '0.0.0'), s.kind === 'style' ? 'estilo' : worldText(s.world), langText(s.language)];
-      if (!s.enabled) parts.push('desactivado');
-      if (runtimeErrors[s.id]) parts.push('⚠ error al registrar');
-      meta.textContent = parts.join(' · ');
+      meta.className = 'script-meta';
+      const bits = [];
+      bits.push(s.kind === 'style' ? 'Estilo' : worldText(s.world));
+      bits.push(langText(s.language));
+      bits.push((s.matches || []).length + ' match' + ((s.matches || []).length === 1 ? '' : 'es'));
+      if (s.grants && s.grants.length) bits.push(s.grants.length + ' GM');
+      const stt = stats[s.id];
+      if (stt && stt.runs) bits.push(stt.runs + ' ejec.');
+      if (s.updatedAt) bits.push('Actualizado ' + fmtDate(s.updatedAt));
+      bits.forEach((b, i) => {
+        if (i) {
+          const dot = document.createElement('span');
+          dot.className = 'dot-sep';
+          dot.textContent = '·';
+          meta.append(dot);
+        }
+        const sp = document.createElement('span');
+        sp.textContent = b;
+        meta.append(sp);
+      });
+      main.append(meta);
 
-      li.append(top, meta);
+      const actions = document.createElement('div');
+      actions.className = 'script-item-actions';
+      actions.append(
+        actionBtn('Editar', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', '', () => selectScript(s.id)),
+        actionBtn('Exportar', '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>', '', () => exportScriptById(s.id)),
+        actionBtn('Eliminar', '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', 'danger', () => deleteScriptById(s.id))
+      );
+
+      li.append(label, iconFor(s), main, actions);
       li.addEventListener('click', () => selectScript(s.id));
       li.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
@@ -559,15 +777,94 @@ body {
   }
 
   // ---------------------------------------------------------------------------
-  // Editor
+  // Editor (CodeMirror + respaldo en textarea)
   // ---------------------------------------------------------------------------
-  function showEmptyEditor() {
-    selectedId = null;
-    draft = null;
-    dirty = false;
-    editorEl.hidden = true;
-    editorEmptyEl.hidden = false;
-    renderList();
+  function modeForLang(lang) {
+    return lang === 'css' || lang === 'scss' ? 'css' : 'javascript';
+  }
+
+  function hintSource(instance) {
+    const cursor = instance.getCursor();
+    const line = instance.getLine(cursor.line).slice(0, cursor.ch);
+    const m = /([@A-Za-z_][\w.-]*)$/.exec(line);
+    const prefix = m ? m[1] : '';
+    let pool;
+    if (prefix.charAt(0) === '@') pool = META_HINTS;
+    else if (prefix.indexOf('GM') === 0 || prefix.indexOf('unsafe') === 0 || prefix.indexOf('window.') === 0) pool = GM_HINTS;
+    else if (prefix === '') pool = META_HINTS.concat(GM_HINTS);
+    else return null;
+    const lower = prefix.toLowerCase();
+    const list = pool.filter((x) => x.toLowerCase().indexOf(lower) === 0);
+    if (!list.length) return null;
+    return { list, from: CodeMirror.Pos(cursor.line, cursor.ch - prefix.length), to: cursor };
+  }
+
+  function showHints() {
+    if (!cm || !prefs.autocomplete) return;
+    try {
+      cm.showHint({ hint: hintSource, completeSingle: false });
+    } catch (_) {
+      /* noop */
+    }
+  }
+
+  function initCodeMirror() {
+    if (cm || !globalThis.CodeMirror || !editorHostEl) return;
+    cm = CodeMirror(editorHostEl, {
+      value: '',
+      mode: 'javascript',
+      theme: prefs.theme === 'light' ? 'default' : 'material-darker',
+      lineNumbers: true,
+      lineWrapping: !!prefs.wrap,
+      indentUnit: parseInt(prefs.tabSize, 10) || 2,
+      tabSize: parseInt(prefs.tabSize, 10) || 2,
+      indentWithTabs: false,
+      matchBrackets: true,
+      autoCloseBrackets: true,
+      extraKeys: {
+        'Ctrl-S': () => saveDraft(),
+        'Cmd-S': () => saveDraft(),
+        'Ctrl-Space': () => showHints(),
+        Tab: (inst) => {
+          if (inst.somethingSelected()) inst.indentSelection('add');
+          else inst.replaceSelection('  ', 'end');
+        }
+      }
+    });
+    cm.on('change', (inst, change) => {
+      if (syncingCm) return;
+      const val = inst.getValue();
+      if (sourceEditor.value !== val) sourceEditor.value = val;
+      if (draft) {
+        draft.source = val;
+        dirty = true;
+        if (saveStatusEl.textContent !== 'Cambios sin guardar') setStatus('Cambios sin guardar', false);
+        if (activeDTab === 'settings') renderMetaTable();
+      }
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(() => updateMetaPreview(), 160);
+      if (prefs.autocomplete && change && change.text && change.text.length === 1 && change.text[0] === '@' && change.origin === '+input') {
+        setTimeout(showHints, 30);
+      }
+    });
+    cm.on('keyup', (inst, e) => {
+      if (e && e.key === '@' && prefs.autocomplete) setTimeout(showHints, 20);
+    });
+    applyEditorPrefs();
+  }
+
+  function setEditorValue(text, lang) {
+    const value = String(text == null ? '' : text);
+    if (cm) {
+      syncingCm = true;
+      cm.setValue(value);
+      cm.clearHistory();
+      syncingCm = false;
+      cm.setOption('mode', modeForLang(lang || 'javascript'));
+      cm.setCursor(0, 0);
+      cm.scrollTo(0, 0);
+    }
+    sourceEditor.value = value;
   }
 
   function showMessages(kind, lines) {
@@ -602,64 +899,16 @@ body {
   }
 
   function resolvedLanguage() {
-    const source = draft ? draft.source : '';
     if (draft && draft.language && draft.language !== 'auto') {
       if (Core && Core.available()) return Core.languageFor('', draft.language);
       return draft.language;
     }
+    const meta = parseDraftMeta();
     if (Core && Core.available()) {
-      const meta = parseDraftMeta();
       const lang = Core.languageFor(draft && draft.fileName ? draft.fileName : '', (meta && meta.language) || '');
       return lang === 'userscript' ? 'javascript' : lang;
     }
     return 'javascript';
-  }
-
-  function updateMetaPreview() {
-    if (!draft) return;
-    const source = String(draft.source || '');
-    const meta = parseDraftMeta();
-    const lang = resolvedLanguage();
-    const isStyle = lang === 'css' || lang === 'scss';
-    metaSummaryEl.textContent = '';
-
-    const chip = (text, cls) => {
-      const span = document.createElement('span');
-      span.className = 'chip' + (cls ? ' ' + cls : '');
-      span.textContent = text;
-      span.title = text;
-      metaSummaryEl.append(span);
-    };
-
-    editorNameEl.textContent = (meta && meta.name) || (draft.id ? 'Script' : 'Nuevo script');
-    scriptIdLabelEl.textContent = draft.id ? 'id: ' + draft.id : 'sin guardar';
-
-    if (meta) {
-      if (meta.ok) {
-        chip('@name ' + meta.name, 'ok');
-        if (meta.version) chip('v' + meta.version);
-        const matches = [].concat(meta.matches || [], meta.includes || []).filter((p) => (Core ? Core.validPattern(p) : true));
-        chip(matches.length + ' match' + (matches.length === 1 ? '' : 'es'), matches.length ? 'violet' : 'bad');
-        if (!isStyle) {
-          const world = draft.worldMode === 'main' ? 'MAIN' : draft.worldMode === 'isolated' ? 'Aislado' : meta.world === 'MAIN' ? 'Página (MAIN)' : 'Aislado';
-          chip('mundo: ' + world);
-          chip('@run-at ' + String(meta.runAt || 'document_start').replace(/_/g, '-'));
-          if (meta.grants && meta.grants.length) chip(meta.grants.length + ' GM');
-          if (meta.reqs && meta.reqs.length) chip('@require ×' + meta.reqs.length);
-        } else {
-          chip('estilo ' + langText(lang));
-        }
-        for (const w of meta.warnings || []) chip('⚠ ' + w, 'warn');
-        for (const e of meta.errors || []) chip('✖ ' + e, 'bad');
-      } else {
-        for (const e of meta.errors || []) chip('✖ ' + e, 'bad');
-        for (const w of meta.warnings || []) chip('⚠ ' + w, 'warn');
-        if (!(meta.errors || []).length) chip('✖ Cabecera ==UserScript== incompleta', 'bad');
-      }
-    }
-
-    if (dirty && draft.id) setStatus('Cambios sin guardar', false);
-    updateCompileHint(lang, isStyle);
   }
 
   // Chequeo de sintaxis del JavaScript resultante con Acorn (vendor/acorn.js, sin eval).
@@ -714,12 +963,161 @@ body {
     compileHintEl.textContent = base;
   }
 
+  function updateMetaPreview() {
+    if (!draft) return;
+    const meta = parseDraftMeta();
+    const lang = resolvedLanguage();
+    const isStyle = lang === 'css' || lang === 'scss';
+    metaSummaryEl.textContent = '';
+
+    const chip = (text, cls) => {
+      const span = document.createElement('span');
+      span.className = 'chip' + (cls ? ' ' + cls : '');
+      span.textContent = text;
+      span.title = text;
+      metaSummaryEl.append(span);
+    };
+
+    editorNameEl.textContent = (meta && meta.name) || (draft.id ? 'Script' : 'Nuevo script');
+    scriptIdLabelEl.textContent = draft.id ? 'id: ' + draft.id : 'sin guardar';
+
+    if (meta) {
+      if (meta.ok) {
+        chip('@name ' + meta.name, 'ok');
+        if (meta.version) chip('v' + meta.version);
+        const matches = [].concat(meta.matches || [], meta.includes || []).filter((p) => (Core ? Core.validPattern(p) : true));
+        chip(matches.length + ' match' + (matches.length === 1 ? '' : 'es'), matches.length ? 'violet' : 'bad');
+        if (!isStyle) {
+          const world = draft.worldMode === 'main' ? 'MAIN' : draft.worldMode === 'isolated' ? 'Aislado' : meta.world === 'MAIN' ? 'Página (MAIN)' : 'Aislado';
+          chip('mundo: ' + world);
+          chip('@run-at ' + String(meta.runAt || 'document_start').replace(/_/g, '-'));
+          if (meta.grants && meta.grants.length) chip(meta.grants.length + ' GM');
+          if (meta.reqs && meta.reqs.length) chip('@require ×' + meta.reqs.length);
+          if (meta.resources && meta.resources.length) chip('@resource ×' + meta.resources.length);
+        } else {
+          chip('estilo ' + langText(lang));
+        }
+        if (meta.tags && meta.tags.length) chip('@tag ' + meta.tags.join(', '));
+        for (const a of meta.antifeatures || []) chip('⚠ @antifeature ' + a, 'warn');
+        for (const w of meta.warnings || []) chip('⚠ ' + w, 'warn');
+        for (const e of meta.errors || []) chip('✖ ' + e, 'bad');
+      } else {
+        for (const e of meta.errors || []) chip('✖ ' + e, 'bad');
+        for (const w of meta.warnings || []) chip('⚠ ' + w, 'warn');
+        if (!(meta.errors || []).length) chip('✖ Cabecera ==UserScript== incompleta', 'bad');
+      }
+    }
+
+    if (dirty && draft.id && saveStatusEl.textContent === 'Cambios sin guardar') {
+      /* mantener estado */
+    }
+    updateCompileHint(lang, isStyle);
+    if (cm && cm.getOption('mode') !== modeForLang(lang)) cm.setOption('mode', modeForLang(lang));
+    if (activeDTab === 'settings') renderMetaTable();
+  }
+
+  function renderMetaTable() {
+    if (!metaTableEl) return;
+    metaTableEl.textContent = '';
+    if (!draft) return;
+    const meta = parseDraftMeta() || {};
+    const lang = resolvedLanguage();
+    const summary = scripts.find((x) => x.id === draft.id) || {};
+    const rows = [
+      ['Nombre', meta.name || '—'],
+      ['Namespace', meta.namespace || '—'],
+      ['Versión', meta.version || '—'],
+      ['Descripción', meta.description || '—'],
+      ['Autor', meta.author || '—'],
+      ['Licencia', meta.license || '—'],
+      ['Copyright', meta.copyright || '—'],
+      ['Homepage', meta.homepage || meta.website || '—'],
+      ['Soporte', meta.support || '—'],
+      ['Update URL', meta.update || '—'],
+      ['Download URL', meta.download || '—'],
+      ['@match', (meta.matches || []).join('\n') || '—'],
+      ['@include', (meta.includes || []).join('\n') || '—'],
+      ['@exclude', (meta.excludes || []).join('\n') || '—'],
+      ['@grant', (meta.grants || []).join(', ') || '—'],
+      ['@connect', (meta.connects || []).join(', ') || '—'],
+      ['@require', (meta.requires || []).join('\n') || '—'],
+      ['@resource', (meta.resources || []).join('\n') || '—'],
+      ['@tag', (meta.tags || []).join(', ') || '—'],
+      ['@antifeature', (meta.antifeatures || []).join('\n') || '—'],
+      ['Lenguaje', langText(lang)],
+      ['Mundo', draft.kind === 'style' ? 'Estilo (USER_SCRIPT)' : summary.world ? worldText(summary.world) : draft.worldMode || 'auto']
+    ];
+    for (const [k, v] of rows) {
+      const row = document.createElement('div');
+      row.className = 'meta-table-row';
+      const key = document.createElement('div');
+      key.className = 'meta-table-key';
+      key.textContent = k;
+      const val = document.createElement('div');
+      val.className = 'meta-table-val';
+      val.textContent = String(v);
+      row.append(key, val);
+      metaTableEl.append(row);
+    }
+  }
+
+  function renderScriptInfo() {
+    if (!draft || !draft.id) {
+      scriptInfoEl.hidden = true;
+      scriptInfoEl.textContent = '';
+      return;
+    }
+    const lines = [];
+    const st = stats[draft.id];
+    lines.push(st && st.runs ? 'Ejecuciones: ' + st.runs + ' · última: ' + fmtDate(st.lastRun) : 'Ejecuciones: 0 (aún no se ha ejecutado)');
+    const summary = scripts.find((x) => x.id === draft.id);
+    if (summary && summary.localModified) lines.push('⚠ Modificado localmente: se sobrescribirá si aplicas una actualización.');
+    if (draft.sourceUrl) lines.push('Origen: ' + draft.sourceUrl);
+    if (summary && summary.updatedAt) lines.push('Actualizado: ' + fmtDate(summary.updatedAt));
+    const g = connectGrants[draft.id] || {};
+    const hosts = Object.keys(g.hosts || {});
+    scriptInfoEl.textContent = '';
+    const text = document.createElement('div');
+    text.textContent = lines.join(' · ');
+    scriptInfoEl.append(text);
+    if (g.all === true || hosts.length) {
+      const row = document.createElement('div');
+      row.className = 'grants-row';
+      const label = document.createElement('span');
+      label.textContent = 'Permisos @connect:';
+      row.append(label);
+      if (g.all === true) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'menu-command';
+        b.textContent = 'todos los dominios ✕';
+        b.title = 'Revocar permiso para todos los dominios';
+        b.addEventListener('click', async () => {
+          await send({ type: 'SD_CONNECT_REVOKE', scriptId: draft.id, host: '*' });
+          await refreshState();
+        });
+        row.append(b);
+      }
+      for (const host of hosts) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'menu-command';
+        b.textContent = host + ' (' + g.hosts[host] + ') ✕';
+        b.title = 'Revocar permiso';
+        b.addEventListener('click', async () => {
+          await send({ type: 'SD_CONNECT_REVOKE', scriptId: draft.id, host });
+          await refreshState();
+        });
+        row.append(b);
+      }
+      scriptInfoEl.append(row);
+    }
+    scriptInfoEl.hidden = false;
+  }
+
   function renderEditor() {
     if (!draft) return;
-    editorEmptyEl.hidden = true;
-    editorEl.hidden = false;
-    editorNameEl.textContent = draft.id ? 'Script' : 'Nuevo script';
-    scriptIdLabelEl.textContent = draft.id ? 'id: ' + draft.id : 'sin guardar';
+    const lang = resolvedLanguage();
     langSelect.value = draft.language || 'auto';
     worldSelect.value = draft.worldMode || 'auto';
     enabledCheck.checked = draft.enabled !== false;
@@ -727,12 +1125,13 @@ body {
     runAtSelect.disabled = !draft.id;
     checkUpdatesCheck.checked = draft.checkUpdates !== false;
     checkUpdatesCheck.disabled = !draft.id;
-    sourceEditor.value = draft.source || '';
     deleteBtn.disabled = !draft.id;
-    updateMetaPreview();
-    const lang = resolvedLanguage();
     worldSelect.disabled = lang === 'css' || lang === 'scss';
+    setEditorValue(draft.source || '', lang);
+    updateMetaPreview();
     renderScriptInfo();
+    renderMetaTable();
+    setActiveDetailTab(activeDTab);
   }
 
   function newDraft(source, language, fileName, sourceUrl) {
@@ -749,19 +1148,20 @@ body {
       fileName: fileName || ''
     };
     dirty = true;
+    detailOpen = true;
+    activeDTab = 'editor';
     setStatus('');
     showMessages('', []);
+    showView('installed');
     renderList();
     renderEditor();
-    sourceEditor.focus();
-    sourceEditor.setSelectionRange(0, 0);
-    sourceEditor.scrollTop = 0;
+    if (cm) cm.focus();
   }
 
   async function selectScript(id) {
     const res = await send({ type: 'SD_GET_SCRIPT', id });
     if (!res || !res.ok || !res.script) {
-      showMessages('error', ['No se pudo abrir el script: ' + ((res && res.error) || 'desconocido')]);
+      toast('No se pudo abrir el script: ' + ((res && res.error) || 'desconocido'), 'error');
       await refreshState();
       return;
     }
@@ -775,18 +1175,32 @@ body {
       runAtOverride: s.runAtOverride || 'auto',
       checkUpdates: s.checkUpdates !== false,
       enabled: !!s.enabled,
+      kind: s.kind || 'script',
       sourceUrl: s.sourceUrl || '',
       fileName: s.fileName || ''
     };
     dirty = false;
+    detailOpen = true;
+    activeDTab = 'editor';
     setStatus('Guardado');
     const notes = [];
-    if (res.ok && s.warnings && s.warnings.length) notes.push(...s.warnings.map((w) => '⚠ ' + w));
+    if (s.warnings && s.warnings.length) notes.push(...s.warnings.map((w) => '⚠ ' + w));
     if (runtimeErrors[s.id]) notes.push('✖ Error al registrar: ' + runtimeErrors[s.id]);
     if (notes.length) showMessages('warn', notes);
     else showMessages('', []);
+    showView('installed');
     renderList();
     renderEditor();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function showEmptyEditor() {
+    selectedId = null;
+    draft = null;
+    dirty = false;
+    detailOpen = false;
+    renderList();
+    renderLayout();
   }
 
   function currentName() {
@@ -829,11 +1243,9 @@ body {
     await selectScript(res.id);
     const notes = [];
     const lang = res.script.language;
-    const transpiled = (lang === 'typescript') || (lang === 'scss');
+    const transpiled = lang === 'typescript' || lang === 'scss';
     notes.push('Guardado' + (transpiled ? ' y compilado con el núcleo Blood (' + langText(lang) + ')' : ''));
-    if (res.apiAvailable === false) {
-      notes.push('⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute.');
-    }
+    if (res.apiAvailable === false) notes.push('⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute.');
     for (const w of res.warnings || []) notes.push('⚠ ' + w);
     if (res.registrationError) {
       notes.push('✖ Error al registrar: ' + res.registrationError);
@@ -843,22 +1255,12 @@ body {
       showMessages('ok', notes);
       setStatus('Guardado');
     }
+    toast('Guardado «' + res.script.name + '» v' + res.script.version, 'ok');
   }
 
   async function deleteDraft() {
     if (!draft || !draft.id) return;
-    const name = currentName();
-    if (!window.confirm('¿Eliminar el script «' + name + '»? Esta acción no se puede deshacer.')) return;
-    deleteBtn.disabled = true;
-    const res = await send({ type: 'SD_DELETE_SCRIPT', id: draft.id });
-    deleteBtn.disabled = false;
-    if (!res || !res.ok) {
-      showMessages('error', ['No se pudo eliminar: ' + ((res && res.error) || 'error')]);
-      return;
-    }
-    showMessages('', []);
-    showEmptyEditor();
-    await refreshState();
+    await deleteScriptById(draft.id);
   }
 
   function exportDraft() {
@@ -867,17 +1269,10 @@ body {
     const base = slugName(currentName());
     let fileName = draft.fileName;
     if (!fileName || !/\.[a-z0-9]+$/i.test(fileName)) {
-      fileName = base + extFor(lang);
+      const isStyle = lang === 'css' || lang === 'scss';
+      fileName = base + (isStyle ? (lang === 'scss' ? '.scss' : '.css') : extFor(lang));
     }
-    const blob = new Blob([draft.source || ''], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    downloadText(fileName, draft.source || '', 'text/plain;charset=utf-8');
     setStatus('Exportado como ' + fileName);
   }
 
@@ -885,14 +1280,7 @@ body {
   // Importar archivos / instalar desde URL
   // ---------------------------------------------------------------------------
   function templateHeader(name, isStyle) {
-    const lines = [
-      '// ==UserScript==',
-      '// @name         ' + (name || 'Mi script'),
-      '// @namespace    local',
-      '// @version      1.0.0',
-      '// @description  ',
-      '// @match        https://example.com/*'
-    ];
+    const lines = ['// ==UserScript==', '// @name         ' + (name || 'Mi script'), '// @namespace    local', '// @version      1.0.0', '// @description  ', '// @match        https://example.com/*'];
     if (!isStyle) {
       lines.push('// @grant        none');
       lines.push('// @run-at       document-start');
@@ -927,20 +1315,10 @@ body {
       const hasHeader = /==UserScript==/.test(text) && /==\/UserScript==/.test(text);
       if (!hasHeader) {
         openAsDraft(file.name, text, '');
-        showMessages('warn', [
-          '«' + file.name + '» no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar.'
-        ]);
+        showMessages('warn', ['«' + file.name + '» no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar.']);
         return;
       }
-      const res = await send({
-        type: 'SD_SAVE_SCRIPT',
-        payload: {
-          source: text,
-          language: detectLangFromName(file.name),
-          fileName: file.name,
-          enabled: true
-        }
-      });
+      const res = await send({ type: 'SD_SAVE_SCRIPT', payload: { source: text, language: detectLangFromName(file.name), fileName: file.name, enabled: true } });
       if (res && res.ok) {
         saved.push(res);
         if (res.warnings && res.warnings.length) problems.push(...res.warnings.map((w) => file.name + ': ' + w));
@@ -956,15 +1334,17 @@ body {
       const lines = ['Instalado' + (saved.length === 1 ? '' : 's') + ' ' + saved.length + ' script' + (saved.length === 1 ? '' : 's') + '.'];
       for (const p of problems) lines.push('⚠ ' + p);
       showMessages(problems.length ? 'warn' : 'ok', lines);
+      toast('Importados ' + saved.length + ' script(s)', 'ok');
     } else if (problems.length) {
       showMessages('error', problems);
+      toast(problems[0], 'error');
     }
   }
 
   async function installFromUrl() {
     const url = String(urlInputEl.value || '').trim();
     if (!/^https?:\/\//i.test(url)) {
-      showMessages('error', ['URL no válida: usa una dirección http:// o https://.']);
+      toast('URL no válida: usa una dirección http:// o https://', 'error');
       return;
     }
     urlInstallBtn.disabled = true;
@@ -972,6 +1352,7 @@ body {
     const fetched = await send({ type: 'SD_FETCH_TEXT', url });
     urlInstallBtn.disabled = false;
     if (!fetched || !fetched.ok) {
+      toast('No se pudo descargar: ' + ((fetched && fetched.error) || 'error'), 'error');
       showMessages('error', ['No se pudo descargar: ' + ((fetched && fetched.error) || 'error')]);
       return;
     }
@@ -988,23 +1369,13 @@ body {
     if (!hasHeader) {
       openAsDraft(fileName, text, url);
       urlBoxEl.hidden = true;
-      showMessages('warn', [
-        'El archivo descargado no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar.'
-      ]);
+      showMessages('warn', ['El archivo descargado no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar.']);
       return;
     }
-    const res = await send({
-      type: 'SD_SAVE_SCRIPT',
-      payload: {
-        source: text,
-        language: detectLangFromName(fileName),
-        fileName,
-        sourceUrl: url,
-        enabled: true
-      }
-    });
+    const res = await send({ type: 'SD_SAVE_SCRIPT', payload: { source: text, language: detectLangFromName(fileName), fileName, sourceUrl: url, enabled: true } });
     if (!res || !res.ok) {
       showMessages('error', (res && res.errors) || [(res && res.error) || 'No se pudo instalar.']);
+      toast('No se pudo instalar', 'error');
       return;
     }
     urlBoxEl.hidden = true;
@@ -1012,83 +1383,173 @@ body {
     await refreshState();
     await selectScript(res.id);
     const lines = ['Instalado desde URL.'];
-    if (res.apiAvailable === false) {
-      lines.push('⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute.');
-    }
+    if (res.apiAvailable === false) lines.push('⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute.');
     for (const w of res.warnings || []) lines.push('⚠ ' + w);
     if (res.registrationError) lines.push('✖ Error al registrar: ' + res.registrationError);
     showMessages(res.apiAvailable === false || res.registrationError ? 'warn' : 'ok', lines);
+    toast('Instalado «' + res.script.name + '»', 'ok');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ajustes globales
+  // ---------------------------------------------------------------------------
+  function renderSettingsView() {
+    if (!settingsForm) return;
+    sfAutoReload.checked = settings.autoReload !== false;
+    sfUrlDetection.checked = settings.urlDetection !== false;
+    sfCheckOnStart.checked = settings.checkUpdatesOnStart !== false;
+    sfInterval.value = String(settings.updateIntervalHours || 12);
+    sfTrashMode.value = settings.trashMode === 'permanent' ? 'permanent' : 'trash';
+    prefTheme.value = prefs.theme;
+    prefFontSize.value = String(parseInt(prefs.fontSize, 10) || 13);
+    prefTabSize.value = String(parseInt(prefs.tabSize, 10) || 2);
+    prefWrap.checked = !!prefs.wrap;
+    prefAutocomplete.checked = !!prefs.autocomplete;
+  }
+
+  async function saveGlobalSettings() {
+    saveSettingsBtn.disabled = true;
+    const res = await send({
+      type: 'SD_SAVE_SETTINGS',
+      settings: {
+        autoReload: sfAutoReload.checked,
+        urlDetection: sfUrlDetection.checked,
+        checkUpdatesOnStart: sfCheckOnStart.checked,
+        updateIntervalHours: Number(sfInterval.value) || 12,
+        trashMode: sfTrashMode.value
+      }
+    });
+    saveSettingsBtn.disabled = false;
+    if (res && res.ok) {
+      await refreshState();
+      toast('Ajustes guardados', 'ok');
+    } else {
+      toast('No se pudieron guardar: ' + ((res && res.error) || 'error'), 'error');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Carga de estado
+  // ---------------------------------------------------------------------------
+  async function refreshState() {
+    const state = await send({ type: 'SD_GET_STATE' });
+    if (!state || !state.ok) {
+      subtitleEl.textContent = 'No se pudo hablar con el service worker: ' + ((state && state.error) || 'sin respuesta');
+      return state;
+    }
+    scripts = Array.isArray(state.scripts) ? state.scripts.slice() : [];
+    prompts = Array.isArray(state.prompts) ? state.prompts.slice() : [];
+    updates = Array.isArray(state.updates) ? state.updates.slice() : [];
+    trash = Array.isArray(state.trash) ? state.trash.slice() : [];
+    settings = state.settings && typeof state.settings === 'object' ? state.settings : {};
+    stats = state.stats && typeof state.stats === 'object' ? state.stats : {};
+    connectGrants = state.connectGrants && typeof state.connectGrants === 'object' ? state.connectGrants : {};
+    apiAvailable = state.apiAvailable !== false;
+    runtimeErrors = (state.runtime && state.runtime.errors) || {};
+    renderHeader(state);
+    renderBanner();
+    renderConnectPrompts();
+    renderUpdatesBar();
+    renderList();
+    renderTrash();
+    if (activeView === 'settings') renderSettingsView();
+    if (activeView === 'about') renderAbout();
+    if (selectedId && !scripts.some((s) => s.id === selectedId)) {
+      showEmptyEditor();
+    } else if (draft) {
+      renderScriptInfo();
+      if (activeDTab === 'settings') renderMetaTable();
+    }
+    if (!detailOpen) renderEmptyState();
+    return state;
   }
 
   // ---------------------------------------------------------------------------
   // Eventos
   // ---------------------------------------------------------------------------
-  newScriptBtn.addEventListener('click', () => newDraft(JS_TEMPLATE, 'javascript'));
+  for (const b of navBtns) b.addEventListener('click', () => showView(b.dataset.view));
 
-  importFilesBtn.addEventListener('click', () => {
+  themeToggleBtn.addEventListener('click', () => applyTheme(prefs.theme === 'light' ? 'dark' : 'light'));
+
+  reloadExtBtn.addEventListener('click', () => {
+    if (window.confirm('Se recargará ScriptDeck para aplicar los cambios. ¿Continuar?')) chrome.runtime.reload();
+  });
+
+  openExtensionsBtn.addEventListener('click', async () => {
+    try {
+      await chrome.tabs.create({ url: extPageUrl() });
+    } catch (_) {
+      /* noop */
+    }
+  });
+
+  copyInstructionsBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(instructionsText());
+      copyInstructionsBtn.textContent = 'Copiado ✓';
+      setTimeout(() => (copyInstructionsBtn.textContent = 'Copiar instrucciones'), 1600);
+    } catch (_) {
+      /* noop */
+    }
+  });
+
+  retryApiBtn.addEventListener('click', async () => {
+    await refreshState();
+    if (apiAvailable) {
+      await send({ type: 'SD_SYNC' });
+      await refreshState();
+    }
+  });
+
+  searchInput.addEventListener('input', renderList);
+  sortSelect.addEventListener('change', renderList);
+  filterSelect.addEventListener('change', renderList);
+
+  newScriptTopBtn.addEventListener('click', () => newDraft(JS_TEMPLATE, 'javascript'));
+  const topImport = () => {
     importFilesInput.value = '';
     importFilesInput.click();
+  };
+  importTopBtn.addEventListener('click', topImport);
+
+  backToListBtn.addEventListener('click', () => {
+    if (dirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos y volver a la lista?')) return;
+    showEmptyEditor();
   });
 
-  importFilesInput.addEventListener('change', () => {
-    handleImportFiles(importFilesInput.files);
-  });
+  for (const b of dTabs) b.addEventListener('click', () => setActiveDetailTab(b.dataset.dtab));
 
-  installFromUrlBtn.addEventListener('click', () => {
-    urlBoxEl.hidden = false;
-    urlInputEl.focus();
-  });
-
-  urlCancelBtn.addEventListener('click', () => {
-    urlBoxEl.hidden = true;
-    urlInputEl.value = '';
-  });
-
-  urlInstallBtn.addEventListener('click', installFromUrl);
-  urlInputEl.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') {
-      ev.preventDefault();
-      installFromUrl();
+  findBtn.addEventListener('click', () => {
+    if (cm) {
+      cm.focus();
+      cm.execCommand('find');
     }
   });
 
+  // textarea oculta sincronizada con CodeMirror (compatibilidad y accesibilidad)
   sourceEditor.addEventListener('input', () => {
     if (!draft) return;
-    draft.source = sourceEditor.value;
+    const v = sourceEditor.value;
+    if (cm && cm.getValue() !== v) {
+      syncingCm = true;
+      cm.setValue(v);
+      syncingCm = false;
+    }
+    draft.source = v;
     dirty = true;
     updateMetaPreview();
-  });
-
-  sourceEditor.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Tab' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
-      ev.preventDefault();
-      const start = sourceEditor.selectionStart;
-      const end = sourceEditor.selectionEnd;
-      const value = sourceEditor.value;
-      sourceEditor.value = value.slice(0, start) + '  ' + value.slice(end);
-      sourceEditor.selectionStart = sourceEditor.selectionEnd = start + 2;
-      draft.source = sourceEditor.value;
-      dirty = true;
-      updateMetaPreview();
-    }
   });
 
   langSelect.addEventListener('change', () => {
     if (!draft) return;
     draft.language = langSelect.value;
     dirty = true;
+    if (draft.language === 'typescript' && draft.source === JS_TEMPLATE) draft.source = TS_TEMPLATE;
+    else if (draft.language === 'scss' && draft.source === JS_TEMPLATE) draft.source = SCSS_TEMPLATE;
+    else if (draft.language === 'javascript' && (draft.source === TS_TEMPLATE || draft.source === SCSS_TEMPLATE)) draft.source = JS_TEMPLATE;
     const lang = resolvedLanguage();
     worldSelect.disabled = lang === 'css' || lang === 'scss';
-    if (draft.language === 'typescript' && draft.source === JS_TEMPLATE) {
-      draft.source = TS_TEMPLATE;
-      sourceEditor.value = TS_TEMPLATE;
-    } else if (draft.language === 'scss' && draft.source === JS_TEMPLATE) {
-      draft.source = SCSS_TEMPLATE;
-      sourceEditor.value = SCSS_TEMPLATE;
-    } else if (draft.language === 'javascript' && (draft.source === TS_TEMPLATE || draft.source === SCSS_TEMPLATE)) {
-      draft.source = JS_TEMPLATE;
-      sourceEditor.value = JS_TEMPLATE;
-    }
+    setEditorValue(draft.source, lang);
     updateMetaPreview();
   });
 
@@ -1097,6 +1558,22 @@ body {
     draft.worldMode = worldSelect.value;
     dirty = true;
     updateMetaPreview();
+  });
+
+  runAtSelect.addEventListener('change', async () => {
+    if (!draft || !draft.id) return;
+    draft.runAtOverride = runAtSelect.value;
+    await send({ type: 'SD_UPDATE_SCRIPT_SETTINGS', id: draft.id, patch: { runAtOverride: runAtSelect.value } });
+    setStatus('@run-at guardado · recarga la página para aplicarlo', false);
+    await refreshState();
+  });
+
+  checkUpdatesCheck.addEventListener('change', async () => {
+    if (!draft || !draft.id) return;
+    draft.checkUpdates = checkUpdatesCheck.checked;
+    await send({ type: 'SD_UPDATE_SCRIPT_SETTINGS', id: draft.id, patch: { checkUpdates: checkUpdatesCheck.checked } });
+    setStatus('Ajuste de actualizaciones guardado', false);
+    await refreshState();
   });
 
   enabledCheck.addEventListener('change', async () => {
@@ -1118,25 +1595,33 @@ body {
       apiAvailable = false;
       renderBanner();
     }
-    setStatus(want ? 'Activado · recarga la página para aplicarlo' : 'Desactivado · recarga la página para aplicarlo');
+    setStatus(want ? 'Activado · recarga la página para aplicarlo' : 'Desactivado · recarga la página para aplicarlo', false);
     if (res.registrationError) showMessages('warn', ['✖ Error al registrar: ' + res.registrationError]);
     await refreshState();
   });
 
-  runAtSelect.addEventListener('change', async () => {
-    if (!draft || !draft.id) return;
-    draft.runAtOverride = runAtSelect.value;
-    await send({ type: 'SD_UPDATE_SCRIPT_SETTINGS', id: draft.id, patch: { runAtOverride: runAtSelect.value } });
-    setStatus('@run-at guardado · recarga la página para aplicarlo');
-    await refreshState();
-  });
+  saveBtn.addEventListener('click', saveDraft);
+  exportBtn.addEventListener('click', exportDraft);
+  deleteBtn.addEventListener('click', deleteDraft);
 
-  checkUpdatesCheck.addEventListener('change', async () => {
-    if (!draft || !draft.id) return;
-    draft.checkUpdates = checkUpdatesCheck.checked;
-    await send({ type: 'SD_UPDATE_SCRIPT_SETTINGS', id: draft.id, patch: { checkUpdates: checkUpdatesCheck.checked } });
-    setStatus('Ajuste de actualizaciones guardado');
-    await refreshState();
+  newScriptBtn.addEventListener('click', () => newDraft(JS_TEMPLATE, 'javascript'));
+  importFilesBtn.addEventListener('click', topImport);
+  importFilesInput.addEventListener('change', () => handleImportFiles(importFilesInput.files));
+
+  installFromUrlBtn.addEventListener('click', () => {
+    urlBoxEl.hidden = false;
+    urlInputEl.focus();
+  });
+  urlCancelBtn.addEventListener('click', () => {
+    urlBoxEl.hidden = true;
+    urlInputEl.value = '';
+  });
+  urlInstallBtn.addEventListener('click', installFromUrl);
+  urlInputEl.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      installFromUrl();
+    }
   });
 
   checkUpdatesBtn.addEventListener('click', async () => {
@@ -1148,40 +1633,21 @@ body {
     checkUpdatesBtn.textContent = old;
     await refreshState();
     if (res && res.ok) {
-      const lines = ['Revisados ' + res.checked + ' scripts con URL de actualización: ' + (res.updates ? res.updates.length : 0) + ' actualización(es) disponibles.'];
-      if (res.failed) lines.push('⚠ ' + res.failed + ' no se pudieron comprobar.');
-      showMessages(res.updates && res.updates.length ? 'ok' : 'warn', lines);
+      const n = res.updates ? res.updates.length : 0;
+      toast('Revisados ' + res.checked + ' scripts: ' + n + ' actualización(es) disponible(s)' + (res.failed ? ' · ' + res.failed + ' con error' : ''), n ? 'ok' : '');
     } else {
-      showMessages('error', [(res && res.error) || 'No se pudieron buscar actualizaciones']);
+      toast('No se pudieron buscar actualizaciones: ' + ((res && res.error) || 'error'), 'error');
     }
-  });
-
-  openSettingsBtn.addEventListener('click', () => {
-    panelMode = panelMode === 'settings' ? '' : 'settings';
-    renderPanel();
-  });
-
-  openTrashBtn.addEventListener('click', () => {
-    panelMode = panelMode === 'trash' ? '' : 'trash';
-    renderPanel();
   });
 
   exportAllBtn.addEventListener('click', async () => {
     const res = await send({ type: 'SD_EXPORT_ALL' });
     if (!res || !res.ok) {
-      showMessages('error', ['No se pudo exportar: ' + ((res && res.error) || 'error')]);
+      toast('No se pudo exportar: ' + ((res && res.error) || 'error'), 'error');
       return;
     }
-    const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'scriptdeck-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-    showMessages('ok', ['Respaldo exportado (' + res.data.scripts.length + ' scripts).']);
+    downloadText('scriptdeck-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(res.data, null, 2), 'application/json');
+    toast('Respaldo exportado (' + res.data.scripts.length + ' scripts)', 'ok');
   });
 
   importAllBtn.addEventListener('click', () => {
@@ -1196,70 +1662,20 @@ body {
       const parsed = JSON.parse(await file.text());
       const res = await send({ type: 'SD_IMPORT_ALL', data: parsed });
       await refreshState();
-      if (res && res.ok) showMessages('ok', ['Respaldo importado: ' + res.imported + ' script(s).']);
-      else showMessages('error', ['No se pudo importar: ' + ((res && res.error) || 'error')]);
+      if (res && res.ok) toast('Respaldo importado: ' + res.imported + ' script(s)', 'ok');
+      else toast('No se pudo importar: ' + ((res && res.error) || 'error'), 'error');
     } catch (e) {
-      showMessages('error', ['El archivo no es un JSON válido: ' + String((e && e.message) || e)]);
+      toast('El archivo no es un JSON válido: ' + String((e && e.message) || e), 'error');
     }
   });
 
-  function applyTheme(theme) {
-    const t = theme === 'light' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = t;
-    try {
-      localStorage.setItem('sd-theme', t);
-    } catch (_) {
-      /* noop */
-    }
-    themeToggleBtn.textContent = t === 'light' ? 'Tema oscuro' : 'Tema claro';
-  }
+  saveSettingsBtn.addEventListener('click', saveGlobalSettings);
 
-  themeToggleBtn.addEventListener('click', () => {
-    applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
-  });
-
-  saveBtn.addEventListener('click', saveDraft);
-  exportBtn.addEventListener('click', exportDraft);
-  deleteBtn.addEventListener('click', deleteDraft);
-
-  reloadExtBtn.addEventListener('click', () => {
-    if (window.confirm('Se recargará ScriptDeck para aplicar el permiso de user scripts. ¿Continuar?')) {
-      chrome.runtime.reload();
-    }
-  });
-
-  openExtensionsBtn.addEventListener('click', async () => {
-    try {
-      await chrome.tabs.create({ url: extPageUrl() });
-    } catch (_) {
-      /* noop */
-    }
-  });
-
-  copyInstructionsBtn.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(instructionsText());
-      copyInstructionsBtn.textContent = 'Copiado ✓';
-      setTimeout(() => {
-        copyInstructionsBtn.textContent = 'Copiar instrucciones';
-      }, 1600);
-    } catch (_) {
-      /* noop */
-    }
-  });
-
-  retryApiBtn.addEventListener('click', async () => {
-    const state = await refreshState();
-    if (state && state.ok) {
-      if (apiAvailable) {
-        await send({ type: 'SD_SYNC' });
-        await refreshState();
-      } else {
-        showEmptyEditor();
-        setStatus('');
-      }
-    }
-  });
+  prefTheme.addEventListener('change', () => applyTheme(prefTheme.value));
+  prefFontSize.addEventListener('change', () => savePref('fontSize', prefFontSize.value));
+  prefTabSize.addEventListener('change', () => savePref('tabSize', prefTabSize.value));
+  prefWrap.addEventListener('change', () => savePref('wrap', prefWrap.checked));
+  prefAutocomplete.addEventListener('change', () => savePref('autocomplete', prefAutocomplete.checked));
 
   document.addEventListener('keydown', (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's' && draft) {
@@ -1277,11 +1693,12 @@ body {
   // Arranque
   // ---------------------------------------------------------------------------
   (async () => {
-    try {
-      applyTheme(localStorage.getItem('sd-theme') || 'dark');
-    } catch (_) {
-      applyTheme('dark');
-    }
+    applyTheme(prefs.theme);
+    applyEditorPrefs();
+    initCodeMirror();
+    applyEditorPrefs();
+    showView('installed');
+    renderEmptyState();
     if (Core) {
       try {
         await Core.ready;

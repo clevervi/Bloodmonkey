@@ -332,3 +332,16 @@ Cada fase debe cerrar con tests Blood, `tools/validate.mjs` y E2E en Brave headl
 - [ ] WebDAV sync + despliegue gestionado
 - [ ] ScriptDeck MCP
 - [ ] Firefox
+
+
+## Actualización 2.5.0 — UI/UX tipo Tampermonkey
+
+Hecho en esta iteración:
+- Dashboard con pestañas *Userscripts instalados / Ajustes / Utilidades / Acerca de* (estructura tipo Tampermonkey).
+- Lista con buscador, orden, filtro, interruptor, icono, metadatos, estadísticas y acciones por fila.
+- Vista de detalle por script con pestañas *Editor* y *Ajustes* (tabla de metadatos, permisos `@connect` revocables, stats, origen).
+- Editor **CodeMirror** vendorizado: resaltado de sintaxis, numeración, coincidencia/autocierre de llaves, buscar/reemplazar, `Ctrl+F`, `Ctrl+S`, tabulación, autocompletado de directivas `@` y APIs GM, preferencias de fuente/tabulación/wrap/autocompletado.
+- Ajustes globales y de apariencia (tema oscuro/claro persistente) en su propia vista; Utilidades con instalación, actualizaciones, respaldo, papelera y extensión; Acerca de con versiones.
+- Sin perder funciones previas: E2E 2.2 (155), E2E 2.3 (30) y prueba de UI 2.5 (30) en verde.
+
+Pendiente: `@tag` editable y system tags, visor/editor de storage GM por script, i18n completa (es/en+), plantillas de usuario personalizables, sync WebDAV/nube, MCP propio, despliegue gestionado (`chrome.storage.managed`), editor externo y port a Firefox.

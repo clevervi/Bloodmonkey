@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="ScriptDeck: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# ScriptDeck 2.4
+# ScriptDeck 2.5
 
 **ScriptDeck** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -150,6 +150,20 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
 
+## Interfaz tipo Tampermonkey (2.5)
+
+El Studio (`manager.html`) se reorganizó con la estructura y flujo de Tampermonkey **sin perder ninguna función previa**:
+
+- **Pestañas principales**: *Userscripts instalados* (con contador), *Ajustes*, *Utilidades* y *Acerca de*.
+- **Userscripts instalados**: buscador en vivo, orden (nombre / última modificación / activados primero) y filtro (todos / activados / desactivados / con actualización); cada fila muestra interruptor, icono/avatar, nombre + versión, descripción, mundo/lenguaje/matches/GM/ejecuciones/última actualización, chips de actualización pendiente / modificado local / `@antifeature`, y acciones (editar, exportar, eliminar).
+- **Vista de detalle del script**: cabecera con volver, nombre, id y acciones (Guardar, Exportar, Eliminar) + pestañas **Editor** y **Ajustes**.
+  - **Editor**: CodeMirror vendorizado (`vendor/codemirror/`, sin CDN) con resaltado JavaScript/CSS, numeración de líneas, coincidencia y autocierre de llaves, buscar/reemplazar (Ctrl+F), `Ctrl+S` para guardar, tabulación, autocompletado de directivas `@` y APIs `GM_*`/`GM.*` (al escribir `@` o con Ctrl+Espacio), chequeo de sintaxis con Acorn antes de guardar (indica línea/columna y bloquea el guardado si hay error), barra de herramientas (lenguaje, mundo, `@run-at`, activo, buscar updates), resumen de metadatos en vivo y mensajes.
+  - **Ajustes del script**: tabla de metadatos completa (nombre, namespace, versión, autor, licencia, homepage, update/download URL, `@match`/`@include`/`@exclude`, `@grant`, `@connect`, `@require`, `@resource`, `@tag`, `@antifeature`, lenguaje, mundo), estadísticas de ejecución, origen, aviso de modificación local y permisos `@connect` revocables.
+- **Ajustes globales**: recarga automática de pestañas, detección de URLs de userscript, búsqueda de updates al iniciar, intervalo y modo de papelera; además **Editor y apariencia**: tema oscuro/claro, tamaño de fuente, tabulación (2/4), ajuste de línea y autocompletado (se recuerdan en `localStorage`).
+- **Utilidades**: nuevo userscript, importar archivos, instalar desde URL, buscar actualizaciones, exportar/importar respaldo JSON, papelera con restaurar/eliminar/vaciar y acceso a la página de extensiones.
+- **Acerca de**: versiones de la extensión y del núcleo Blood, nº de scripts, permisos y resumen de funciones/roadmap.
+- Avisos **toast** para acciones (guardar, activar/desactivar, importar/exportar, actualizaciones) y barras superiores para permisos `@connect` y actualizaciones pendientes.
+
 ## Editor (2.4)
 
 - **Chequeo de sintaxis JavaScript** con **Acorn** vendorizado (`vendor/acorn.js`, sin CDN) antes de guardar: en TypeScript se transpila primero con Blood y se valida el JavaScript resultante. Si hay error se indica línea/columna y no se guarda.
@@ -234,6 +248,7 @@ popup.html/css/js interfaz del popup
 examples/         ejemplos importables de TypeScript y SCSS
 install.html/css/js página de confirmación de instalación de usuarioscripts
 vendor/acorn.js   parser JavaScript vendorizado para el chequeo de sintaxis del Studio
+vendor/codemirror/ CodeMirror 5 vendorizado (editor con resaltado, búsqueda, autocompletado)
 tools/            build_wasm.ps1, sdcli.mjs, validate.mjs
 icons/            iconos PNG de la extensión
 docs/             banner del README

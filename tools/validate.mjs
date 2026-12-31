@@ -76,7 +76,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.4.0', 'versión del manifest = 2.4.0');
+check(manifest.version === '2.5.0', 'versión del manifest = 2.5.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -368,6 +368,13 @@ check(core.languageFor('foo.user.ts', '') === 'typescript' && core.languageFor('
   check(contains(manager, 'SD_CHECK_UPDATES') && contains(manager, 'SD_APPLY_UPDATE') && contains(manager, 'SD_EXPORT_ALL') && contains(manager, 'SD_IMPORT_ALL') && contains(manager, 'SD_RESTORE_TRASH') && contains(manager, 'SD_SAVE_SETTINGS'), 'manager.js: UI de updates, papelera, ajustes y respaldo');
   check(contains(read('install.js'), 'SD_SAVE_SCRIPT') && contains(read('install.js'), 'antifeature'), 'install.js: página de confirmación de instalación con avisos @antifeature');
   check(contains(read('manager.html'), 'vendor/acorn.js'), 'manager.html carga Acorn vendorizado (sin CDN, CSP self)');
+for (const cmFile of ['vendor/codemirror/codemirror.min.js', 'vendor/codemirror/codemirror.min.css', 'vendor/codemirror/mode/javascript.min.js', 'vendor/codemirror/mode/css.min.js', 'vendor/codemirror/addon/search.min.js', 'vendor/codemirror/addon/show-hint.min.js', 'vendor/codemirror/theme/material-darker.min.css']) {
+  check(fs.existsSync(path.join(ROOT, cmFile)), 'CodeMirror vendorizado: ' + cmFile);
+}
+check(contains(read('manager.html'), 'vendor/codemirror/codemirror.min.js') && contains(read('manager.html'), 'id="editorHost"') && contains(read('manager.html'), 'id="navInstalled"') && contains(read('manager.html'), 'id="navSettings"') && contains(read('manager.html'), 'id="navUtilities"') && contains(read('manager.html'), 'id="navAbout"'), 'manager.html: UI tipo Tampermonkey con pestañas Instalados/Ajustes/Utilidades/Acerca de y host de CodeMirror');
+check(contains(manager, 'CodeMirror(editorHostEl') && contains(manager, 'lineNumbers: true') && contains(manager, 'matchBrackets: true') && contains(manager, 'autoCloseBrackets: true') && contains(manager, 'showHint') && contains(manager, 'META_HINTS') && contains(manager, 'GM_HINTS'), 'manager.js: editor CodeMirror con resaltado, llaves, búsqueda y autocompletado de @ y GM.*');
+check(contains(manager, 'showView(') && contains(manager, 'filteredScripts') && contains(manager, 'searchInput') && contains(manager, 'sortSelect') && contains(manager, 'filterSelect') && contains(manager, 'setActiveDetailTab'), 'manager.js: vistas, búsqueda/orden/filtro y pestañas Editor/Ajustes por script');
+check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView') && contains(manager, 'toast('), 'manager.js: utilidades (papelera, respaldo, ajustes globales) y avisos toast');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
   check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "[data-theme='light']"), 'manager.js/css: tema claro/oscuro conmutables');
   check(contains(read('vendor/acorn.js'), 'acorn') && fs.statSync(path.join(ROOT, 'vendor/acorn.js')).size > 50000, 'vendor/acorn.js presente (parser JS, MIT)');
