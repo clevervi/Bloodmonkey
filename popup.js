@@ -70,7 +70,7 @@
 
   function instructionsText() {
     return (
-      'ScriptDeck: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" ' +
+      'Bloodmonkey: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" ' +
       '(en Chrome: "Allow User Scripts") y recarga la extensión.'
     );
   }
@@ -183,6 +183,62 @@
     const active = scripts.filter((s) => s.enabled).length;
     const onPage = scripts.filter((s) => s.enabled && matches(s, currentUrl)).length;
     footerStatusEl.textContent = active + '/' + scripts.length + ' activos · ' + onPage + ' en esta página';
+  }
+
+  function popupSiteUrl(s) {
+    const list = [].concat(s.matches || [], (s.includes || []).filter((x) => /^https?:\/\//i.test(String(x || ''))));
+    for (const raw of list) {
+      let p = String(raw || '').trim();
+      if (!p) continue;
+      if (p === '<all_urls>') return 'https://example.com/';
+      if (!/^(\*|https?):\/\//i.test(p)) continue;
+      p = p.replace(/^\*:\/\//, 'https://').replace(/\*/g, '');
+      try {
+        const u = new URL(p);
+        if (!/^https?:$/.test(u.protocol) || !u.hostname) continue;
+        return u.protocol + '//' + u.hostname + '/';
+      } catch (_) {
+        /* siguiente */
+      }
+    }
+    return '';
+  }
+
+  function popupAvatar(s) {
+    const site = popupSiteUrl(s);
+    const av = document.createElement('span');
+    av.className = 'script-avatar';
+    av.append(document.createTextNode(String(s.name || '?').trim().slice(0, 1).toUpperCase()));
+    const candidates = [];
+    if (s.icon && /^(https?:|data:image\/)/i.test(s.icon)) candidates.push(s.icon);
+    if (site) {
+      try {
+        candidates.push(chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(site) + '&size=32'));
+      } catch (_) {
+        /* noop */
+      }
+    }
+    if (candidates.length) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      let idx = 0;
+      img.src = candidates[0];
+      img.onerror = () => {
+        idx++;
+        if (idx < candidates.length) img.src = candidates[idx];
+        else img.remove();
+      };
+      if (site) {
+        try {
+          av.title = 'Sitio: ' + new URL(site).hostname;
+        } catch (_) {
+          /* noop */
+        }
+      }
+      av.append(img);
+    }
+    return av;
   }
 
   function buildChip(text, extraClass) {
@@ -331,11 +387,11 @@
         } else {
           input.checked = !want;
           setHint('Error: ' + ((res && res.error) || 'no se pudo cambiar'));
-          console.error('[ScriptDeck popup] toggle falló', res);
+          console.error('[Bloodmonkey popup] toggle falló', res);
         }
       });
 
-      row.append(info, label);
+      row.append(popupAvatar(s), info, label);
       card.append(row);
       listEl.append(card);
     }

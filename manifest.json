@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "ScriptDeck \u2014 Userscripts nativos",
-  "short_name": "ScriptDeck",
-  "version": "2.6.0",
-  "description": "Gestor de userscripts para Brave/Chromium: instala, edita y ejecuta userscripts propios con APIs GM_*/GM.*, TypeScript/SCSS y núcleo en Blood (WASM).",
+  "name": "Bloodmonkey \u2014 Userscripts nativos",
+  "short_name": "Bloodmonkey",
+  "version": "2.7.0",
+  "description": "Bloodmonkey: gestor de userscripts para Brave/Chromium con núcleo Blood (WASM), APIs GM_*/GM.*, TypeScript/SCSS, MCP y WebDAV.",
   "minimum_chrome_version": "133",
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
@@ -19,7 +19,8 @@
     "notifications",
     "cookies",
     "alarms",
-    "contextMenus"
+    "contextMenus",
+    "favicon"
   ],
   "host_permissions": [
     "<all_urls>"

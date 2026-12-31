@@ -1,4 +1,4 @@
-// ScriptDeck — service worker.
+// Bloodmonkey — service worker.
 //
 // Los userscripts se instalan, editan y guardan en chrome.storage.local y se registran
 // dinámicamente con la API chrome.userScripts (mundo USER_SCRIPT con worldId propio, o MAIN).
@@ -17,6 +17,7 @@ const STORE_TRASH = 'trash';
 const STORE_UPDATES = 'updates';
 const STORE_STATS = 'stats';
 const STORE_MCP_STATUS = 'mcpStatus';
+const STORE_GM_VALUES = 'gmValues';
 const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
 const DEFAULT_ICON = 'icons/icon128.png';
 const DEFAULT_SETTINGS = {
@@ -28,7 +29,8 @@ const DEFAULT_SETTINGS = {
   mcpCode: '',
   webdavUrl: '',
   webdavUser: '',
-  webdavPass: ''
+  webdavPass: '',
+  newScriptTemplate: ''
 };
 const UPDATE_ALARM = 'sd-update-check';
 
@@ -586,6 +588,32 @@ async function setStats(map) {
   await chrome.storage.local.set({ [STORE_STATS]: map || {} });
 }
 
+async function getGmValues() {
+  try {
+    const data = await chrome.storage.local.get(STORE_GM_VALUES);
+    return data && data[STORE_GM_VALUES] && typeof data[STORE_GM_VALUES] === 'object' ? data[STORE_GM_VALUES] : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+async function setGmValues(map) {
+  await chrome.storage.local.set({ [STORE_GM_VALUES]: map || {} });
+}
+
+// Serializa las sincronizaciones de almacenamiento GM: varias instantáneas del mismo
+// script pueden llegar a la vez (al iniciar y tras cada GM_setValue) y un
+// leer-modificar-escribir concurrente podría dejar la instantánea más antigua.
+let gmSyncChain = Promise.resolve();
+function queueGmSync(task) {
+  const run = gmSyncChain.then(task, task);
+  gmSyncChain = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
 function effectiveRunAt(s) {
   const o = s.runAtOverride;
   if (o && o !== 'auto') return o;
@@ -620,7 +648,7 @@ function summarize(s) {
     copyright: s.copyright || '',
     website: s.website || '',
     source: s.source || '',
-    tags: s.tags || [],
+    tags: uniqueStrings([].concat(s.tags || [], s.userTags || [])),
     antifeatures: s.antifeatures || [],
     matches: s.matches || [],
     includes: s.includes || [],
@@ -715,7 +743,7 @@ function metaForScript(s, handlerVersion) {
     update: s.update || '',
     icon: s.icon || '',
     icon64: s.icon64 || '',
-    tags: s.tags || [],
+    tags: uniqueStrings([].concat(s.tags || [], s.userTags || [])),
     antifeatures: s.antifeatures || [],
     matches: s.matches || [],
     includes: s.includes || [],
@@ -819,7 +847,7 @@ async function doSyncAll() {
     try {
       await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
     } catch (e) {
-      console.error('[ScriptDeck] configureWorld falló', e);
+      console.error('[Bloodmonkey] configureWorld falló', e);
     }
     let plan = [];
     try {
@@ -837,7 +865,7 @@ async function doSyncAll() {
         null
       ) || [];
     } catch (e) {
-      console.error('[ScriptDeck] plan Blood falló', e);
+      console.error('[Bloodmonkey] plan Blood falló', e);
       plan = [];
     }
     try {
@@ -858,7 +886,7 @@ async function doSyncAll() {
           await us.register([Object.assign({}, reg, { js: [{ code }] })]);
         } catch (e) {
           runtime.errors[s.id] = errText(e);
-          console.error('[ScriptDeck] No se pudo registrar', s.id, e);
+          console.error('[Bloodmonkey] No se pudo registrar', s.id, e);
         }
       }
     }
@@ -897,7 +925,7 @@ async function doSyncAll() {
       await chrome.scripting.unregisterContentScripts({ ids: [BRIDGE_ID] });
     }
   } catch (e) {
-    console.error('[ScriptDeck] No se pudo registrar el puente MAIN', e);
+    console.error('[Bloodmonkey] No se pudo registrar el puente MAIN', e);
   }
 
   await chrome.storage.local.set({ [STORE_RUNTIME]: runtime });
@@ -1109,6 +1137,7 @@ async function saveScript(payload) {
     website: meta.website || '',
     source: meta.source || '',
     tags: Array.isArray(meta.tags) ? meta.tags : [],
+    userTags: existing && Array.isArray(existing.userTags) ? existing.userTags : [],
     antifeatures: Array.isArray(meta.antifeatures) ? meta.antifeatures : [],
     matches,
     includes: meta.includes || [],
@@ -1199,6 +1228,11 @@ async function deleteScript(id, permanent) {
       delete updates[id];
       await setUpdates(updates);
     }
+    const gmAll = await getGmValues();
+    if (gmAll[id]) {
+      delete gmAll[id];
+      await setGmValues(gmAll);
+    }
   } catch (_) {
     /* noop */
   }
@@ -1275,6 +1309,10 @@ async function updateScriptSettings(id, patch) {
       s.worldMode = ['auto', 'main', 'isolated'].indexOf(v) !== -1 ? v : 'auto';
     }
     if (patch.checkUpdates !== undefined) s.checkUpdates = !!patch.checkUpdates;
+    if (patch.tags !== undefined) {
+      const list = Array.isArray(patch.tags) ? patch.tags : String(patch.tags || '').split(',');
+      s.userTags = uniqueStrings(list.map((t) => String(t).trim().replace(/^#/, '')).filter(Boolean));
+    }
   }
   s.updatedAt = Date.now();
   scripts[id] = s;
@@ -1336,7 +1374,7 @@ async function computeUpdatesFromNetwork(manual) {
       await chrome.notifications.create('sd-updates-' + Date.now(), {
         type: 'basic',
         iconUrl: chrome.runtime.getURL(DEFAULT_ICON),
-        title: 'ScriptDeck',
+        title: 'Bloodmonkey',
         message: list.length === 1 ? 'Actualización disponible: ' + list[0].name + ' v' + list[0].version : 'Hay ' + list.length + ' actualizaciones de userscripts disponibles',
         silent: true
       });
@@ -1394,7 +1432,8 @@ async function exportAll() {
       extensionVersion: chrome.runtime.getManifest().version,
       scripts: Object.values(scripts),
       settings: sanitizeSettingsForExport(settings),
-      connectGrants: grants
+      connectGrants: grants,
+      gmValues: await getGmValues()
     }
   };
 }
@@ -1435,7 +1474,7 @@ async function webdavDownload() {
     return { ok: false, error: 'La respuesta remota no es un JSON válido' };
   }
   if (!data || typeof data !== 'object' || !Array.isArray(data.scripts)) {
-    return { ok: false, error: 'El archivo remoto no es un respaldo de ScriptDeck' };
+    return { ok: false, error: 'El archivo remoto no es un respaldo de Bloodmonkey' };
   }
   const scripts = await getScriptsMap();
   let imported = 0;
@@ -1479,7 +1518,7 @@ async function webdavDownload() {
 
 async function importAll(data) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.scripts)) {
-    return { ok: false, error: 'El archivo no es un respaldo de ScriptDeck válido.' };
+    return { ok: false, error: 'El archivo no es un respaldo de Bloodmonkey válido.' };
   }
   const scripts = await getScriptsMap();
   let imported = 0;
@@ -1519,6 +1558,15 @@ async function importAll(data) {
     await saveSettings(copy);
   }
   if (data.connectGrants && typeof data.connectGrants === 'object') await setConnectGrants(data.connectGrants);
+  if (data.gmValues && typeof data.gmValues === 'object') {
+    const cur = await getGmValues();
+    for (const sid of Object.keys(data.gmValues)) {
+      const origins = data.gmValues[sid];
+      if (!origins || typeof origins !== 'object') continue;
+      cur[sid] = Object.assign({}, cur[sid] || {}, origins);
+    }
+    await setGmValues(cur);
+  }
   await syncAll();
   return { ok: true, imported };
 }
@@ -1857,7 +1905,7 @@ async function handleNotify(msg, sender) {
   const options = {
     type: 'basic',
     iconUrl,
-    title: String(msg.title || 'ScriptDeck').slice(0, 120) || 'ScriptDeck',
+    title: String(msg.title || 'Bloodmonkey').slice(0, 120) || 'Bloodmonkey',
     message: String(msg.text || '').slice(0, 400) || ' ',
     silent: !!msg.silent,
     requireInteraction: false
@@ -1947,13 +1995,13 @@ async function rebuildContextMenus() {
     });
     contextMenuKeys.clear();
     try {
-      chrome.contextMenus.create({ id: 'sd-install-link', title: 'Instalar userscript con ScriptDeck', contexts: ['link'] }, () => void chrome.runtime.lastError);
+      chrome.contextMenus.create({ id: 'sd-install-link', title: 'Instalar userscript con Bloodmonkey', contexts: ['link'] }, () => void chrome.runtime.lastError);
     } catch (_) {
       /* noop */
     }
     if (!items.length) return;
     await new Promise((resolve) => {
-      chrome.contextMenus.create({ id: 'sd-menu-root', title: 'ScriptDeck', contexts: ['page', 'action', 'selection'] }, () => resolve());
+      chrome.contextMenus.create({ id: 'sd-menu-root', title: 'Bloodmonkey', contexts: ['page', 'action', 'selection'] }, () => resolve());
     });
     for (const { key, rec } of items) {
       const id = 'sd-cmd:' + key;
@@ -1968,7 +2016,7 @@ async function rebuildContextMenus() {
       }
     }
   } catch (e) {
-    console.error('[ScriptDeck] contextMenus', e);
+    console.error('[Bloodmonkey] contextMenus', e);
   } finally {
     menuRebuildQueued = false;
     if (menuRebuildPending) {
@@ -2312,10 +2360,12 @@ const HANDLERS = {
     }));
     const stats = await getStats();
     const connectGrants = await getConnectGrants();
+    const gmValues = await getGmValues();
     return {
       ok: true,
       apiAvailable: userScriptsApi() !== null,
       connectGrants,
+      gmValues,
       mcp: { connected: !!mcpStatus.connected, port: mcpStatus.port || 0, lastError: mcpStatus.lastError || '', configured: !!settings.mcpCode },
       runtime: {
         apiAvailable: !!runtime.apiAvailable,
@@ -2440,6 +2490,30 @@ const HANDLERS = {
     } catch (e) {
       return { ok: false, error: errText(e) };
     }
+  },
+
+  SD_GM_SYNC: async (msg) => {
+    const sid = String(msg.sdScriptId || '');
+    if (!sid) return { ok: false };
+    const scripts = await getScriptsMap();
+    if (!scripts[sid]) return { ok: false };
+    const origin = String(msg.origin || '');
+    if (!/^https?:\/\//i.test(origin)) return { ok: false };
+    const values = msg.values && typeof msg.values === 'object' ? msg.values : {};
+    let json;
+    try {
+      json = JSON.stringify(values);
+    } catch (_) {
+      return { ok: false };
+    }
+    if (json.length > 200000) return { ok: false, error: 'datos GM demasiado grandes' };
+    return await queueGmSync(async () => {
+      const all = await getGmValues();
+      all[sid] = all[sid] || {};
+      all[sid][origin] = values;
+      await setGmValues(all);
+      return { ok: true };
+    });
   },
 
   SD_MSG_REGISTER: async (msg, sender) => {
@@ -2578,7 +2652,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 if (chrome.alarms) {
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm && alarm.name === UPDATE_ALARM) {
-      computeUpdatesFromNetwork(false).catch((e) => console.error('[ScriptDeck] updates', e));
+      computeUpdatesFromNetwork(false).catch((e) => console.error('[Bloodmonkey] updates', e));
     }
   });
 }
@@ -2596,14 +2670,14 @@ if (chrome.notifications) {
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  syncAll().catch((e) => console.error('[ScriptDeck] onInstalled', e));
+  syncAll().catch((e) => console.error('[Bloodmonkey] onInstalled', e));
   getSettings()
     .then(setupUpdateAlarm)
-    .catch((e) => console.error('[ScriptDeck] alarm', e));
+    .catch((e) => console.error('[Bloodmonkey] alarm', e));
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  syncAll().catch((e) => console.error('[ScriptDeck] onStartup', e));
+  syncAll().catch((e) => console.error('[Bloodmonkey] onStartup', e));
   getSettings()
     .then((st) => {
       setupUpdateAlarm(st).catch(() => {});
@@ -2613,7 +2687,7 @@ chrome.runtime.onStartup.addListener(() => {
 });
 
 // Al despertar el service worker, re-sincronizar (idempotente).
-syncAll().catch((e) => console.error('[ScriptDeck] sync inicial', e));
+syncAll().catch((e) => console.error('[Bloodmonkey] sync inicial', e));
 getSettings()
   .then((st) => {
     setupUpdateAlarm(st).catch(() => {});

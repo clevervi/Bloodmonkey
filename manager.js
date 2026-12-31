@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  console.log('[ScriptDeck] hola desde', document.title);
+  console.log('[Bloodmonkey] hola desde', document.title);
 })();
 `;
 
@@ -142,6 +142,11 @@ body {
   const webdavUploadBtn = $('webdavUpload');
   const webdavDownloadBtn = $('webdavDownload');
   const webdavStatusEl = $('webdavStatus');
+  const tagsInput = $('tagsInput');
+  const tagsSaveBtn = $('tagsSaveBtn');
+  const gmStorageEl = $('gmStorage');
+  const prefTemplate = $('prefTemplate');
+  const saveTemplateBtn = $('saveTemplateBtn');
   const newScriptBtn = $('newScript');
   const importFilesBtn = $('importFilesBtn');
   const importFilesInput = $('importFiles');
@@ -173,6 +178,7 @@ body {
   let settings = {};
   let stats = {};
   let connectGrants = {};
+  let gmValues = {};
   let mcp = { connected: false, port: 0, lastError: '', configured: false };
   let runtimeErrors = {};
   let extensionVersion = '';
@@ -214,7 +220,7 @@ body {
   }
 
   function instructionsText() {
-    return 'ScriptDeck: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.';
+    return 'Bloodmonkey: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.';
   }
 
   function toast(text, kind) {
@@ -344,7 +350,7 @@ body {
     const coreVersion = (state && state.core && state.core.version) || '';
     if (state && state.ok) {
       extensionVersion = state.extensionVersion || extensionVersion;
-      subtitleEl.textContent = 'Userscripts nativos · ScriptDeck ' + extensionVersion + (coreVersion ? ' · Blood ' + coreVersion : '');
+      subtitleEl.textContent = 'Userscripts nativos · Bloodmonkey ' + extensionVersion + (coreVersion ? ' · Blood ' + coreVersion : '');
       coreBadgeEl.textContent = state.core && state.core.available ? 'Blood ' + coreVersion : 'Blood no disponible';
     }
     aboutExtVersion.textContent = extensionVersion || '—';
@@ -386,6 +392,7 @@ body {
     dtabSettingsEl.hidden = activeDTab !== 'settings';
     if (activeDTab === 'settings') {
       renderScriptInfo();
+      renderTagsAndGm();
       renderMetaTable();
     }
     if (activeDTab === 'editor' && cm) setTimeout(() => cm.refresh(), 20);
@@ -405,7 +412,7 @@ body {
       const h = document.createElement('h2');
       h.textContent = 'Tu gestor de userscripts';
       const p = document.createElement('p');
-      p.textContent = 'ScriptDeck no trae scripts de fábrica. Instala los tuyos con su cabecera // ==UserScript== (@name, @match, @grant…) desde Utilidades o con los botones de arriba: se ejecutarán solos en las páginas que coincidan.';
+      p.textContent = 'Bloodmonkey no trae scripts de fábrica. Instala los tuyos con su cabecera // ==UserScript== (@name, @match, @grant…) desde Utilidades o con los botones de arriba: se ejecutarán solos en las páginas que coincidan.';
       const ul = document.createElement('ul');
       for (const t of [
         'JavaScript y TypeScript: scripts (el TS se transpila a JS con el núcleo Blood).',
@@ -428,7 +435,7 @@ body {
         return b;
       };
       actions.append(
-        mk('+ Nuevo script', '', () => newDraft(JS_TEMPLATE, 'javascript')),
+        mk('+ Nuevo script', '', () => newDraft(defaultTemplate(), 'javascript')),
         mk('Importar archivos…', 'btn-ghost', () => { importFilesInput.value = ''; importFilesInput.click(); }),
         mk('Instalar desde URL…', 'btn-ghost', () => { showView('utilities'); urlBoxEl.hidden = false; urlInputEl.focus(); })
       );
@@ -600,15 +607,159 @@ body {
     return list;
   }
 
-  function iconFor(s) {
-    const av = document.createElement('span');
-    av.className = 'script-avatar';
-    av.textContent = String(s.name || '?').trim().slice(0, 1).toUpperCase();
-    if (s.icon && /^(https?:|data:image\/)/i.test(s.icon)) {
+  function defaultTemplate() {
+    return settings.newScriptTemplate && String(settings.newScriptTemplate).trim() ? String(settings.newScriptTemplate) : JS_TEMPLATE;
+  }
+
+  // Lista de sitios asociados al script (@match / @include), deduplicados por dominio.
+  // Igual que Tampermonkey: muestra un favicon por sitio (con enlace para abrirlo) y un globo si aplica a toda la web.
+  function siteListFor(s, max) {
+    const out = [];
+    const seen = new Set();
+    let wildcard = false;
+    const rawList = [].concat((s && s.matches) || [], (s && s.includes) || []);
+    for (const raw of rawList) {
+      const p = String(raw || '').trim();
+      if (!p) continue;
+      if (p === '<all_urls>' || /^\*:\/\/\*\/\*$/.test(p) || /^https?:\/\/\*\/\*$/.test(p)) {
+        wildcard = true;
+        continue;
+      }
+      if (!/^(\*|https?):\/\//i.test(p)) continue;
+      const cleaned = p.replace(/^\*:\/\//, 'https://').replace(/\*/g, '');
+      let u;
+      try {
+        u = new URL(cleaned);
+      } catch (_) {
+        continue;
+      }
+      if (!/^https?:$/.test(u.protocol) || !u.hostname) continue;
+      const host = u.hostname.toLowerCase();
+      if (seen.has(host)) continue;
+      seen.add(host);
+      const site = u.protocol + '//' + host + '/';
+      out.push({ host, site, pattern: p, favicon: faviconUrl(site, 16) });
+      if (max && out.length >= max) break;
+    }
+    const total = (() => {
+      const hosts = new Set();
+      for (const raw of rawList) {
+        const p = String(raw || '').trim();
+        if (!p || p === '<all_urls>' || !/^(\*|https?):\/\//i.test(p)) continue;
+        try {
+          const u = new URL(p.replace(/^\*:\/\//, 'https://').replace(/\*/g, ''));
+          if (/^https?:$/.test(u.protocol) && u.hostname) hosts.add(u.hostname.toLowerCase());
+        } catch (_) {
+          /* noop */
+        }
+      }
+      return hosts.size;
+    })();
+    return { sites: out, wildcard, total };
+  }
+
+  // URL del sitio asociado al script (primer @match/@include http(s) con host real).
+  function siteUrlFor(s) {
+    const first = siteListFor(s, 1).sites[0];
+    return first ? first.site : '';
+  }
+
+  function renderSitesStrip(s) {
+    const info = siteListFor(s, 8);
+    if (!info.sites.length && !info.wildcard) return null;
+    const strip = document.createElement('div');
+    strip.className = 'script-sites';
+    if (info.wildcard) {
+      const w = document.createElement('span');
+      w.className = 'site-fav site-fav-web';
+      w.title = 'Se ejecuta en cualquier sitio web';
+      w.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>';
+      strip.append(w);
+    }
+    for (const it of info.sites) {
+      const a = document.createElement('a');
+      a.className = 'site-fav';
+      a.href = it.site;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.title = 'Abrir ' + it.host + ' · ' + it.pattern;
+      a.addEventListener('click', (ev) => ev.stopPropagation());
+      let label = it.host.replace(/^www\./, '').slice(0, 1).toUpperCase();
+      if (it.favicon) {
+        const img = document.createElement('img');
+        img.src = it.favicon;
+        img.width = 16;
+        img.height = 16;
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = () => {
+          img.remove();
+          a.textContent = label;
+        };
+        a.append(img);
+      } else {
+        a.textContent = label;
+      }
+      strip.append(a);
+    }
+    if (info.total > 8) {
+      const more = document.createElement('span');
+      more.className = 'site-fav-more';
+      more.textContent = '+' + (info.total - 8);
+      more.title = info.total + ' dominios asociados';
+      strip.append(more);
+    }
+    return strip;
+  }
+
+  function faviconUrl(siteUrl, size) {
+    try {
+      return chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(siteUrl) + '&size=' + (size || 32));
+    } catch (_) {
+      return '';
+    }
+  }
+
+  // Avatar del script: @icon si existe → favicon del sitio asociado (API _favicon de Chromium) → inicial.
+  // Si hay sitio asociado, el icono es un enlace que abre ese sitio en una pestaña nueva.
+  function iconFor(s, size) {
+    const site = siteUrlFor(s);
+    const letter = String(s.name || '?').trim().slice(0, 1).toUpperCase();
+    let av;
+    if (site && size !== 'plain') {
+      av = document.createElement('a');
+      av.href = site;
+      av.target = '_blank';
+      av.rel = 'noopener noreferrer';
+      try {
+        av.title = 'Abrir sitio: ' + new URL(site).hostname;
+      } catch (_) {
+        av.title = 'Abrir sitio del script';
+      }
+      av.addEventListener('click', (ev) => ev.stopPropagation());
+      av.className = 'script-avatar has-link';
+    } else {
+      av = document.createElement('span');
+      av.className = 'script-avatar';
+    }
+    av.append(document.createTextNode(letter));
+    const candidates = [];
+    if (s.icon && /^(https?:|data:image\/)/i.test(s.icon)) candidates.push(s.icon);
+    if (site) {
+      const fav = faviconUrl(site, 32);
+      if (fav) candidates.push(fav);
+    }
+    if (candidates.length) {
       const img = document.createElement('img');
-      img.src = s.icon;
       img.alt = '';
-      img.onerror = () => img.remove();
+      img.referrerPolicy = 'no-referrer';
+      let idx = 0;
+      img.src = candidates[0];
+      img.onerror = () => {
+        idx++;
+        if (idx < candidates.length) img.src = candidates[idx];
+        else img.remove();
+      };
       av.append(img);
     }
     return av;
@@ -736,6 +887,9 @@ body {
       if (updIds.has(s.id)) top.append(Object.assign(document.createElement('span'), { className: 'chip ok', textContent: 'actualización v' + updIds.get(s.id).version }));
       if (s.localModified) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: 'modificado local', title: 'Editado tras instalarlo desde URL' }));
       if (s.antifeatures && s.antifeatures.length) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: '@antifeature' }));
+      const tags = Array.isArray(s.tags) ? s.tags : [];
+      tags.slice(0, 4).forEach((tg) => top.append(Object.assign(document.createElement('span'), { className: 'chip tag', textContent: '#' + tg })));
+      if (tags.length > 4) top.append(Object.assign(document.createElement('span'), { className: 'chip', textContent: '+' + (tags.length - 4) }));
 
       main.append(top);
       if (s.description) {
@@ -747,6 +901,14 @@ body {
       const meta = document.createElement('div');
       meta.className = 'script-meta';
       const bits = [];
+      const site = siteUrlFor(s);
+      if (site) {
+        try {
+          bits.push(new URL(site).hostname);
+        } catch (_) {
+          /* noop */
+        }
+      }
       bits.push(s.kind === 'style' ? 'Estilo' : worldText(s.world));
       bits.push(langText(s.language));
       bits.push((s.matches || []).length + ' match' + ((s.matches || []).length === 1 ? '' : 'es'));
@@ -766,6 +928,8 @@ body {
         meta.append(sp);
       });
       main.append(meta);
+      const sitesStrip = renderSitesStrip(s);
+      if (sitesStrip) main.append(sitesStrip);
 
       const actions = document.createElement('div');
       actions.className = 'script-item-actions';
@@ -1053,7 +1217,11 @@ body {
       ['@connect', (meta.connects || []).join(', ') || '—'],
       ['@require', (meta.requires || []).join('\n') || '—'],
       ['@resource', (meta.resources || []).join('\n') || '—'],
-      ['@tag', (meta.tags || []).join(', ') || '—'],
+      ['@tag', (() => {
+        const extra = summary && Array.isArray(summary.tags) ? summary.tags : [];
+        const all = [].concat(meta.tags || [], extra.filter((t) => (meta.tags || []).indexOf(t) === -1));
+        return all.join(', ') || '—';
+      })()],
       ['@antifeature', (meta.antifeatures || []).join('\n') || '—'],
       ['Lenguaje', langText(lang)],
       ['Mundo', draft.kind === 'style' ? 'Estilo (USER_SCRIPT)' : summary.world ? worldText(summary.world) : draft.worldMode || 'auto']
@@ -1126,6 +1294,65 @@ body {
     scriptInfoEl.hidden = false;
   }
 
+  function renderGmStorage() {
+    if (!gmStorageEl) return;
+    gmStorageEl.textContent = '';
+    const h = document.createElement('h3');
+    h.textContent = 'Almacenamiento GM';
+    gmStorageEl.append(h);
+    const info = document.createElement('div');
+    info.className = 'muted small';
+    const data = draft && draft.id && gmValues[draft.id] ? gmValues[draft.id] : {};
+    const origins = Object.keys(data);
+    if (!origins.length) {
+      info.textContent = 'Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página (instantánea de solo lectura; se incluye en Exportar/WebDAV).';
+      gmStorageEl.append(info);
+      return;
+    }
+    info.textContent = 'Instantánea de solo lectura de GM_setValue por origen (se sincroniza al ejecutarse el script).';
+    gmStorageEl.append(info);
+    for (const origin of origins) {
+      const vals = data[origin] && typeof data[origin] === 'object' ? data[origin] : {};
+      const keys = Object.keys(vals);
+      const det = document.createElement('details');
+      det.className = 'gm-origin';
+      const sum = document.createElement('summary');
+      sum.textContent = origin + ' · ' + keys.length + ' clave' + (keys.length === 1 ? '' : 's');
+      det.append(sum);
+      for (const k of keys) {
+        const row = document.createElement('div');
+        row.className = 'gm-row';
+        const kk = document.createElement('div');
+        kk.className = 'gm-key';
+        kk.textContent = k;
+        const vv = document.createElement('div');
+        vv.className = 'gm-val';
+        let txt = '';
+        try {
+          txt = JSON.stringify(vals[k]);
+        } catch (_) {
+          txt = String(vals[k]);
+        }
+        if (txt === undefined) txt = String(vals[k]);
+        vv.textContent = txt.length > 400 ? txt.slice(0, 400) + '…' : txt;
+        vv.title = txt;
+        row.append(kk, vv);
+        det.append(row);
+      }
+      gmStorageEl.append(det);
+    }
+  }
+
+  function renderTagsAndGm() {
+    if (tagsInput) {
+      const summary = draft && draft.id ? scripts.find((x) => x.id === draft.id) : null;
+      tagsInput.value = summary && Array.isArray(summary.tags) ? summary.tags.join(', ') : '';
+      tagsInput.disabled = !(draft && draft.id);
+      if (tagsSaveBtn) tagsSaveBtn.disabled = !(draft && draft.id);
+    }
+    renderGmStorage();
+  }
+
   function renderEditor() {
     if (!draft) return;
     const lang = resolvedLanguage();
@@ -1141,6 +1368,7 @@ body {
     setEditorValue(draft.source || '', lang);
     updateMetaPreview();
     renderScriptInfo();
+    renderTagsAndGm();
     renderMetaTable();
     setActiveDetailTab(activeDTab);
   }
@@ -1416,6 +1644,7 @@ body {
     prefTabSize.value = String(parseInt(prefs.tabSize, 10) || 2);
     prefWrap.checked = !!prefs.wrap;
     prefAutocomplete.checked = !!prefs.autocomplete;
+    if (prefTemplate && document.activeElement !== prefTemplate) prefTemplate.value = settings.newScriptTemplate || '';
     if (webdavUrlInput && document.activeElement !== webdavUrlInput) webdavUrlInput.value = settings.webdavUrl || '';
     if (webdavUserInput && document.activeElement !== webdavUserInput) webdavUserInput.value = settings.webdavUser || '';
     if (webdavPassInput && document.activeElement !== webdavPassInput) webdavPassInput.value = settings.webdavPass || '';
@@ -1463,6 +1692,7 @@ body {
     settings = state.settings && typeof state.settings === 'object' ? state.settings : {};
     stats = state.stats && typeof state.stats === 'object' ? state.stats : {};
     connectGrants = state.connectGrants && typeof state.connectGrants === 'object' ? state.connectGrants : {};
+    gmValues = state.gmValues && typeof state.gmValues === 'object' ? state.gmValues : {};
     mcp = state.mcp && typeof state.mcp === 'object' ? state.mcp : { connected: false, port: 0, lastError: '', configured: false };
     apiAvailable = state.apiAvailable !== false;
     runtimeErrors = (state.runtime && state.runtime.errors) || {};
@@ -1478,6 +1708,7 @@ body {
       showEmptyEditor();
     } else if (draft) {
       renderScriptInfo();
+      renderTagsAndGm();
       if (activeDTab === 'settings') renderMetaTable();
     }
     if (!detailOpen) renderEmptyState();
@@ -1492,7 +1723,7 @@ body {
   themeToggleBtn.addEventListener('click', () => applyTheme(prefs.theme === 'light' ? 'dark' : 'light'));
 
   reloadExtBtn.addEventListener('click', () => {
-    if (window.confirm('Se recargará ScriptDeck para aplicar los cambios. ¿Continuar?')) chrome.runtime.reload();
+    if (window.confirm('Se recargará Bloodmonkey para aplicar los cambios. ¿Continuar?')) chrome.runtime.reload();
   });
 
   openExtensionsBtn.addEventListener('click', async () => {
@@ -1525,7 +1756,7 @@ body {
   sortSelect.addEventListener('change', renderList);
   filterSelect.addEventListener('change', renderList);
 
-  newScriptTopBtn.addEventListener('click', () => newDraft(JS_TEMPLATE, 'javascript'));
+  newScriptTopBtn.addEventListener('click', () => newDraft(defaultTemplate(), 'javascript'));
   const topImport = () => {
     importFilesInput.value = '';
     importFilesInput.click();
@@ -1624,7 +1855,7 @@ body {
   exportBtn.addEventListener('click', exportDraft);
   deleteBtn.addEventListener('click', deleteDraft);
 
-  newScriptBtn.addEventListener('click', () => newDraft(JS_TEMPLATE, 'javascript'));
+  newScriptBtn.addEventListener('click', () => newDraft(defaultTemplate(), 'javascript'));
   importFilesBtn.addEventListener('click', topImport);
   importFilesInput.addEventListener('change', () => handleImportFiles(importFilesInput.files));
 
@@ -1690,6 +1921,30 @@ body {
   });
 
   saveSettingsBtn.addEventListener('click', saveGlobalSettings);
+
+  tagsSaveBtn.addEventListener('click', async () => {
+    if (!draft || !draft.id) return;
+    const tags = String(tagsInput.value || '')
+      .split(',')
+      .map((t) => t.trim().replace(/^#/, ''))
+      .filter(Boolean);
+    const res = await send({ type: 'SD_UPDATE_SCRIPT_SETTINGS', id: draft.id, patch: { tags } });
+    await refreshState();
+    if (res && res.ok) {
+      toast('Etiquetas guardadas', 'ok');
+      renderMetaTable();
+    } else {
+      toast('No se pudieron guardar las etiquetas', 'error');
+    }
+  });
+
+  saveTemplateBtn.addEventListener('click', async () => {
+    saveTemplateBtn.disabled = true;
+    const res = await send({ type: 'SD_SAVE_SETTINGS', settings: { newScriptTemplate: String(prefTemplate.value || '') } });
+    saveTemplateBtn.disabled = false;
+    await refreshState();
+    toast(res && res.ok ? 'Plantilla guardada' : 'No se pudo guardar la plantilla', res && res.ok ? 'ok' : 'error');
+  });
 
   mcpConnectBtn.addEventListener('click', async () => {
     const code = String(mcpCodeInput.value || '').trim();
@@ -1771,7 +2026,8 @@ body {
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes.scripts) return;
+    if (area !== 'local') return;
+    if (!changes.scripts && !changes.gmValues) return;
     refreshState();
   });
 

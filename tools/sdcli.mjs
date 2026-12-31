@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ScriptDeck CLI — usa el mismo núcleo Blood (wasm/core.wasm) que la extensión.
+// Bloodmonkey CLI — usa el mismo núcleo Blood (wasm/core.wasm) que la extensión.
 //
 // Uso:
 //   node tools/sdcli.mjs version

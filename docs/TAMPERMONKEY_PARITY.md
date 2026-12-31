@@ -356,3 +356,20 @@ Hecho en esta iteración:
 - Pruebas: `validate.mjs` 315 comprobaciones; E2E MCP+Message Passing 25/25; E2E WebDAV 13/13; regresiones 2.2 (155), 2.3 (30) y UI 2.5 (30).
 
 Pendiente: `@tag` editable y system tags, visor/editor de storage GM por script, i18n completa, plantillas de usuario personalizables, despliegue gestionado (`chrome.storage.managed`), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive), `@include` regex/@run-at document-body/context-menu y port a Firefox.
+
+
+## Actualización 2.7.0 — Bloodmonkey, iconos de sitio y almacenamiento GM
+
+Investigación de Tampermonkey (fuente en `tm-research/tampermonkey`):
+- `src/options.js` → `createImagesFromScript()` / `createFavicon()`: la tabla de scripts instalados tiene una columna **Sites** con un favicon de 16 px por cada `@include`/`@match`; se deduce el dominio, se deduplica por dominio, se muestran como máximo 8 y luego `...`; los comodines totales (`*://*/*`, `<all_urls>`) usan `images/web.png` (globo) y los patrones no analizables un `?`; el `title` de cada favicon es el patrón. Los favicons de TM son `<img>` (no enlaces).
+- El `@icon` (16 px) es independiente del favicon del sitio: se muestra junto al nombre del script (`createScriptItem`, `use_icon = i.icon && !i.nativeScript`); el `@icon64` se usa en la cabecera de la vista de detalles. El nombre se recorta a 35 caracteres en la lista.
+
+Hecho en Bloodmonkey:
+- **Marca Bloodmonkey** (2.7.0) en manifest, popup, Studio, página de instalación y `GM_info.scriptHandler`; se conservan identificadores internos (`worldId: "scriptdeck"`, `sd-*`, `__scriptdeck_gm__:`).
+- **Favicon del sitio con enlace**: avatar-enlace al sitio asociado (`@icon` → `_favicon` de Chromium → inicial) + tira *Sitios* con favicon-enlace por dominio deduplicado (máx. 8 + `+N`), tooltip host + patrón, globo para `<all_urls>`; también en popup y fallback en la página de instalación. Permiso `favicon`.
+- **Etiquetas editables** (`userTags` + `@tag`), chips en la lista y tabla de metadatos (`SD_UPDATE_SCRIPT_SETTINGS` patch `tags`).
+- **Visor de almacenamiento GM por script** (solo lectura): instantánea sincronizada por el shim (`__sdSyncGm` → `SD_GM_SYNC`, `gmValues`), cola `queueGmSync` en el SW, incluida en Exportar/WebDAV; se limpia al borrar definitivamente el script.
+- **Plantilla personalizable** para «+ Nuevo script» (`newScriptTemplate` en Ajustes → Editor).
+- Pruebas: `validate.mjs` 325 comprobaciones; E2E 2.7 (iconos/favicon, etiquetas, visor GM, plantilla) 29/29; regresiones 2.2, 2.3, UI 2.5, MCP/Message Passing 2.6 y WebDAV en verde.
+
+Pendiente: i18n completa (es/en+), despliegue gestionado (`chrome.storage.managed`), editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive), `@include` regex y `@run-at document-body|context-menu`, port a Firefox, editor/borrado de storage GM desde el Studio.

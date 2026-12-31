@@ -1,4 +1,4 @@
-// ScriptDeck — puente genérico (content script ISOLATED) para los userscripts que corren
+// Bloodmonkey — puente genérico (content script ISOLATED) para los userscripts que corren
 // en MAIN world. Recibe peticiones de transport-main.js por window.postMessage, las reenvía
 // al service worker (que responde por sendResponse) y devuelve la respuesta por postMessage.
 // También reenvía al mundo de la página los eventos push que llegan del SW con canal `ch`.

@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="docs/banner.png" alt="ScriptDeck: userscripts nativos para navegadores Chromium" width="100%">
+  <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# ScriptDeck 2.6
+# Bloodmonkey 2.7
 
-**ScriptDeck** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
+**Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
 ## Cómo funciona (modelo Tampermonkey en MV3)
 
@@ -15,15 +15,15 @@ En Manifest V3 los content scripts de `chrome.scripting` tienen que ser ficheros
    - **Mundo `USER_SCRIPT`** (aislado) con `worldId: "scriptdeck"` y `configureWorld({ messaging: true, worldId: "scriptdeck" })`: es el modo por defecto para scripts con APIs `GM_*`. El mundo aislado recibe `chrome.runtime.sendMessage/onMessage` y sus mensajes llegan al SW por `chrome.runtime.onUserScriptMessage`.
    - **Mundo `MAIN`** (página): para scripts con `@grant none`/`unsafeWindow` o `@world main`. En MAIN no hay `chrome.runtime`, así que se registra un puente fijo `bridge.js` (content script aislado, solo mientras haya scripts MAIN activos) que reenvía por `window.postMessage` las peticiones `GM_xmlhttpRequest`/`GM_download`/`GM_openInTab`.
    - **Estilos (CSS/SCSS)**: se registran en `USER_SCRIPT` con un inyector que añade un `<style data-scriptdeck="…">` al `document_start`.
-3. **Permiso de user scripts**: Chromium 138+ exige activar **«Permitir secuencias de comandos del usuario»** en la tarjeta de la extensión (Chrome: **Allow User Scripts**); en versiones anteriores basta el Modo desarrollador. Sin ese interruptor `chrome.userScripts` no existe y ScriptDeck lo indica en el popup y en el Studio con instrucciones y un botón para recargar la extensión.
+3. **Permiso de user scripts**: Chromium 138+ exige activar **«Permitir secuencias de comandos del usuario»** en la tarjeta de la extensión (Chrome: **Allow User Scripts**); en versiones anteriores basta el Modo desarrollador. Sin ese interruptor `chrome.userScripts` no existe y Bloodmonkey lo indica en el popup y en el Studio con instrucciones y un botón para recargar la extensión.
 4. **Varios scripts coexisten** sin colisión: cada script lleva su `id` en los metadatos inyectados (`__SCRIPTDECK_META__`), en el canal del puente y en las claves de almacenamiento GM.
 
 ## Instalación en Brave / Chromium
 
 1. Abre `brave://extensions` (o `chrome://extensions`) y activa el **Modo de desarrollador**.
 2. Pulsa **Cargar descomprimida** y elige la carpeta de este repositorio (la que contiene `manifest.json`).
-3. En la tarjeta de **ScriptDeck**, abre **Detalles** y activa **«Permitir secuencias de comandos del usuario»** (en Chrome, *Allow User Scripts*).
-4. Vuelve a `brave://extensions` y pulsa **Recargar** en ScriptDeck (o usa el botón **Recargar ScriptDeck** del Studio). También puedes cerrar y abrir el navegador tras activar el interruptor.
+3. En la tarjeta de **Bloodmonkey**, abre **Detalles** y activa **«Permitir secuencias de comandos del usuario»** (en Chrome, *Allow User Scripts*).
+4. Vuelve a `brave://extensions` y pulsa **Recargar** en Bloodmonkey (o usa el botón **Recargar Bloodmonkey** del Studio). También puedes cerrar y abrir el navegador tras activar el interruptor.
 5. Abre el **Studio** desde el popup (icono de barras) o desde los detalles de la extensión → *Opciones de extensión*.
 6. **Desactiva Tampermonkey** (o los scripts equivalentes) para evitar ejecuciones duplicadas.
 
@@ -82,7 +82,7 @@ en `USER_SCRIPT` con `chrome.runtime.sendMessage`/`onUserScriptMessage`, y `tran
   `onload`/`onerror`/`onabort`/`ontimeout`/`onreadystatechange`, `abort`), `GM_download`, `GM_openInTab`.
 - **Recursos**: `GM_getResourceText`, `GM_getResourceURL` (`@resource` descargado y guardado en base64).
 - **Interacción**: `GM_registerMenuCommand`, `GM_unregisterMenuCommand` (menú en el popup + menú
-  contextual «ScriptDeck»), `GM_notification` (notificaciones del navegador con `onclick`/`ondone`, `url`, `tag`).
+  contextual «Bloodmonkey»), `GM_notification` (notificaciones del navegador con `onclick`/`ondone`, `url`, `tag`).
 - **Pestañas / cookies / audio**: `GM_getTab`, `GM_saveTab`, `GM_getTabs`, `GM_cookie.list/set/delete`
   (permiso `cookies` y acceso limitado a las URLs que el script matchea), `GM_audio.setMute/getState/addStateChangeListener/removeStateChangeListener`.
 - **Ventana**: `window.onurlchange` (SPA), `window.close`, `window.focus` (solo con `@grant`).
@@ -110,7 +110,7 @@ en `USER_SCRIPT` con `chrome.runtime.sendMessage`/`onUserScriptMessage`, y `tran
 
 - El almacenamiento GM es síncrono y usa `localStorage` del origen con prefijo `__scriptdeck_gm__:<id>:`; el mismo formato en ambos mundos (mismo comportamiento que Tampermonkey cuando no hay almacenamiento privilegiado).
 - `GM_xmlhttpRequest` y `GM_download` se ejecutan en el service worker (`fetch` sin CORS y `chrome.downloads`). En `MAIN` pasan por `bridge.js`; en `USER_SCRIPT` van directos por mensajería de user scripts.
-- `GM_info.scriptHandler` es `ScriptDeck` y `scriptHandlerVersion` es la versión de la extensión.
+- `GM_info.scriptHandler` es `Bloodmonkey` y `scriptHandlerVersion` es la versión de la extensión.
 
 ## Lenguajes soportados
 
@@ -144,15 +144,26 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 ## Ciclo de vida de los scripts (2.3)
 
 - **Actualizaciones**: `@updateURL` / `@downloadURL` (`none` desactiva) + `chrome.alarms` con intervalo configurable (1–168 h, por defecto 12). El núcleo Blood compara versiones (`version_cmp`); si hay una nueva se guarda como pendiente, se notifica al navegador y el Studio muestra una barra con **Actualizar / Descartar**. Editar un script instalado desde URL lo marca como *modificado localmente* (se avisa antes de sobrescribir). Botón **Buscar actualizaciones** manual.
-- **Instalación con confirmación**: `install.html?url=…` muestra icono, nombre, versión, autor, descripción, `@match`, `@grant`, `@connect`, `@require`/`@resource`, avisos de `@antifeature` y el código fuente antes de instalar. Al navegar a una URL `.user.js`/`.user.css`/`.user.ts`/`.user.scss` (opción *Detectar URLs*), la pestaña se redirige a esa página. El menú contextual de enlaces añade **Instalar userscript con ScriptDeck**.
+- **Instalación con confirmación**: `install.html?url=…` muestra icono, nombre, versión, autor, descripción, `@match`, `@grant`, `@connect`, `@require`/`@resource`, avisos de `@antifeature` y el código fuente antes de instalar. Al navegar a una URL `.user.js`/`.user.css`/`.user.ts`/`.user.scss` (opción *Detectar URLs*), la pestaña se redirige a esa página. El menú contextual de enlaces añade **Instalar userscript con Bloodmonkey**.
 - **Papelera y respaldos**: al eliminar, el script va a la **Papelera** (modo configurable: papelera o permanente) con **Restaurar / Eliminar / Vaciar**. **Exportar** descarga un JSON con scripts, ajustes y permisos `@connect`; **Importar** lo restaura.
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
 
+## Bloodmonkey 2.7: iconos de sitio, etiquetas, almacenamiento GM y plantilla
+
+- **Marca Bloodmonkey**: la extensión pasa a llamarse **Bloodmonkey** (manifest, popup, Studio, página de instalación y `GM_info.scriptHandler`). Se mantienen sin cambios los identificadores internos (`worldId: "scriptdeck"`, prefijo `sd-`, claves `__scriptdeck_gm__:`/`scriptdeck-backup`) para no romper scripts ni respaldos existentes.
+- **Icono de la página asociada (estilo Tampermonkey)**:
+  - El avatar de cada script es un **enlace** que abre el sitio asociado (primer `@match`/`@include` con host real). Si el script tiene `@icon`, se usa ese icono; si no, el **favicon de la página** mediante la API `_favicon` de Chromium (permiso `favicon`), y si falla, la inicial.
+  - Debajo de cada script hay una tira **Sitios** con un favicon-enlace por dominio asociado (deduplicado por dominio, máx. 8 + `+N`), con tooltip «Abrir host · patrón». Si el script aplica a toda la web (`<all_urls>`, `*://*/*`) se muestra un icono de globo. También en el popup.
+  - Cómo lo hace Tampermonkey (revisado en su código, `src/options.js` → `createImagesFromScript` / `HtmlUtil.createFavicon`): la tabla de instalados tiene una columna **Sites** con un favicon por cada `@include`/`@match` (deduplicado por dominio, hasta 8 y luego `...`, globo `web.png` para comodines totales y `?` si no se puede analizar), con el patrón como `title`; aparte, el `@icon` (16 px) se muestra junto al nombre y el `@icon64` en la cabecera de detalles. Bloodmonkey replica esa idea con enlaces reales al sitio.
+- **Etiquetas editables**: en *Ajustes del script* puedes escribir etiquetas propias (`userTags`) que se suman a las `@tag` de la cabecera y se muestran como chips `#etiqueta` en la lista y en la tabla de metadatos.
+- **Visor de almacenamiento GM (solo lectura)**: el shim sincroniza una instantánea de `GM_setValue` por origen con el service worker (al iniciar y tras cada cambio, serializada en el SW para evitar carreras). En *Ajustes del script → Almacenamiento GM* ves origen → claves/valores; la instantánea se incluye en Exportar/WebDAV y se elimina al borrar definitivamente el script.
+- **Plantilla personalizable**: en *Ajustes → Editor* puedes definir la plantilla que usa «+ Nuevo script» (por defecto la integrada de JavaScript).
+
 ## Integración MCP, WebDAV y Message Passing (2.6)
 
-- **ScriptDeck MCP** (`tools/scriptdeck-mcp.mjs`): servidor MCP por stdio (JSON-RPC, sin dependencias) + puente WebSocket local. Herramientas: `scriptdeck_get_connection_code`, `scriptdeck_list`, `scriptdeck_get`, `scriptdeck_put`, `scriptdeck_patch`, `scriptdeck_delete`, `scriptdeck_validate`, `scriptdeck_compile`. Flujo: el asistente llama a `scriptdeck_get_connection_code`, el usuario pega el código en **Studio → Ajustes → Integración MCP → Conectar** y la extensión (service worker) abre el WebSocket local; el código se guarda para reconectar. Configuración MCP de ejemplo:
+- **Bloodmonkey MCP** (`tools/scriptdeck-mcp.mjs`): servidor MCP por stdio (JSON-RPC, sin dependencias) + puente WebSocket local. Herramientas: `scriptdeck_get_connection_code`, `scriptdeck_list`, `scriptdeck_get`, `scriptdeck_put`, `scriptdeck_patch`, `scriptdeck_delete`, `scriptdeck_validate`, `scriptdeck_compile`. Flujo: el asistente llama a `scriptdeck_get_connection_code`, el usuario pega el código en **Studio → Ajustes → Integración MCP → Conectar** y la extensión (service worker) abre el WebSocket local; el código se guarda para reconectar. Configuración MCP de ejemplo:
   ```json
   { "mcpServers": { "scriptdeck": { "command": "node", "args": ["C:\\ruta\\Scriptdesk\\tools\\scriptdeck-mcp.mjs"] } } }
   ```
@@ -268,7 +279,7 @@ docs/             banner del README
 - **No hay scripts fijos**: `tools/validate.mjs` comprueba que no existan `scripts/`, `meta/`, `main/`, `catalog.js` ni generador de catálogo en el repositorio.
 - Los scripts se guardan solo en `chrome.storage.local` del navegador (con `unlimitedStorage` para scripts grandes como Streamline). No hay servidor propio ni telemetría.
 - El puente opcional de Streamline hacia el mundo de la página (`window.TwitchPP`, que inyecta un `<script>` inline desde el mundo aislado) queda bloqueado por la CSP de MV3; el propio script lo tolera por diseño y el panel sigue operativo.
-- Si el navegador no expone `chrome.userScripts` (interruptor sin activar), el Studio y el popup muestran un aviso con instrucciones y botones para abrir la página de extensiones, copiarlas o recargar ScriptDeck.
+- Si el navegador no expone `chrome.userScripts` (interruptor sin activar), el Studio y el popup muestran un aviso con instrucciones y botones para abrir la página de extensiones, copiarlas o recargar Bloodmonkey.
 - El repositorio es privado y no contiene credenciales ni rutas locales.
 
-<p align="center"><sub>ScriptDeck · Gestor dinámico de userscripts sobre Manifest V3 con núcleo Blood (WASM) para navegadores basados en Chromium</sub></p>
+<p align="center"><sub>Bloodmonkey · Gestor dinámico de userscripts sobre Manifest V3 con núcleo Blood (WASM) para navegadores basados en Chromium</sub></p>

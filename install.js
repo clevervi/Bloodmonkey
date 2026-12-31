@@ -87,12 +87,27 @@
     if (m.namespace) by.push(m.namespace);
     bylineEl.textContent = by.join(' · ');
     descEl.textContent = m.description || 'Sin descripción.';
-    if (/^https?:\/\//i.test(m.icon || '')) {
-      iconEl.src = m.icon;
-      iconEl.onerror = () => {
-        iconEl.src = 'icons/icon48.png';
-      };
-    }
+    const fallbackIcon = (() => {
+      try {
+        if (/^https?:\/\//i.test(targetUrl)) {
+          return chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(targetUrl) + '&size=48');
+        }
+      } catch (_) {
+        /* noop */
+      }
+      return 'icons/icon48.png';
+    })();
+    const candidates = [];
+    if (/^https?:\/\//i.test(m.icon || '')) candidates.push(m.icon);
+    candidates.push(fallbackIcon);
+    if (fallbackIcon !== 'icons/icon48.png') candidates.push('icons/icon48.png');
+    let ci = 0;
+    iconEl.onerror = () => {
+      ci++;
+      if (ci < candidates.length) iconEl.src = candidates[ci];
+      else iconEl.onerror = null;
+    };
+    iconEl.src = candidates[0];
 
     chipsEl.textContent = '';
     const matches = [].concat(m.matches || [], (m.includes || []).filter((p) => Core && Core.validPattern(p)));
@@ -166,7 +181,7 @@
     }
     resultEl.className = res.apiAvailable === false || res.registrationError ? 'result error' : 'result ok';
     const lines = ['Instalado «' + res.script.name + '» v' + res.script.version + '.'];
-    if (res.apiAvailable === false) lines.push('Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de ScriptDeck.');
+    if (res.apiAvailable === false) lines.push('Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Bloodmonkey.');
     for (const w of res.warnings || []) lines.push('⚠ ' + w);
     if (res.registrationError) lines.push('✖ Error al registrar: ' + res.registrationError);
     resultEl.textContent = lines.join(' ');

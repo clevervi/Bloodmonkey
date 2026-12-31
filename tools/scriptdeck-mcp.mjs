@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// ScriptDeck MCP — servidor MCP (Model Context Protocol) por stdio + puente WebSocket local
+// Bloodmonkey MCP — servidor MCP (Model Context Protocol) por stdio + puente WebSocket local
 // para que un asistente de IA pueda listar, leer, crear, parchear, validar y borrar
-// userscripts gestionados por la extensión ScriptDeck.
+// userscripts gestionados por la extensión Bloodmonkey.
 //
 // Uso (configuración MCP de tu asistente):
 //   { "mcpServers": { "scriptdeck": { "command": "node", "args": ["C:\\ruta\\Scriptdesk\\tools\\scriptdeck-mcp.mjs"] } } }
 //
 // Flujo:
 //   1. El asistente llama a `scriptdeck_get_connection_code`.
-//   2. El usuario pega el código en ScriptDeck Studio → Ajustes → MCP → Conectar.
+//   2. El usuario pega el código en Bloodmonkey Studio → Ajustes → MCP → Conectar.
 //   3. La extensión (service worker) abre un WebSocket local contra este servidor.
 //   4. Las herramientas `scriptdeck_*` reenvían la orden a la extensión y devuelven el resultado.
 import http from 'node:http';
@@ -21,22 +21,22 @@ const SERVER_INFO = { name: 'scriptdeck-mcp', version: '1.0.0' };
 const TOOLS = [
   {
     name: 'scriptdeck_get_connection_code',
-    description: 'Obtiene el código de conexión de un solo uso para vincular la extensión ScriptDeck con este servidor MCP. El usuario debe pegarlo en ScriptDeck Studio → Ajustes → Integración MCP → Conectar.',
+    description: 'Obtiene el código de conexión de un solo uso para vincular la extensión Bloodmonkey con este servidor MCP. El usuario debe pegarlo en Bloodmonkey Studio → Ajustes → Integración MCP → Conectar.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
     name: 'scriptdeck_list',
-    description: 'Lista los userscripts instalados en ScriptDeck (id, nombre, versión, estado, mundo, lenguaje, matches, descripción).',
+    description: 'Lista los userscripts instalados en Bloodmonkey (id, nombre, versión, estado, mundo, lenguaje, matches, descripción).',
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Filtro opcional por texto (nombre, id, descripción o @match).' } }, additionalProperties: false }
   },
   {
     name: 'scriptdeck_get',
-    description: 'Devuelve un userscript completo de ScriptDeck (código fuente, metadatos y estado) por su id.',
+    description: 'Devuelve un userscript completo de Bloodmonkey (código fuente, metadatos y estado) por su id.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false }
   },
   {
     name: 'scriptdeck_put',
-    description: 'Crea (o actualiza si coinciden @name y @namespace) un userscript en ScriptDeck a partir de su código fuente completo con cabecera // ==UserScript==. Se valida y registra al momento.',
+    description: 'Crea (o actualiza si coinciden @name y @namespace) un userscript en Bloodmonkey a partir de su código fuente completo con cabecera // ==UserScript==. Se valida y registra al momento.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -52,7 +52,7 @@ const TOOLS = [
   },
   {
     name: 'scriptdeck_patch',
-    description: 'Reemplaza el código fuente de un userscript existente en ScriptDeck (por id), conservando su estado, lenguaje y ajustes. Se valida y registra al momento.',
+    description: 'Reemplaza el código fuente de un userscript existente en Bloodmonkey (por id), conservando su estado, lenguaje y ajustes. Se valida y registra al momento.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -68,7 +68,7 @@ const TOOLS = [
   },
   {
     name: 'scriptdeck_delete',
-    description: 'Elimina un userscript de ScriptDeck por su id (por defecto lo mueve a la papelera; permanent=true lo borra definitivamente).',
+    description: 'Elimina un userscript de Bloodmonkey por su id (por defecto lo mueve a la papelera; permanent=true lo borra definitivamente).',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, permanent: { type: 'boolean' } }, required: ['id'], additionalProperties: false }
   },
   {
@@ -78,7 +78,7 @@ const TOOLS = [
   },
   {
     name: 'scriptdeck_compile',
-    description: 'Compila código con el núcleo Blood de ScriptDeck (TypeScript → JavaScript, SCSS → CSS; el resto passthrough) sin instalarlo.',
+    description: 'Compila código con el núcleo Blood de Bloodmonkey (TypeScript → JavaScript, SCSS → CSS; el resto passthrough) sin instalarlo.',
     inputSchema: { type: 'object', properties: { language: { type: 'string' }, source: { type: 'string' } }, required: ['language', 'source'], additionalProperties: false }
   }
 ];
@@ -167,7 +167,7 @@ function attachSocket(socket) {
           /* noop */
         }
         if (activeSocket === socket) activeSocket = null;
-        failAllPending('La extensión ScriptDeck se desconectó.');
+        failAllPending('La extensión Bloodmonkey se desconectó.');
         return;
       }
       if (opcode === 9) {
@@ -197,13 +197,13 @@ function attachSocket(socket) {
   socket.on('close', () => {
     if (activeSocket === socket) {
       activeSocket = null;
-      failAllPending('La extensión ScriptDeck se desconectó.');
+      failAllPending('La extensión Bloodmonkey se desconectó.');
     }
   });
   socket.on('error', () => {
     if (activeSocket === socket) {
       activeSocket = null;
-      failAllPending('Error de conexión con la extensión ScriptDeck.');
+      failAllPending('Error de conexión con la extensión Bloodmonkey.');
     }
   });
 }
@@ -212,7 +212,7 @@ function startBridge() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       res.writeHead(426, { 'Content-Type': 'text/plain' });
-      res.end('Este puerto es el puente WebSocket de ScriptDeck MCP.');
+      res.end('Este puerto es el puente WebSocket de Bloodmonkey MCP.');
     });
     server.on('upgrade', (req, socket) => {
       let url;
@@ -270,13 +270,13 @@ function connectionCode() {
 
 async function callExtension(tool, args) {
   if (!activeSocket) {
-    throw new Error('La extensión ScriptDeck no está conectada. Llama a scriptdeck_get_connection_code y pide al usuario que pegue el código en ScriptDeck Studio → Ajustes → Integración MCP → Conectar.');
+    throw new Error('La extensión Bloodmonkey no está conectada. Llama a scriptdeck_get_connection_code y pide al usuario que pegue el código en Bloodmonkey Studio → Ajustes → Integración MCP → Conectar.');
   }
   const id = ++rpcSeq;
   return await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error('Tiempo de espera agotado esperando a la extensión ScriptDeck.'));
+      reject(new Error('Tiempo de espera agotado esperando a la extensión Bloodmonkey.'));
     }, 30000);
     pending.set(id, { resolve, reject, timer });
     wsSendJson(activeSocket, { id, tool, args: args || {} });
@@ -297,8 +297,8 @@ async function handleToolCall(name, args) {
     if (!wsPort) await startBridge();
     const code = connectionCode();
     return textResult(
-      'Código de conexión de ScriptDeck: ' + code + '\n' +
-        'Pídele al usuario que lo pegue en ScriptDeck Studio → Ajustes → Integración MCP → Conectar. ' +
+      'Código de conexión de Bloodmonkey: ' + code + '\n' +
+        'Pídele al usuario que lo pegue en Bloodmonkey Studio → Ajustes → Integración MCP → Conectar. ' +
         'Cuando la extensión se conecte, las herramientas scriptdeck_list / scriptdeck_get / scriptdeck_put / scriptdeck_patch / scriptdeck_delete / scriptdeck_validate / scriptdeck_compile quedarán disponibles.'
     );
   }
@@ -388,5 +388,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     }
     process.exit(0);
   });
-  process.stderr.write('ScriptDeck MCP listo (stdio). Usa scriptdeck_get_connection_code para vincular la extensión.\n');
+  process.stderr.write('Bloodmonkey MCP listo (stdio). Usa scriptdeck_get_connection_code para vincular la extensión.\n');
 }

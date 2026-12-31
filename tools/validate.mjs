@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Validación local de ScriptDeck: manifest, ausencia de scripts fijos, núcleo Blood
+// Validación local de Bloodmonkey: manifest, ausencia de scripts fijos, núcleo Blood
 // (wasm/core.wasm), planificador, matching, transpiladores y coherencia del glue JS.
 // Uso: node tools/validate.mjs
 import fs from 'node:fs';
@@ -35,6 +35,8 @@ const perms = manifest.permissions || [];
 check(perms.includes('userScripts'), 'permiso userScripts (scripts dinámicos como Tampermonkey)');
 check(perms.includes('scripting') && perms.includes('storage'), 'permissions scripting/storage (puente fijo, almacenamiento)');
 check(perms.includes('unlimitedStorage'), 'permiso unlimitedStorage para guardar userscripts grandes');
+check(perms.includes('favicon'), 'permiso favicon (icono de la página de cada script)');
+check(/^Bloodmonkey/.test(manifest.name || '') && manifest.short_name === 'Bloodmonkey', 'marca Bloodmonkey en el manifest');
 for (const p of ['notifications', 'cookies', 'alarms', 'contextMenus']) check(perms.includes(p), 'permiso ' + p + ' (GM_notification/GM_cookie/menús/updates)');
 check((manifest.host_permissions || []).includes('<all_urls>'), 'host_permissions <all_urls>');
 const csp = (manifest.content_security_policy && manifest.content_security_policy.extension_pages) || '';
@@ -76,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '2.2.0', 'versión del núcleo = 2.2.0 (' + core.version() + ')');
-check(manifest.version === '2.6.0', 'versión del manifest = 2.6.0');
+check(manifest.version === '2.7.0', 'versión del manifest = 2.7.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -346,7 +348,7 @@ check(core.languageFor('foo.user.ts', '') === 'typescript' && core.languageFor('
   check(contains(bridge, "CHANNEL_PREFIX = 'scriptdeck:'") && contains(bridge, 'sdScriptId') && contains(bridge, 'sdChannel'), 'bridge.js es genérico y reenvía id y canal');
   check(!contains(bridge, '__SCRIPTDECK_META__'), 'bridge.js no depende de metadatos fijos');
   check(contains(bg, 'chrome.userScripts') && contains(bg, 'configureWorld') && contains(bg, 'onUserScriptMessage'), 'background.js usa la API userScripts y onUserScriptMessage');
-  check(contains(bg, "USER_WORLD_ID = 'scriptdeck'"), 'background.js configura el worldId de ScriptDeck');
+  check(contains(bg, "USER_WORLD_ID = 'scriptdeck'"), 'background.js configura el worldId de Bloodmonkey');
   check(contains(bg, "BRIDGE_ID = 'sd-bridge'") && contains(bg, "js: ['bridge.js']"), 'background.js registra el puente fijo solo cuando hay scripts MAIN');
   check(contains(bg, 'SD_SAVE_SCRIPT') && contains(bg, 'SD_DELETE_SCRIPT') && contains(bg, 'SD_GET_STATE') && contains(bg, 'SD_FETCH_TEXT'), 'background.js expone mensajes de gestión de scripts');
   check(contains(bg, 'ScriptDeckCore.transpileTS') && contains(bg, 'ScriptDeckCore.transpileSCSS'), 'background.js compila TS/SCSS con el núcleo Blood');
@@ -384,6 +386,14 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   check(contains(bg, 'webdavUpload') && contains(bg, 'webdavDownload') && contains(bg, 'SD_WEBDAV_UPLOAD') && contains(bg, 'SD_WEBDAV_DOWNLOAD') && contains(bg, 'sanitizeSettingsForExport'), 'background.js: sincronización WebDAV (subir/descargar y fusionar) sin exportar credenciales');
   check(contains(bg, 'delete copy.webdavPass') && contains(bg, 'delete copy.mcpCode'), 'los respaldos/exportaciones excluyen secretos (WebDAV, MCP)');
   check(contains(manager, 'SD_WEBDAV_UPLOAD') && contains(manager, 'SD_WEBDAV_DOWNLOAD') && contains(manager, 'webdavUrl'), 'manager.js: UI de sincronización WebDAV en Ajustes');
+  check(contains(popup, 'Bloodmonkey') && contains(read('manager.html'), 'Bloodmonkey') && contains(manager, 'Bloodmonkey') && contains(read('install.html'), 'Bloodmonkey') && contains(coreJs, "scriptHandler: 'Bloodmonkey'"), 'marca Bloodmonkey en popup, Studio, página de instalación y GM_info');
+  check(contains(manager, 'siteUrlFor') && contains(manager, 'faviconUrl') && contains(manager, '_favicon') && contains(manager, "av.className = 'script-avatar has-link'") && contains(popup, 'popupSiteUrl') && contains(popup, '_favicon'), 'icono/favicon de la página asociada a cada script (con enlace al sitio) en Studio y popup');
+  check(contains(manager, 'tagsInput') && contains(manager, 'tagsSaveBtn') && contains(bg, 'userTags') && contains(bg, 'patch.tags'), 'etiquetas editables por script (se suman a las @tag)');
+  check(contains(bg, 'SD_GM_SYNC') && contains(bg, 'gmValues') && contains(coreJs, '__sdSyncGm') && contains(manager, 'renderGmStorage') && contains(manager, 'gmStorage'), 'visor de almacenamiento GM por script (instantánea sincronizada, incluida en respaldo)');
+  check(contains(bg, 'queueGmSync') && contains(bg, 'gmSyncChain'), 'las sincronizaciones GM se serializan en el SW (sin carreras leer-modificar-escribir)');
+  check(contains(bg, 'newScriptTemplate') && contains(manager, 'prefTemplate') && contains(manager, 'defaultTemplate'), 'plantilla personalizable para nuevos userscripts');
+  check(contains(manager, 'siteListFor') && contains(manager, 'renderSitesStrip') && contains(manager, 'site-fav') && contains(read('manager.css'), '.site-fav'), 'columna Sitios estilo Tampermonkey: favicon-enlace por dominio asociado, globo para <all_urls> y +N si hay más de 8');
+  check(contains(manager, 'siteListFor(s, 8)') && contains(manager, 'site-fav-more') && contains(manager, 'Se ejecuta en cualquier sitio web'), 'detalles de la columna Sitios (máx. 8 + contador, tooltip de patrón y caso wildcard)');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
   check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "[data-theme='light']"), 'manager.js/css: tema claro/oscuro conmutables');
   check(contains(read('vendor/acorn.js'), 'acorn') && fs.statSync(path.join(ROOT, 'vendor/acorn.js')).size > 50000, 'vendor/acorn.js presente (parser JS, MIT)');

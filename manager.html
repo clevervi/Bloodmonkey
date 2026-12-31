@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ScriptDeck · Userscripts</title>
+    <title>Bloodmonkey · Userscripts</title>
     <link rel="stylesheet" href="vendor/codemirror/codemirror.min.css" />
     <link rel="stylesheet" href="vendor/codemirror/addon/dialog.min.css" />
     <link rel="stylesheet" href="vendor/codemirror/addon/show-hint.min.css" />
@@ -15,7 +15,7 @@
       <div class="brand">
         <img src="icons/icon48.png" alt="" width="38" height="38" />
         <div class="brand-text">
-          <h1>ScriptDeck <span>Userscripts</span></h1>
+          <h1>Bloodmonkey <span>Userscripts</span></h1>
           <p id="subtitle">Gestor de userscripts · cargando núcleo…</p>
         </div>
       </div>
@@ -26,7 +26,7 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
           </svg>
         </button>
-        <button id="reloadExt" class="btn btn-ghost" type="button" title="Recarga la extensión (necesario tras activar el permiso de user scripts)">Recargar ScriptDeck</button>
+        <button id="reloadExt" class="btn btn-ghost" type="button" title="Recarga la extensión (necesario tras activar el permiso de user scripts)">Recargar Bloodmonkey</button>
       </div>
     </header>
 
@@ -53,9 +53,9 @@
     <div id="apiBanner" class="banner" hidden>
       <strong>Para instalar scripts falta activar «Permitir secuencias de comandos del usuario».</strong>
       <span>
-        Abre la página de extensiones → Detalles de ScriptDeck → activa el interruptor
+        Abre la página de extensiones → Detalles de Bloodmonkey → activa el interruptor
         <em>Permitir secuencias de comandos del usuario</em> (en Chrome: <em>Allow User Scripts</em>).
-        Después pulsa «Recargar ScriptDeck» o el botón Recargar de la tarjeta.
+        Después pulsa «Recargar Bloodmonkey» o el botón Recargar de la tarjeta.
       </span>
       <div class="banner-actions">
         <button id="openExtensions" class="btn" type="button">Abrir extensiones</button>
@@ -172,6 +172,20 @@
 
           <div id="dtabSettings" class="dtab" hidden>
             <div id="scriptInfo" class="script-info" hidden></div>
+            <div class="tm-card" style="margin: 0; padding: 12px 14px">
+              <h3>Etiquetas</h3>
+              <p class="muted small">Etiquetas propias para organizar el script (se suman a las <code>@tag</code> de su cabecera).</p>
+              <div class="settings-form">
+                <label class="sf-field" style="flex: 1 1 260px">
+                  <span>Etiquetas (separadas por comas)</span>
+                  <input type="text" id="tagsInput" placeholder="productividad, twitch, descargas" spellcheck="false" />
+                </label>
+                <div class="sf-actions" style="flex: 0 0 auto">
+                  <button id="tagsSaveBtn" class="btn btn-sm" type="button">Guardar etiquetas</button>
+                </div>
+              </div>
+            </div>
+            <div id="gmStorage" class="gm-storage"></div>
             <div id="metaTable" class="meta-table"></div>
           </div>
         </div>
@@ -224,12 +238,19 @@
             <label class="sf-check"><input type="checkbox" id="prefAutocomplete" /><span>Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)</span></label>
           </div>
           <p class="muted small">El editor usa CodeMirror: resaltado de sintaxis, numeración de líneas, coincidencia y cierre de llaves, buscar/reemplazar (Ctrl+F) y atajos de teclado.</p>
+          <div class="template-box">
+            <label class="sf-field" style="width: 100%">
+              <span>Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada)</span>
+              <textarea id="prefTemplate" class="template-area" spellcheck="false" placeholder="// ==UserScript==&#10;// @name         Mi script&#10;// @match        https://example.com/*&#10;// @grant        none&#10;// ==/UserScript=="></textarea>
+            </label>
+            <button id="saveTemplateBtn" class="btn btn-ghost btn-sm" type="button">Guardar plantilla</button>
+          </div>
         </div>
 
         <div class="tm-card">
           <h3>Integración MCP</h3>
           <p class="muted small">
-            Conecta ScriptDeck con <code>tools/scriptdeck-mcp.mjs</code> para que un asistente de IA pueda listar, leer, crear,
+            Conecta Bloodmonkey con <code>tools/scriptdeck-mcp.mjs</code> para que un asistente de IA pueda listar, leer, crear,
             parchear, validar y borrar tus userscripts. Arranca el servidor MCP en tu asistente, pídele el código con la
             herramienta <code>scriptdeck_get_connection_code</code> y pégalo aquí.
           </p>
@@ -337,7 +358,7 @@
           <div class="about-head">
             <img src="icons/icon128.png" alt="" width="64" height="64" />
             <div>
-              <h2>ScriptDeck <span id="aboutExtVersion">—</span></h2>
+              <h2>Bloodmonkey <span id="aboutExtVersion">—</span></h2>
               <p class="muted">Gestor dinámico de userscripts para Brave / Chromium (Manifest V3).</p>
             </div>
           </div>

@@ -1,4 +1,4 @@
-// ScriptDeck — adaptador de transporte para scripts en MAIN world.
+// Bloodmonkey — adaptador de transporte para scripts en MAIN world.
 // Habla por window.postMessage con bridge.js (content script ISOLATED), que reenvía las
 // peticiones al service worker y devuelve las respuestas/eventos.
 (() => {

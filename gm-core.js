@@ -1,4 +1,4 @@
-// ScriptDeck — implementación de APIs GM_* / GM.* compartida por todos los mundos.
+// Bloodmonkey — implementación de APIs GM_* / GM.* compartida por todos los mundos.
 // Se antepone al userscript junto con un adaptador de transporte (transport-user.js en
 // USER_SCRIPT o transport-main.js + bridge.js en MAIN), que expone globalThis.__SCRIPTDECK_ADAPTER__.
 // El adaptador solo tiene: request(type, payload) -> Promise<resultado>, send(type, payload) y onPush(fn).
@@ -22,9 +22,22 @@
   };
   const g = globalThis;
 
+  // Sincroniza una instantánea del almacenamiento GM del script con el service worker
+  // (visor de Storage en el Studio y respaldo/exportación).
+  function __sdSyncGm() {
+    try {
+      const values = {};
+      const keys = typeof g.GM_listValues === 'function' ? g.GM_listValues() : [];
+      for (const k of keys) values[k] = g.GM_getValue(k, null);
+      ADAPTER.send('SD_GM_SYNC', { origin: String(location.origin || ''), values: values });
+    } catch (_) {
+      /* noop */
+    }
+  }
+
   function reportError(scope, err) {
     try {
-      console.error('[ScriptDeck:' + META.id + '] ' + scope, err);
+      console.error('[Bloodmonkey:' + META.id + '] ' + scope, err);
     } catch (_) {
       /* noop */
     }
@@ -124,6 +137,7 @@
     const newRaw = encode(value);
     rawSet(key, newRaw);
     if (oldRaw !== newRaw) notifyLocal(key, oldRaw, newRaw);
+    if (oldRaw !== newRaw) __sdSyncGm();
     return value;
   };
 
@@ -133,6 +147,7 @@
     if (oldRaw === null) return;
     rawSet(key, null);
     notifyLocal(key, oldRaw, null);
+    __sdSyncGm();
   };
 
   g.GM_listValues = function () {
@@ -158,6 +173,7 @@
     for (const k of Object.keys(values)) {
       g.GM_setValue(k, values[k]);
     }
+    __sdSyncGm();
   };
 
   g.GM_getValues = function (keysOrDefaults) {
@@ -183,6 +199,7 @@
   g.GM_deleteValues = function (keys) {
     if (!Array.isArray(keys)) return;
     for (const k of keys) g.GM_deleteValue(String(k));
+    __sdSyncGm();
   };
 
   g.GM_addValueChangeListener = function (key, fn) {
@@ -308,7 +325,7 @@
   g.GM_log = function () {
     try {
       const args = Array.prototype.slice.call(arguments);
-      console.log.apply(console, ['[ScriptDeck:' + META.name + ']'].concat(args));
+      console.log.apply(console, ['[Bloodmonkey:' + META.name + ']'].concat(args));
     } catch (_) {
       /* noop */
     }
@@ -787,7 +804,7 @@
     });
     ADAPTER.request('SD_NOTIFY', {
       id,
-      title: details.title ? String(details.title) : (META.name || 'ScriptDeck'),
+      title: details.title ? String(details.title) : (META.name || 'Bloodmonkey'),
       text: details.text ? String(details.text) : '',
       image: details.image ? String(details.image) : '',
       tag: details.tag ? String(details.tag) : '',
@@ -1316,7 +1333,7 @@
       header: META.rawHeader || ''
     };
     const info = {
-      scriptHandler: 'ScriptDeck',
+      scriptHandler: 'Bloodmonkey',
       scriptHandlerVersion: handlerVersion,
       version: handlerVersion,
       scriptMetaStr: META.rawHeader || '',
@@ -1333,4 +1350,5 @@
     reportError('GM_info', e);
   }
   g.GM = GM;
+  __sdSyncGm();
 })();

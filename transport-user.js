@@ -1,4 +1,4 @@
-// ScriptDeck — adaptador de transporte para scripts en el mundo USER_SCRIPT.
+// Bloodmonkey — adaptador de transporte para scripts en el mundo USER_SCRIPT.
 // Usa chrome.runtime.sendMessage (promesa) contra onUserScriptMessage del SW y
 // chrome.runtime.onMessage para los eventos push (progreso XHR, notificaciones, menú...).
 (() => {
