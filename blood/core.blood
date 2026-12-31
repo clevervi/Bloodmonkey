@@ -7,7 +7,7 @@ namespace scriptdeck;
 //   - Devuelve `-n < 0`: `out` es pequeño; se necesitan `n` bytes.
 // El host (core.js / Node) asigna `out` con `blood_alloc` y lo libera al terminar.
 
-pub const CORE_VERSION: str = "2.8.0"
+pub const CORE_VERSION: str = "2.9.0"
 
 pub const OP_VERSION: u32 = 1
 pub const OP_PARSE_META: u32 = 2
@@ -32,6 +32,10 @@ pub const OP_SITES: u32 = 23
 pub const OP_I18N: u32 = 24
 pub const OP_HELP: u32 = 25
 pub const OP_SEARCH_URL: u32 = 26
+pub const OP_FAVICON_URL: u32 = 27
+pub const OP_BADGE_TEXT: u32 = 28
+pub const OP_EXT_DUE: u32 = 29
+pub const OP_POPUP_ORDER: u32 = 31
 pub const OP_TRANSPILE_TS: u32 = 20
 pub const OP_TRANSPILE_SCSS: u32 = 21
 pub const OP_PASSTHROUGH: u32 = 22
@@ -157,6 +161,18 @@ fn dispatch(op: u32, input: [u8]) -> str {
     }
     if op == OP_SEARCH_URL {
         return search_url_text(text)
+    }
+    if op == OP_FAVICON_URL {
+        return favicon_url_text(text)
+    }
+    if op == OP_BADGE_TEXT {
+        return badge_text(text)
+    }
+    if op == OP_EXT_DUE {
+        return ext_due_text(text)
+    }
+    if op == OP_POPUP_ORDER {
+        return popup_order_text(text)
     }
     if op == OP_VALIDATE {
         let m = parse_meta(text)

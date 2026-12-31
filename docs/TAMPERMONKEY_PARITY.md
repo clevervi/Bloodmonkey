@@ -164,8 +164,10 @@ Leyenda: ✅ lo tenemos · 🟡 parcial · ❌ falta · ➖ no aplica / desconti
 | Idioma (40+ locales) | Sí | Solo español | ❌ |
 | Ajustes de seguridad: modo `@connect` (Always ask/Always allow/Always forbid), permitir cookies/archivos locales por script, blacklist manual de userscripts y `@require` | Sí | No | ❌ |
 | Blacklist de scripts (aviso "one of your scripts is blacklisted") | Sí | No | ❌ |
-| Icono/badge configurable (color, texto, info: nº de scripts / únicos / nombres) | Sí | Contador morado fijo | 🟡 |
+| Icono/badge configurable (color, texto, info: nº de scripts / únicos / nombres) | Sí | ✅ 2.23: modos off/active/alltime/running/running_unique, color hex y texto calculado en Blood (`Core.badgeText`) | ✅ |
 | Popup: comandos de menú de usuario (`GM_registerMenuCommand`), "Search for userscripts for this page", estado por script integrado | Sí | Lista + toggles + abrir Studio + recargar | 🟡 |
+
+> **Actualización 2.23.0 (Blood 2.9.0)**: además del badge configurable, el popup admite ocultar scripts deshabilitados, 1–3 columnas y orden (automático/posición/nombre/habilitado) desde «Menú de Acciones»; «Servicio de Favicon» (Nativo/Google/DuckDuckGo) se resuelve con `Core.faviconUrl` y respaldo `_favicon`; «Externos» fija cada cuánto se refrescan `@require`/`@resource` (`Core.extDue`) reutilizando los guardados en actualizaciones; y «Actualizar scripts deshabilitados» controla las comprobaciones automáticas.
 | Notificaciones del navegador (actualizaciones, sync, scripts lentos) | Sí | No | ❌ |
 | Ajustes de "Content Script API" (Content Script / UserScripts API / Dynamic) | Sí | Solo dynamic (nuestro modelo) | ➖ (ya usamos el mejor) |
 | Modificar CSP de la página ("Add TM to CSP") para scripts que inyectan inline | Sí | No | ❌ (bajo impacto) |

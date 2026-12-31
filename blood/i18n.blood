@@ -552,6 +552,66 @@ fn en_lookup(s: str) -> str {
     if s == "Ayuda y funcionamiento" {
         return "Help and how it works".clone()
     }
+    if s == "Servicio de Favicon:" {
+        return "Favicon service:".clone()
+    }
+    if s == "Nativo" {
+        return "Native".clone()
+    }
+    if s == "Externos" {
+        return "Externals".clone()
+    }
+    if s == "Intervalo de Actualización:" {
+        return "Update interval:".clone()
+    }
+    if s == "Siempre" {
+        return "Always".clone()
+    }
+    if s == "Nunca" {
+        return "Never".clone()
+    }
+    if s == "Cada Semana" {
+        return "Weekly".clone()
+    }
+    if s == "Cada Mes" {
+        return "Every Month".clone()
+    }
+    if s == "Actualizar scripts deshabilitados" {
+        return "Update disabled scripts".clone()
+    }
+    if s == "Menú de Acciones" {
+        return "Action Menu".clone()
+    }
+    if s == "Ocultar scripts deshabilitados" {
+        return "Hide disabled scripts".clone()
+    }
+    if s == "Columnas:" {
+        return "Columns:".clone()
+    }
+    if s == "Orden de userscript:" {
+        return "Userscript order:".clone()
+    }
+    if s == "Información de la insignia del icono:" {
+        return "Icon badge info:".clone()
+    }
+    if s == "Color de la insignia del icono:" {
+        return "Icon badge color:".clone()
+    }
+    if s == "Sin texto" {
+        return "No text".clone()
+    }
+    if s == "Instancias de ejecución de todos los tiempos" {
+        return "All-time run instances".clone()
+    }
+    if s == "Instancias de scripts en ejecución" {
+        return "Running script instances".clone()
+    }
+    if s == "Scripts únicos en ejecución" {
+        return "Unique running scripts".clone()
+    }
+    if s == "Posición" {
+        return "Position".clone()
+    }
     if s == "Filtrar scripts" {
         return "Filter scripts".clone()
     }

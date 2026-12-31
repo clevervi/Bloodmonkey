@@ -32,6 +32,10 @@
     I18N: 24,
     HELP: 25,
     SEARCH_URL: 26,
+    FAVICON_URL: 27,
+    BADGE_TEXT: 28,
+    EXT_DUE: 29,
+    POPUP_ORDER: 31,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -553,6 +557,87 @@
     return raw === null ? '' : raw;
   }
 
+  // --- Configuración avanzada en Blood 2.9+: favicon, insignia, externos y orden del popup ---
+  function favHost(site) {
+    var s = String(site == null ? '' : site).trim().toLowerCase();
+    var i = s.indexOf('://');
+    if (i >= 0) s = s.slice(i + 3);
+    s = s.split('/')[0].split('?')[0].split('#')[0];
+    s = s.replace(/^[^@]*@/, '').replace(/:\d+$/, '').replace(/\.+$/, '');
+    return s;
+  }
+
+  // URL del favicon según el proveedor (google | duckduckgo). '' para nativo/desconocido.
+  function faviconUrl(provider, site, size) {
+    var p = String(provider || 'native').toLowerCase();
+    if (p !== 'google' && p !== 'duckduckgo') return '';
+    if (ex) {
+      var raw = call(OP.FAVICON_URL, p + '\x1f' + String(site == null ? '' : site) + '\x1f' + String(size || 64));
+      if (raw !== null) return raw;
+    }
+    var h = favHost(site);
+    if (!h) return '';
+    if (p === 'google') return 'https://www.google.com/s2/favicons?sz=' + (Number(size) || 64) + '&domain=' + encodeURIComponent(h);
+    return 'https://icons.duckduckgo.com/ip2/' + encodeURIComponent(h) + '.ico';
+  }
+
+  // Texto de la insignia del icono: modo | en ejecución | únicos en ejecución | ejecuciones totales | pausado.
+  function badgeText(mode, running, uniqueRunning, totalRuns, paused) {
+    var m = String(mode || 'alltime').toLowerCase();
+    var r = Number(running) || 0, u = Number(uniqueRunning) || 0, tot = Number(totalRuns) || 0;
+    if (paused || m === 'off') return '';
+    if (m === 'active') return r > 0 ? ' ' : '';
+    if (ex) {
+      var raw = call(OP.BADGE_TEXT, m + '\x1f' + r + '\x1f' + u + '\x1f' + tot + '\x1f' + (paused ? 1 : 0));
+      if (raw !== null) return raw;
+    }
+    var n = m === 'running' ? r : m === 'running_unique' ? u : tot;
+    return n > 0 ? String(n) : '';
+  }
+
+  // ¿Toca refrescar los recursos externos? intervalo: 0 nunca, 1 siempre, o milisegundos.
+  function extDue(interval, lastMs, nowMs) {
+    var iv = Number(interval) || 0, last = Number(lastMs) || 0, now = Number(nowMs) || 0;
+    if (iv === 0) return false;
+    if (iv === 1) return true;
+    if (last === 0) return true;
+    if (now <= last) return false;
+    if (ex) {
+      var raw = call(OP.EXT_DUE, iv + '\x1f' + last + '\x1f' + now);
+      if (raw !== null) return raw === '1';
+    }
+    return now - last >= iv;
+  }
+
+  // Orden del menú de acción (popup). records: [{ id, name, enabled, installedAt }] -> ids ordenados.
+  function popupOrder(mode, records) {
+    var m = String(mode || 'auto').toLowerCase();
+    var list = Array.isArray(records) ? records.slice() : [];
+    if (m !== 'name' && m !== 'enabled' && m !== 'position') return list.map(function (r) { return String(r && r.id != null ? r.id : ''); });
+    if (!ex) {
+      var idx = list.map(function (r, i) { return i; });
+      var nameOf = function (i) { return String((list[i] && list[i].name) || '').toLowerCase(); };
+      idx.sort(function (a, b) {
+        if (m === 'position') return (Number(list[a].installedAt) || 0) - (Number(list[b].installedAt) || 0) || a - b;
+        if (m === 'enabled') {
+          var ea = list[a] && list[a].enabled ? 1 : 0, eb = list[b] && list[b].enabled ? 1 : 0;
+          if (ea !== eb) return eb - ea;
+        }
+        var c = nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : 0;
+        return c || a - b;
+      });
+      return idx.map(function (i) { return String(list[i] && list[i].id != null ? list[i].id : ''); });
+    }
+    var parts = [m];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i] || {};
+      parts.push([String(r.id == null ? '' : r.id), String(r.name == null ? '' : r.name), r.enabled ? '1' : '0', String(Number(r.installedAt) || 0)].join('\x1f'));
+    }
+    var raw = call(OP.POPUP_ORDER, parts.join('\x1e'));
+    if (raw === null) return list.map(function (r) { return String(r && r.id != null ? r.id : ''); });
+    return raw ? raw.split('\n') : [];
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -732,6 +817,10 @@
     translate: translate,
     keymap: keymap,
     searchUrl: searchUrl,
+    faviconUrl: faviconUrl,
+    badgeText: badgeText,
+    extDue: extDue,
+    popupOrder: popupOrder,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

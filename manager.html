@@ -369,6 +369,13 @@
             </label>
             <label class="sf-check"><input type="checkbox" id="prefWrap" /><span>Ajustar líneas largas (word wrap)</span></label>
             <label class="sf-check"><input type="checkbox" id="prefAutocomplete" /><span>Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)</span></label>
+            <label class="sf-field adv-only"><span>Servicio de Favicon:</span>
+              <select id="prefFavicon">
+                <option value="native">Nativo</option>
+                <option value="google">Google</option>
+                <option value="duckduckgo">DuckDuckGo</option>
+              </select>
+            </label>
             <div class="template-box adv-only">
               <label class="sf-field sf-field-wide">
                 <span>Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada):</span>
@@ -391,6 +398,41 @@
           </div>
         </div>
 
+        <div class="tm-card adv-only">
+          <h3>Menú de Acciones</h3>
+          <div class="settings-form">
+            <label class="sf-check"><input type="checkbox" id="sfHideDisabled" /><span>Ocultar scripts deshabilitados</span></label>
+            <label class="sf-field"><span>Columnas:</span>
+              <select id="sfPopupColumns">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </label>
+            <label class="sf-field"><span>Orden de userscript:</span>
+              <select id="sfUserscriptOrder">
+                <option value="auto">Automático</option>
+                <option value="position">Posición</option>
+                <option value="name">Nombre</option>
+                <option value="enabled">Habilitado</option>
+              </select>
+            </label>
+            <label class="sf-field"><span>Información de la insignia del icono:</span>
+              <select id="sfBadgeMode">
+                <option value="off">Desactivado</option>
+                <option value="active">Sin texto</option>
+                <option value="alltime">Instancias de ejecución de todos los tiempos</option>
+                <option value="running">Instancias de scripts en ejecución</option>
+                <option value="running_unique">Scripts únicos en ejecución</option>
+              </select>
+            </label>
+            <label class="sf-field"><span>Color de la insignia del icono:</span>
+              <input type="text" id="sfBadgeColor" value="#ee3131" spellcheck="false" autocomplete="off" maxlength="7" placeholder="#ee3131" />
+            </label>
+            <div class="sf-actions"><button id="saveActionMenuBtn" class="btn" type="button">Guardar</button></div>
+          </div>
+        </div>
+
         <div class="tm-card">
           <h3>Búsqueda de Userscript</h3>
           <div class="settings-form">
@@ -398,7 +440,7 @@
               <select id="sfUserSearch">
                 <option value="off">Desactivado</option>
                 <option value="click">Al hacer clic</option>
-                <option value="action">En el menú de acción</option>
+                <option value="action_menu">En el menú de acción</option>
                 <option value="badge">Añadir al texto de la insignia del icono</option>
               </select>
             </label>
@@ -419,8 +461,25 @@
               </select>
             </label>
             <label class="sf-check"><input type="checkbox" id="sfCheckOnStart" /><span>Instalación automática</span></label>
+            <label class="sf-check adv-only"><input type="checkbox" id="sfUpdateDisabled" /><span>Actualizar scripts deshabilitados</span></label>
             <label class="sf-field adv-only"><span>Intervalo de comprobación (horas):</span><input type="number" id="sfInterval" min="1" max="168" /></label>
             <div class="sf-actions"><button id="saveUpdateBtn" class="btn" type="button">Guardar</button></div>
+          </div>
+        </div>
+
+        <div class="tm-card adv-only">
+          <h3>Externos</h3>
+          <div class="settings-form">
+            <label class="sf-field"><span>Intervalo de Actualización:</span>
+              <select id="sfExternalsInterval">
+                <option value="1">Siempre</option>
+                <option value="86400000">Cada Día</option>
+                <option value="604800000">Cada Semana</option>
+                <option value="2592000000">Cada Mes</option>
+                <option value="0">Nunca</option>
+              </select>
+            </label>
+            <div class="sf-actions"><button id="saveExternalsBtn" class="btn" type="button">Guardar</button></div>
           </div>
         </div>
 

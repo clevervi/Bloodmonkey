@@ -23,6 +23,7 @@
   let currentTabId = null;
   let apiAvailable = true;
   let globalEnabled = true;
+  let popupSettings = {};
 
   function patternToRegex(pattern) {
     if (pattern === '<all_urls>') return /^(https?|file|ftp):\/\//i;
@@ -169,7 +170,8 @@
       prompts = Array.isArray(state.prompts) ? state.prompts : [];
       menus = Array.isArray(state.menus) ? state.menus : [];
       apiAvailable = state.apiAvailable !== false;
-      globalEnabled = !(state.settings && state.settings.globalEnabled === false);
+      popupSettings = state.settings && typeof state.settings === 'object' ? state.settings : {};
+      globalEnabled = popupSettings.globalEnabled !== false;
       renderGlobalEnabled();
       {
         const wrap = document.getElementById('pmSearchWrap');
@@ -293,8 +295,19 @@
     const candidates = [];
     if (s.icon && /^(https?:|data:image\/)/i.test(s.icon)) candidates.push(s.icon);
     if (site) {
+      // «Servicio de Favicon» (Configuración → Apariencia): Google/DuckDuckGo en Blood 2.9+ → _favicon nativo.
+      const provider = ['google', 'duckduckgo'].indexOf(String(popupSettings.faviconService || '')) !== -1 ? popupSettings.faviconService : 'native';
+      if (provider !== 'native' && coreOn && Core && typeof Core.faviconUrl === 'function') {
+        try {
+          const ext = Core.faviconUrl(provider, site, 32);
+          if (ext) candidates.push(ext);
+        } catch (_) {
+          /* respaldo nativo */
+        }
+      }
       try {
-        candidates.push(chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(site) + '&size=32'));
+        const nat = chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(site) + '&size=32');
+        if (nat && candidates.indexOf(nat) === -1) candidates.push(nat);
       } catch (_) {
         /* noop */
       }
@@ -358,7 +371,31 @@
       return;
     }
 
-    if (!scripts.length) {
+    // «Menú de Acciones»: ocultar deshabilitados, columnas y orden (Blood 2.9+).
+    let visible = popupSettings.hideDisabledInPopup ? scripts.filter((s) => s.enabled) : scripts.slice();
+    const orderMode = ['auto', 'position', 'name', 'enabled'].indexOf(popupSettings.userscriptOrder) !== -1 ? popupSettings.userscriptOrder : 'auto';
+    if (orderMode !== 'auto' && visible.length > 1) {
+      const recs = visible.map((s) => ({ id: s.id, name: s.name, enabled: !!s.enabled, installedAt: Number(s.installedAt || s.createdAt || 0) }));
+      let ids = null;
+      try {
+        if (coreOn && Core && typeof Core.popupOrder === 'function') ids = Core.popupOrder(orderMode, recs);
+      } catch (_) {
+        ids = null;
+      }
+      if (Array.isArray(ids) && ids.length === visible.length) {
+        const byId = {};
+        for (const s of visible) byId[s.id] = s;
+        const ordered = [];
+        for (const id of ids) if (byId[id] && ordered.indexOf(byId[id]) === -1) ordered.push(byId[id]);
+        for (const s of visible) if (ordered.indexOf(s) === -1) ordered.push(s);
+        visible = ordered;
+      }
+    }
+    const colsRaw = Number(popupSettings.popupColumns);
+    const cols = colsRaw === 2 || colsRaw === 3 ? colsRaw : 1;
+    listEl.dataset.cols = String(cols);
+
+    if (!visible.length) {
       const box = document.createElement('div');
       box.className = 'empty';
       const title = document.createElement('p');
@@ -370,14 +407,14 @@
       const btn = document.createElement('button');
       btn.className = 'btn';
       btn.type = 'button';
-      btn.textContent = 'Abrir gestor';
+      if (!scripts.length) btn.textContent = 'Abrir gestor'; else btn.textContent = 'Mostrar scripts deshabilitados';
       btn.addEventListener('click', openManager);
       box.append(title, desc, btn);
       listEl.append(box);
       return;
     }
 
-    for (const s of scripts) {
+    for (const s of visible) {
       const card = document.createElement('article');
       card.className = 'script' + (s.enabled ? '' : ' is-off');
       card.dataset.id = s.id;

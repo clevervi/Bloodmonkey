@@ -34,7 +34,16 @@ const DEFAULT_SETTINGS = {
   newScriptTemplate: '',
   blacklist: '',
   globalEnabled: true,
-  systemTags: ['productividad', 'noticias', 'juegos', 'redes sociales', 'utilidades']
+  systemTags: ['productividad', 'noticias', 'juegos', 'redes sociales', 'utilidades'],
+  userSearch: 'click',
+  hideDisabledInPopup: false,
+  popupColumns: 1,
+  userscriptOrder: 'auto',
+  badgeMode: 'alltime',
+  badgeColor: '#ee3131',
+  faviconService: 'native',
+  updateDisabled: false,
+  externalsInterval: 0
 };
 const UPDATE_ALARM = 'sd-update-check';
 
@@ -390,6 +399,19 @@ async function saveSettings(patch) {
   const next = Object.assign({}, cur, patch || {});
   next.updateIntervalHours = Math.min(168, Math.max(1, Number(next.updateIntervalHours) || 12));
   next.trashMode = next.trashMode === 'permanent' ? 'permanent' : 'trash';
+  // Configuración avanzada estilo Tampermonkey (acción, insignia, favicon, externos, búsqueda)
+  next.userSearch = next.userSearch === 'action' ? 'action_menu' : ['off', 'click', 'action_menu', 'badge'].indexOf(next.userSearch) !== -1 ? next.userSearch : 'click';
+  next.hideDisabledInPopup = !!next.hideDisabledInPopup;
+  next.popupColumns = [1, 2, 3].indexOf(Number(next.popupColumns)) !== -1 ? Number(next.popupColumns) : 1;
+  next.userscriptOrder = ['auto', 'position', 'name', 'enabled'].indexOf(next.userscriptOrder) !== -1 ? next.userscriptOrder : 'auto';
+  next.badgeMode = ['off', 'active', 'alltime', 'running', 'running_unique'].indexOf(next.badgeMode) !== -1 ? next.badgeMode : 'alltime';
+  next.badgeColor = /^#[0-9a-fA-F]{6}$/.test(String(next.badgeColor || '')) ? String(next.badgeColor) : '#ee3131';
+  next.faviconService = ['google', 'duckduckgo', 'native'].indexOf(next.faviconService) !== -1 ? next.faviconService : 'native';
+  next.updateDisabled = !!next.updateDisabled;
+  {
+    const iv = Number(next.externalsInterval);
+    next.externalsInterval = iv === 1 || (Number.isFinite(iv) && iv >= 60000) ? Math.min(iv, 2678400000) : 0;
+  }
   applySettingsCache(next);
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
   setupUpdateAlarm(next).catch(() => {});
@@ -1017,17 +1039,38 @@ function summarize(s) {
 async function updateBadge(tabId, url) {
   try {
     const scripts = Object.values(await getScriptsMap());
-    let count = 0;
+    let active = 0;
     const stBadge = await getSettings();
-    const blockedHost = isHostBlocked(hostOf(url)) || stBadge.globalEnabled === false;
+    const paused = stBadge.globalEnabled === false;
+    const blockedHost = isHostBlocked(hostOf(url)) || paused;
     if (!blockedHost) {
       for (const s of scripts) {
-        if (s.enabled && effectiveRunAt(s) !== 'context-menu' && scriptMatchesUrl(s, url)) count++;
+        if (s.enabled && effectiveRunAt(s) !== 'context-menu' && scriptMatchesUrl(s, url)) active++;
       }
     }
-    await chrome.action.setBadgeText({ tabId, text: count ? String(count) : '' });
-    if (count) await chrome.action.setBadgeBackgroundColor({ tabId, color: '#7c3aed' });
-    if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ tabId, color: '#ffffff' });
+    // «Información de la insignia del icono» (Configuración → Menú de Acciones), calculada en Blood 2.9+.
+    const mode = ['off', 'active', 'alltime', 'running', 'running_unique'].indexOf(stBadge.badgeMode) !== -1 ? stBadge.badgeMode : 'alltime';
+    let totalRuns = 0;
+    if (mode === 'alltime') {
+      const stats = await getStats();
+      for (const s of scripts) totalRuns += Math.max(0, Number((stats[s.id] || {}).runs) || 0);
+    }
+    let text = '';
+    if (ScriptDeckCore && typeof ScriptDeckCore.badgeText === 'function') {
+      text = ScriptDeckCore.badgeText(mode, active, active, totalRuns, blockedHost);
+    } else if (!blockedHost) {
+      if (mode === 'active') text = active > 0 ? ' ' : '';
+      else if (mode === 'running') text = active > 0 ? String(active) : '';
+      else if (mode === 'running_unique') text = active > 0 ? String(active) : '';
+      else if (mode === 'alltime') text = totalRuns > 0 ? String(totalRuns) : '';
+    }
+    if (typeof text !== 'string') text = '';
+    await chrome.action.setBadgeText({ tabId, text });
+    if (text) {
+      const color = /^#[0-9a-fA-F]{6}$/.test(String(stBadge.badgeColor || '')) ? stBadge.badgeColor : '#ee3131';
+      await chrome.action.setBadgeBackgroundColor({ tabId, color });
+      if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ tabId, color: '#ffffff' });
+    }
   } catch (_) {
     /* pestañas especiales (brave://, chrome://) */
   }
@@ -1453,55 +1496,6 @@ async function saveScript(payload) {
   }
   const excludeMatches = uniqueStrings([].concat(meta.excludeMatches || [], (meta.excludes || []).filter(valid)).filter(valid));
 
-  // @require: se descarga y se guarda junto al script (con verificación SRI si la hay).
-  const requireList = Array.isArray(meta.requires) ? meta.requires : [];
-  let requiresCode = '';
-  const fetchErrors = [];
-  if (kind === 'script' && requireList.length) {
-    for (const reqRaw of requireList) {
-      try {
-        const ext = await fetchExternal(reqRaw);
-        const text = new TextDecoder('utf-8').decode(ext.bytes);
-        requiresCode += '\n// @require ' + ext.url + '\n' + text + '\n;\n';
-      } catch (e) {
-        const msg = String(errText(e));
-        if (/^SRI de /.test(msg)) fetchErrors.push('@require ' + msg);
-        else warnings.push('No se pudo descargar @require ' + splitUrlHash(reqRaw).url + ': ' + msg);
-      }
-    }
-  }
-
-  // @resource: "nombre url" (con SRI opcional); se guarda en base64 para GM_getResource*.
-  const resourcesList = [];
-  const resourceData = {};
-  const resourceMime = {};
-  if (Array.isArray(meta.resources) && meta.resources.length) {
-    for (const entry of meta.resources) {
-      const raw = String(entry || '').trim();
-      if (!raw) continue;
-      const sp = raw.search(/\s/);
-      if (sp <= 0) {
-        warnings.push('@resource sin URL: ' + raw);
-        continue;
-      }
-      const name = raw.slice(0, sp);
-      const rawUrl = raw.slice(sp + 1).trim();
-      try {
-        const ext = await fetchExternal(rawUrl);
-        resourceData[name] = bytesToBase64(ext.bytes);
-        resourceMime[name] = ext.mime;
-        resourcesList.push({ name, url: splitUrlHash(rawUrl).url, mime: ext.mime });
-      } catch (e) {
-        const msg = String(errText(e));
-        if (/^SRI de /.test(msg)) fetchErrors.push('@resource ' + name + ': ' + msg);
-        else warnings.push('No se pudo descargar @resource ' + name + ': ' + msg);
-      }
-    }
-  }
-  if (fetchErrors.length) {
-    return { ok: false, errors: fetchErrors, warnings };
-  }
-
   const scripts = await getScriptsMap();
   let existing = null;
   if (payload.id && scripts[payload.id]) {
@@ -1513,6 +1507,78 @@ async function saveScript(payload) {
         break;
       }
     }
+  }
+
+  // @require y @resource: se descargan y se guardan junto al script (con verificación SRI si la hay).
+  // En actualizaciones (@updateURL/@downloadURL) se reutilizan los recursos guardados si las URLs
+  // no cambiaron y no toca refrescarlos (Configuración → Externos → «Intervalo de Actualización»).
+  const requireList = Array.isArray(meta.requires) ? meta.requires : [];
+  const resourceEntries = [];
+  if (Array.isArray(meta.resources) && meta.resources.length) {
+    for (const entry of meta.resources) {
+      const raw = String(entry || '').trim();
+      if (!raw) continue;
+      const sp = raw.search(/\s/);
+      if (sp <= 0) {
+        warnings.push('@resource sin URL: ' + raw);
+        continue;
+      }
+      const rawUrl = raw.slice(sp + 1).trim();
+      resourceEntries.push({ name: raw.slice(0, sp), rawUrl, url: splitUrlHash(rawUrl).url });
+    }
+  }
+  let requiresCode = '';
+  let resourcesList = [];
+  let resourceData = {};
+  let resourceMime = {};
+  const fetchErrors = [];
+  let extFailed = false;
+  let reusedExternals = false;
+  if (payload.fromUpdate && existing && existing.externalsFetchedAt) {
+    const sameReq =
+      Array.isArray(existing.requires) && existing.requires.length === requireList.length && existing.requires.every((r, i) => String(r) === String(requireList[i]));
+    const oldRes = Array.isArray(existing.resourcesList) ? existing.resourcesList : [];
+    const sameRes = oldRes.length === resourceEntries.length && oldRes.every((r, i) => String(r && r.name) === resourceEntries[i].name && String(r && r.url) === resourceEntries[i].url);
+    const stExt = await getSettings();
+    if (sameReq && sameRes && !(await externalsDue(stExt, existing.externalsFetchedAt))) {
+      requiresCode = existing.requiresCode || '';
+      resourcesList = oldRes;
+      resourceData = existing.resourceData && typeof existing.resourceData === 'object' ? existing.resourceData : {};
+      resourceMime = existing.resourceMime && typeof existing.resourceMime === 'object' ? existing.resourceMime : {};
+      reusedExternals = true;
+    }
+  }
+  if (!reusedExternals) {
+    if (kind === 'script' && requireList.length) {
+      for (const reqRaw of requireList) {
+        try {
+          const ext = await fetchExternal(reqRaw);
+          const text = new TextDecoder('utf-8').decode(ext.bytes);
+          requiresCode += '\n// @require ' + ext.url + '\n' + text + '\n;\n';
+        } catch (e) {
+          extFailed = true;
+          const msg = String(errText(e));
+          if (/^SRI de /.test(msg)) fetchErrors.push('@require ' + msg);
+          else warnings.push('No se pudo descargar @require ' + splitUrlHash(reqRaw).url + ': ' + msg);
+        }
+      }
+    }
+    for (const ent of resourceEntries) {
+      try {
+        const ext = await fetchExternal(ent.rawUrl);
+        resourceData[ent.name] = bytesToBase64(ext.bytes);
+        resourceMime[ent.name] = ext.mime;
+        resourcesList.push({ name: ent.name, url: ent.url, mime: ext.mime });
+      } catch (e) {
+        extFailed = true;
+        const msg = String(errText(e));
+        if (/^SRI de /.test(msg)) fetchErrors.push('@resource ' + ent.name + ': ' + msg);
+        else warnings.push('No se pudo descargar @resource ' + ent.name + ': ' + msg);
+      }
+    }
+  }
+  if (fetchErrors.length) {
+    return { ok: false, errors: fetchErrors, warnings };
   }
   if (existing && existing.managed && !payload.fromManaged) {
     return { ok: false, errors: ['Script gestionado por política: no se puede editar ni sobrescribir.'], warnings };
@@ -1575,6 +1641,7 @@ async function saveScript(payload) {
     code: kind === 'style' ? '' : code,
     css: kind === 'style' ? css : '',
     requiresCode,
+    externalsFetchedAt: reusedExternals ? existing.externalsFetchedAt : (kind === 'script' && requireList.length) || resourceEntries.length ? (extFailed ? 0 : now) : existing ? existing.externalsFetchedAt || 0 : 0,
     sourceUrl:
       payload.sourceUrl !== undefined
         ? String(payload.sourceUrl || '')
@@ -1775,6 +1842,23 @@ async function setupUpdateAlarm(settings) {
   }
 }
 
+// ¿Toca volver a descargar @require/@resource? (Configuración → Externos → Intervalo de Actualización)
+// 0 = Nunca, 1 = Siempre, o milisegundos. La decisión final la toma el núcleo Blood (Core.extDue).
+async function externalsDue(settings, lastMs) {
+  const interval = Number(settings && settings.externalsInterval) || 0;
+  if (interval <= 0) return false;
+  if (interval === 1) return true;
+  const last = Number(lastMs) || 0;
+  const now = Date.now();
+  try {
+    if (ScriptDeckCore && typeof ScriptDeckCore.extDue === 'function') return !!ScriptDeckCore.extDue(interval, last, now);
+  } catch (_) {
+    /* respaldo JS */
+  }
+  if (!last) return true;
+  return now > last && now - last >= interval;
+}
+
 async function updateScriptSettings(id, patch) {
   const scripts = await getScriptsMap();
   const s = scripts[id];
@@ -1825,7 +1909,7 @@ async function computeUpdatesFromNetwork(manual) {
   let failed = 0;
   for (const s of Object.values(scripts)) {
     if (!s || s.kind === 'style') continue;
-    if (!manual && (s.enabled === false && !settings.checkUpdatesOnStart)) continue;
+    if (!manual && s.enabled === false && !settings.updateDisabled) continue;
     if (s.checkUpdates === false) continue;
     const dl = s.download && s.download !== 'none' ? s.download : '';
     const up = s.update && s.update !== 'none' ? s.update : '';
@@ -1859,21 +1943,48 @@ async function computeUpdatesFromNetwork(manual) {
     }
   }
   await setUpdates(updates);
-  const list = Object.values(updates);
-  if (list.length && !manual && chrome.notifications) {
+  let list = Object.values(updates);
+  // «Instalación automática»: en las comprobaciones automáticas (no manuales) las actualizaciones
+  // encontradas se instalan solas; las que fallan se quedan como disponibles.
+  let installed = [];
+  if (!manual && settings.checkUpdatesOnStart && list.length) {
+    for (const u of list) {
+      try {
+        const res = await applyUpdate(u.id);
+        if (res && res.ok) installed.push({ id: u.id, name: u.name, version: u.version });
+      } catch (_) {
+        /* se queda como actualización disponible */
+      }
+    }
+    if (installed.length) {
+      const rest = await getUpdates();
+      list = Object.values(rest);
+    }
+  }
+  if (!manual && chrome.notifications) {
     try {
-      await chrome.notifications.create('sd-updates-' + Date.now(), {
-        type: 'basic',
-        iconUrl: chrome.runtime.getURL(DEFAULT_ICON),
-        title: 'Tampermonkey',
-        message: list.length === 1 ? 'Actualización disponible: ' + list[0].name + ' v' + list[0].version : 'Hay ' + list.length + ' actualizaciones de userscripts disponibles',
-        silent: true
-      });
+      if (list.length) {
+        await chrome.notifications.create('sd-updates-' + Date.now(), {
+          type: 'basic',
+          iconUrl: chrome.runtime.getURL(DEFAULT_ICON),
+          title: 'Tampermonkey',
+          message: list.length === 1 ? 'Actualización disponible: ' + list[0].name + ' v' + list[0].version : 'Hay ' + list.length + ' actualizaciones de userscripts disponibles',
+          silent: true
+        });
+      } else if (installed.length) {
+        await chrome.notifications.create('sd-updated-' + Date.now(), {
+          type: 'basic',
+          iconUrl: chrome.runtime.getURL(DEFAULT_ICON),
+          title: 'Tampermonkey',
+          message: installed.length === 1 ? 'Actualizado: ' + installed[0].name + ' v' + installed[0].version : 'Se actualizaron ' + installed.length + ' userscripts',
+          silent: true
+        });
+      }
     } catch (_) {
       /* noop */
     }
   }
-  return { ok: true, checked, failed, updates: list };
+  return { ok: true, checked, failed, updates: list, installed };
 }
 
 async function applyUpdate(id) {
@@ -2934,6 +3045,7 @@ const HANDLERS = {
     if (msg.url) cur.lastUrl = String(msg.url);
     stats[id] = cur;
     await setStats(stats);
+    await updateBadgeForActiveTab();
     return { ok: true };
   },
 

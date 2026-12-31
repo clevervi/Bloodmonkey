@@ -161,6 +161,16 @@ body {
   const helpKeymapRows = $('helpKeymapRows');
   const sfUserSearch = $('sfUserSearch');
   const saveUserSearchBtn = $('saveUserSearchBtn');
+  const prefFavicon = $('prefFavicon');
+  const sfUpdateDisabled = $('sfUpdateDisabled');
+  const sfExternalsInterval = $('sfExternalsInterval');
+  const saveExternalsBtn = $('saveExternalsBtn');
+  const sfHideDisabled = $('sfHideDisabled');
+  const sfPopupColumns = $('sfPopupColumns');
+  const sfUserscriptOrder = $('sfUserscriptOrder');
+  const sfBadgeMode = $('sfBadgeMode');
+  const sfBadgeColor = $('sfBadgeColor');
+  const saveActionMenuBtn = $('saveActionMenuBtn');
   const sfBlacklist = $('sfBlacklist');
   const saveSecurityBtn = $('saveSecurityBtn');
   const systemTagsBox = $('systemTagsBox');
@@ -1148,12 +1158,35 @@ body {
     return strip;
   }
 
-  function faviconUrl(siteUrl, size) {
+  function faviconProvider() {
+    const p = String((settings && settings.faviconService) || 'native');
+    return p === 'google' || p === 'duckduckgo' ? p : 'native';
+  }
+
+  // URL del favicon nativo de Chromium (API _favicon).
+  function nativeFaviconUrl(siteUrl, size) {
     try {
       return chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(siteUrl) + '&size=' + (size || 32));
     } catch (_) {
       return '';
     }
+  }
+
+  // URL del favicon según «Servicio de Favicon» (Google/DuckDuckGo se calculan en Blood 2.9+);
+  // para «Nativo» o si el núcleo no está, usa la API _favicon de Chromium.
+  function faviconUrl(siteUrl, size) {
+    const provider = faviconProvider();
+    if (provider !== 'native') {
+      try {
+        if (coreReady() && Core && typeof Core.faviconUrl === 'function') {
+          const ext = Core.faviconUrl(provider, siteUrl, size || 32);
+          if (ext) return ext;
+        }
+      } catch (_) {
+        /* respaldo nativo */
+      }
+    }
+    return nativeFaviconUrl(siteUrl, size);
   }
 
   // Avatar del script: @icon si existe → favicon del sitio asociado (API _favicon de Chromium) → inicial.
@@ -1184,6 +1217,8 @@ body {
     if (site) {
       const fav = faviconUrl(site, 32);
       if (fav) candidates.push(fav);
+      const nat = nativeFaviconUrl(site, 32);
+      if (nat && nat !== fav) candidates.push(nat);
     }
     if (candidates.length) {
       const img = document.createElement('img');
@@ -2597,7 +2632,15 @@ body {
       sfIntervalSelect.value = iv;
     }
     sfTrashMode.value = settings.trashMode === 'permanent' ? 'permanent' : 'trash';
-    if (sfUserSearch) sfUserSearch.value = ['off', 'click', 'action', 'badge'].indexOf(settings.userSearch) !== -1 ? settings.userSearch : 'click';
+    if (sfUserSearch) sfUserSearch.value = ['off', 'click', 'action_menu', 'badge'].indexOf(settings.userSearch) !== -1 ? settings.userSearch : 'click';
+    if (prefFavicon) prefFavicon.value = ['google', 'duckduckgo', 'native'].indexOf(settings.faviconService) !== -1 ? settings.faviconService : 'native';
+    if (sfUpdateDisabled) sfUpdateDisabled.checked = !!settings.updateDisabled;
+    if (sfExternalsInterval) sfExternalsInterval.value = String(Number(settings.externalsInterval) === 1 || Number(settings.externalsInterval) >= 60000 ? Number(settings.externalsInterval) : 0);
+    if (sfHideDisabled) sfHideDisabled.checked = !!settings.hideDisabledInPopup;
+    if (sfPopupColumns) sfPopupColumns.value = String([1, 2, 3].indexOf(Number(settings.popupColumns)) !== -1 ? Number(settings.popupColumns) : 1);
+    if (sfUserscriptOrder) sfUserscriptOrder.value = ['auto', 'position', 'name', 'enabled'].indexOf(settings.userscriptOrder) !== -1 ? settings.userscriptOrder : 'auto';
+    if (sfBadgeMode) sfBadgeMode.value = ['off', 'active', 'alltime', 'running', 'running_unique'].indexOf(settings.badgeMode) !== -1 ? settings.badgeMode : 'alltime';
+    if (sfBadgeColor && document.activeElement !== sfBadgeColor) sfBadgeColor.value = /^#[0-9a-fA-F]{6}$/.test(String(settings.badgeColor || '')) ? settings.badgeColor : '#ee3131';
     if (sfBlacklist && document.activeElement !== sfBlacklist) sfBlacklist.value = settings.blacklist || '';
     renderSystemTags();
     prefTheme.value = prefs.theme;
@@ -2627,6 +2670,7 @@ body {
           autoReload: sfAutoReload.checked,
           urlDetection: sfUrlDetection.checked,
           checkUpdatesOnStart: sfCheckOnStart.checked,
+          updateDisabled: sfUpdateDisabled ? sfUpdateDisabled.checked : false,
           updateIntervalHours: Number(sfInterval.value) || 12,
           trashMode: sfTrashMode.value
         },
@@ -3070,7 +3114,7 @@ body {
   if (saveUpdateBtn) saveUpdateBtn.addEventListener('click', saveGlobalSettings);
   if (saveUserSearchBtn) {
     saveUserSearchBtn.addEventListener('click', async () => {
-      const val = sfUserSearch && ['off', 'click', 'action', 'badge'].indexOf(sfUserSearch.value) !== -1 ? sfUserSearch.value : 'click';
+      const val = sfUserSearch && ['off', 'click', 'action_menu', 'badge'].indexOf(sfUserSearch.value) !== -1 ? sfUserSearch.value : 'click';
       saveUserSearchBtn.disabled = true;
       const res = await send({ type: 'SD_SAVE_SETTINGS', settings: { userSearch: val } });
       saveUserSearchBtn.disabled = false;
@@ -3246,6 +3290,42 @@ body {
   prefTabSize.addEventListener('change', () => savePref('tabSize', prefTabSize.value));
   prefWrap.addEventListener('change', () => savePref('wrap', prefWrap.checked));
   prefAutocomplete.addEventListener('change', () => savePref('autocomplete', prefAutocomplete.checked));
+  if (prefFavicon) {
+    prefFavicon.addEventListener('change', async () => {
+      const v = ['google', 'duckduckgo', 'native'].indexOf(prefFavicon.value) !== -1 ? prefFavicon.value : 'native';
+      await send({ type: 'SD_SAVE_SETTINGS', settings: { faviconService: v } });
+      await refreshState();
+      toast('Servicio de Favicon guardado', 'ok');
+    });
+  }
+  if (saveExternalsBtn) {
+    saveExternalsBtn.addEventListener('click', async () => {
+      const iv = Number(sfExternalsInterval && sfExternalsInterval.value) || 0;
+      saveExternalsBtn.disabled = true;
+      const res = await send({ type: 'SD_SAVE_SETTINGS', settings: { externalsInterval: iv } });
+      saveExternalsBtn.disabled = false;
+      await refreshState();
+      toast(res && res.ok ? 'Intervalo de Actualización guardado' : 'No se pudo guardar el intervalo', res && res.ok ? 'ok' : 'error');
+    });
+  }
+  if (saveActionMenuBtn) {
+    saveActionMenuBtn.addEventListener('click', async () => {
+      const cols = Number(sfPopupColumns && sfPopupColumns.value);
+      const color = String((sfBadgeColor && sfBadgeColor.value) || '').trim();
+      const patch = {
+        hideDisabledInPopup: !!(sfHideDisabled && sfHideDisabled.checked),
+        popupColumns: [1, 2, 3].indexOf(cols) !== -1 ? cols : 1,
+        userscriptOrder: sfUserscriptOrder && ['auto', 'position', 'name', 'enabled'].indexOf(sfUserscriptOrder.value) !== -1 ? sfUserscriptOrder.value : 'auto',
+        badgeMode: sfBadgeMode && ['off', 'active', 'alltime', 'running', 'running_unique'].indexOf(sfBadgeMode.value) !== -1 ? sfBadgeMode.value : 'alltime',
+        badgeColor: /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#ee3131'
+      };
+      saveActionMenuBtn.disabled = true;
+      const res = await send({ type: 'SD_SAVE_SETTINGS', settings: patch });
+      saveActionMenuBtn.disabled = false;
+      await refreshState();
+      toast(res && res.ok ? 'Menú de Acciones guardado' : 'No se pudo guardar el Menú de Acciones', res && res.ok ? 'ok' : 'error');
+    });
+  }
 
   document.addEventListener('keydown', (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's' && draft) {

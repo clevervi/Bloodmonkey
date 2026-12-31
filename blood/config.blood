@@ -1,0 +1,271 @@
+namespace scriptdeck;
+
+// Configuración avanzada estilo Tampermonkey en el núcleo Blood (2.9+):
+//   - favicon_url_text (OP_FAVICON_URL, 27): URL del favicon según el «Servicio de Favicon»
+//     (Google / DuckDuckGo); para «Nativo» devuelve "" y el glue JS usa la API _favicon de Chromium.
+//   - badge_text (OP_BADGE_TEXT, 28): texto de la insignia del icono según «Información de la insignia».
+//   - ext_due_text (OP_EXT_DUE, 29): ¿toca volver a descargar los recursos externos (@require/@resource)?
+//   - popup_order_text (OP_POPUP_ORDER, 31): orden del menú de acción (popup): auto, posición, nombre, habilitado.
+
+fn cfg_split(text: str, sep: u8) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= text.len() {
+        if i == text.len() || text.byte(i) == sep {
+            out.push(own(text[start..i]))
+            start = i + 1
+        }
+        i += 1
+    }
+    out
+}
+
+fn cfg_field(rec: str, idx: u64) -> str {
+    let n: u64 = 0
+    let start: u64 = 0
+    let i: u64 = 0
+    while i <= rec.len() {
+        if i == rec.len() || rec.byte(i) == 0x1f {
+            if n == idx {
+                return rec[start..i]
+            }
+            n += 1
+            start = i + 1
+        }
+        i += 1
+    }
+    ""
+}
+
+fn cfg_u64(s: str) -> u64 {
+    let t = trim_str(s)
+    let v: u64 = 0
+    let i: u64 = 0
+    while i < t.len() {
+        let c = t.byte(i)
+        if c >= '0' && c <= '9' {
+            v = v * 10 + (c - 48).to_u64()
+        } else {
+            break
+        }
+        i += 1
+    }
+    v
+}
+
+fn cfg_pct_encode(s: str) -> str {
+    let b = std.bytes.Bytes.new()
+    let hex = "0123456789ABCDEF"
+    let i: u64 = 0
+    while i < s.len() {
+        let c = s.byte(i)
+        let plain = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~'
+        if plain {
+            b.push_byte(c)
+        } else {
+            b.push_byte('%')
+            b.push_byte(hex.byte((c >> 4).to_u64()))
+            b.push_byte(hex.byte((c & 15).to_u64()))
+        }
+        i += 1
+    }
+    b.to_str() ?? ""
+}
+
+// Entrada: "proveedor\x1fsitio_o_url\x1ftamaño". Salida: URL del favicon ("" para nativo/desconocido).
+pub fn favicon_url_text(input: str) -> str {
+    let f = cfg_split(input, 0x1f)
+    let provider = lower_ascii(trim_str(if f.len() > 0 { f[0] } else { "" }))
+    let site = if f.len() > 1 { f[1] } else { "" }
+    let size = cfg_u64(if f.len() > 2 { f[2] } else { "" })
+    let sz: u64 = if size == 0 || size > 512 { 64 } else { size }
+    let host = normalize_host(site)
+    if host.len() == 0 {
+        return "".clone()
+    }
+    if provider == "google" {
+        return "https://www.google.com/s2/favicons?sz=${sz}&domain=${cfg_pct_encode(host)}"
+    }
+    if provider == "duckduckgo" {
+        return "https://icons.duckduckgo.com/ip2/${cfg_pct_encode(host)}.ico"
+    }
+    "".clone()
+}
+
+// Entrada: "modo\x1fen_ejecucion\x1funicos_en_ejecucion\x1fejecuciones_totales\x1fpausado".
+// Modos: off | active (punto sin texto) | alltime | running | running_unique.
+pub fn badge_text(input: str) -> str {
+    let f = cfg_split(input, 0x1f)
+    let mode = lower_ascii(trim_str(if f.len() > 0 { f[0] } else { "" }))
+    let running = cfg_u64(if f.len() > 1 { f[1] } else { "" })
+    let unique = cfg_u64(if f.len() > 2 { f[2] } else { "" })
+    let total = cfg_u64(if f.len() > 3 { f[3] } else { "" })
+    let paused = cfg_u64(if f.len() > 4 { f[4] } else { "" })
+    if paused != 0 || mode == "off" {
+        return "".clone()
+    }
+    if mode == "active" {
+        return if running > 0 { " ".clone() } else { "".clone() }
+    }
+    let n: u64 = if mode == "running" {
+        running
+    } else if mode == "running_unique" {
+        unique
+    } else {
+        total
+    }
+    if n == 0 {
+        return "".clone()
+    }
+    let b = std.bytes.Bytes.new()
+    b.push_u64(n)
+    b.to_str() ?? ""
+}
+
+// Entrada: "intervalo_ms\x1fultima_vez_ms\x1fahora_ms".
+// Intervalo: 0 = Nunca, 1 = Siempre, o milisegundos (día/semana/mes). Salida: "1" si toca refrescar.
+pub fn ext_due_text(input: str) -> str {
+    let f = cfg_split(input, 0x1f)
+    let interval = cfg_u64(if f.len() > 0 { f[0] } else { "" })
+    let last = cfg_u64(if f.len() > 1 { f[1] } else { "" })
+    let now = cfg_u64(if f.len() > 2 { f[2] } else { "" })
+    if interval == 0 {
+        return "0".clone()
+    }
+    if interval == 1 {
+        return "1".clone()
+    }
+    if last == 0 {
+        return "1".clone()
+    }
+    if now <= last {
+        return "0".clone()
+    }
+    if now - last >= interval {
+        return "1".clone()
+    }
+    "0".clone()
+}
+
+fn popup_rec_cmp(a: str, b: str, mode: str) -> i64 {
+    if mode == "position" {
+        let ia = cfg_u64(cfg_field(a, 3))
+        let ib = cfg_u64(cfg_field(b, 3))
+        if ia < ib {
+            return -1
+        }
+        if ia > ib {
+            return 1
+        }
+        return 0
+    }
+    if mode == "enabled" {
+        let ea = trim_str(cfg_field(a, 2))
+        let eb = trim_str(cfg_field(b, 2))
+        if ea != eb {
+            if ea == "1" {
+                return -1
+            }
+            return 1
+        }
+    }
+    let na = lower_ascii(trim_str(cfg_field(a, 1)))
+    let nb = lower_ascii(trim_str(cfg_field(b, 1)))
+    str_cmp_bytes(na, nb)
+}
+
+// Entrada: "modo\x1eid\x1fnombre\x1fhabilitado(0/1)\x1finstalado_ms\x1e..."
+// Salida: ids ordenados separados por "\n". En empate se conserva el orden original.
+pub fn popup_order_text(input: str) -> str {
+    let parts = cfg_split(input, 0x1e)
+    if parts.len() == 0 {
+        return "".clone()
+    }
+    let mode = lower_ascii(trim_str(cfg_field(parts[0], 0)))
+    let recs = Vec.new<str>()
+    let k: u64 = 1
+    while k < parts.len() {
+        if parts[k].len() > 0 {
+            recs.push(own(parts[k]))
+        }
+        k += 1
+    }
+    let n = recs.len()
+    let out = std.bytes.Bytes.new()
+    let sortable: bool = mode == "name" || mode == "enabled" || mode == "position"
+    if !sortable {
+        let i0: u64 = 0
+        while i0 < n {
+            if i0 > 0 {
+                out.push_byte('\n')
+            }
+            out.push_str(trim_str(cfg_field(recs[i0], 0)))
+            i0 += 1
+        }
+        return out.to_str() ?? ""
+    }
+    let used = Vec.new<u64>()
+    let z: u64 = 0
+    while z < n {
+        used.push(0)
+        z += 1
+    }
+    let pos: u64 = 0
+    while pos < n {
+        let best: u64 = n
+        let j: u64 = 0
+        while j < n {
+            if used[j] == 0 {
+                if best == n {
+                    best = j
+                } else {
+                    let c = popup_rec_cmp(recs[j], recs[best], mode)
+                    if c < 0 {
+                        best = j
+                    }
+                }
+            }
+            j += 1
+        }
+        if best >= n {
+            break
+        }
+        used[best] = 1
+        if pos > 0 {
+            out.push_byte('\n')
+        }
+        out.push_str(trim_str(cfg_field(recs[best], 0)))
+        pos += 1
+    }
+    out.to_str() ?? ""
+}
+
+test "config: favicon, insignia, externos y orden del popup" {
+    let u = ctl(0x1f)
+    let r = ctl(0x1e)
+    assert favicon_url_text("google${u}https://twitch.tv/foo${u}16") == "https://www.google.com/s2/favicons?sz=16&domain=twitch.tv"
+    assert favicon_url_text("google${u}*.example.com${u}") == "https://www.google.com/s2/favicons?sz=64&domain=example.com"
+    assert favicon_url_text("duckduckgo${u}https://user@News.YCombinator.com:443/x${u}32") == "https://icons.duckduckgo.com/ip2/news.ycombinator.com.ico"
+    assert favicon_url_text("native${u}twitch.tv${u}16") == ""
+    assert favicon_url_text("google${u}${u}16") == ""
+    assert badge_text("alltime${u}0${u}0${u}7${u}0") == "7"
+    assert badge_text("running${u}2${u}2${u}7${u}0") == "2"
+    assert badge_text("running${u}0${u}0${u}7${u}0") == ""
+    assert badge_text("running_unique${u}0${u}3${u}7${u}0") == "3"
+    assert badge_text("active${u}1${u}1${u}0${u}0") == " "
+    assert badge_text("active${u}0${u}0${u}9${u}0") == ""
+    assert badge_text("alltime${u}1${u}1${u}7${u}1") == ""
+    assert badge_text("off${u}1${u}1${u}7${u}0") == ""
+    assert ext_due_text("0${u}0${u}999999") == "0"
+    assert ext_due_text("1${u}999999${u}1000000") == "1"
+    assert ext_due_text("1000${u}0${u}5000") == "1"
+    assert ext_due_text("1000${u}4000${u}5000") == "1"
+    assert ext_due_text("1000${u}4500${u}5000") == "0"
+    assert ext_due_text("1000${u}5000${u}5000") == "0"
+    let order = popup_order_text("name${r}b${u}Beta${u}1${u}20${r}a${u}alpha${u}0${u}10${r}c${u}Gamma${u}1${u}30")
+    assert order == "a\nb\nc"
+    assert popup_order_text("enabled${r}b${u}Beta${u}0${u}20${r}a${u}alpha${u}1${u}10${r}c${u}Gamma${u}0${u}30") == "a\nb\nc"
+    assert popup_order_text("position${r}b${u}Beta${u}1${u}20${r}a${u}alpha${u}0${u}10${r}c${u}Gamma${u}1${u}30") == "a\nb\nc"
+    assert popup_order_text("auto${r}c${u}Gamma${u}1${u}30${r}a${u}alpha${u}0${u}10") == "c\na"
+}

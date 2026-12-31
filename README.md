@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.22
+# Tampermonkey (Bloodmonkey) 2.23
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,23 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.23: Configuración avanzada estilo Tampermonkey (Menú de Acciones, Externos, Servicio de Favicon y más) con Blood 2.9.0
+
+- **Núcleo Blood 2.9.0** (`wasm/core.wasm` recompilado, 54 tests): nuevo `blood/config.blood` con:
+  - `OP_FAVICON_URL` (27) → `Core.faviconUrl(provider, site, size)`: URL del favicon para Google (`https://www.google.com/s2/favicons?sz=…&domain=…`) y DuckDuckGo (`https://icons.duckduckgo.com/ip2/…ico`); «Nativo» devuelve `""` y el glue usa la API `_favicon` de Chromium.
+  - `OP_BADGE_TEXT` (28) → `Core.badgeText(mode, running, uniqueRunning, totalRuns, paused)`: texto de la insignia según el modo (desactivado, sin texto, todas las ejecuciones, en ejecución, únicos en ejecución) y pausa global.
+  - `OP_EXT_DUE` (29) → `Core.extDue(intervalMs, lastMs, nowMs)`: ¿toca refrescar `@require`/`@resource`? (0 Nunca, 1 Siempre, o milisegundos).
+  - `OP_POPUP_ORDER` (31) → `Core.popupOrder(mode, records)`: orden del menú de acción (automático, posición, nombre, habilitado) con ordenación estable.
+  - i18n: 20 cadenas nuevas es→en (Favicon service, Native, Action Menu, Hide disabled scripts, Columns, Userscript order, Icon badge info/color, Externals, Update interval, Always/Never/Weekly/Every Month, etc.).
+- **Configuración → Apariencia**: «Servicio de Favicon:» (Nativo por defecto, Google, DuckDuckGo); los avatares del Studio y del popup prueban `@icon` → proveedor externo → `_favicon` nativo como respaldo.
+- **Configuración → Menú de Acciones** (modo avanzado): «Ocultar scripts deshabilitados», «Columnas:» (1/2/3), «Orden de userscript:» (Automático/Posición/Nombre/Habilitado), «Información de la insignia del icono:» (Desactivado/Sin texto/Todas las ejecuciones/En ejecución/Únicos en ejecución) y «Color de la insignia del icono:» (hex, por defecto `#ee3131`).
+- **Insignia del icono** (`background.js`): `updateBadge` calcula el texto con `Core.badgeText` (modo «todas» suma las ejecuciones totales de `stats`), aplica el color configurado y se refresca al registrar una ejecución (`SD_SCRIPT_RUN`).
+- **Configuración → Externos** (modo avanzado): «Intervalo de Actualización:» Siempre / Cada Día / Cada Semana / Cada Mes / Nunca. En actualizaciones (`applyUpdate` → `saveScript` con `fromUpdate`), si las URLs de `@require`/`@resource` no cambiaron y `Core.extDue` dice que no toca refrescar, se reutilizan los recursos guardados (`externalsFetchedAt`).
+- **Configuración → Actualización de Userscript**: casilla «Actualizar scripts deshabilitados» (`settings.updateDisabled`); las comprobaciones automáticas ya no omiten los scripts deshabilitados si está activa; «Instalación automática» aplica las actualizaciones encontradas en comprobaciones automáticas y notifica el resultado.
+- **Búsqueda de Userscript**: valor `action_menu` como Tampermonkey (se mantiene el alias `action` al normalizar).
+- **Popup**: oculta los scripts deshabilitados si se pide, aplica el orden elegido con `Core.popupOrder`, muestra la lista en 1/2/3 columnas (`data-cols`) y usa el favicon del proveedor configurado.
+- Pruebas: `blood check` + **54** tests Blood; `validate.mjs` **383**; nueva UI 2.23 (**30**); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16) y UI 2.22 (16) en verde.
 
 ## Bloodmonkey 2.22: Ayuda estilo Tampermonkey (Mapeo de teclas), Búsqueda de Userscript y fila «Buscar nuevos scripts…» en el popup (Blood 2.8.0)
 
