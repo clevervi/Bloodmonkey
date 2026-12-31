@@ -28,6 +28,7 @@
     SITE_KIND: 17,
     FILTER_SORT: 18,
     ROW_INFO: 19,
+    SITES: 23,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -426,6 +427,76 @@
     }
   }
 
+  // --- Sitios de un script a partir de @match/@include (núcleo Blood 2.6+) ---
+  function sitesFallback(patterns) {
+    var out = [];
+    var seen = {};
+    var wildcard = false;
+    var list = Array.isArray(patterns) ? patterns : [];
+    for (var i = 0; i < list.length; i++) {
+      var pattern = String(list[i] == null ? '' : list[i]).trim();
+      if (!pattern) continue;
+      if (pattern === '<all_urls>' || pattern === '*') {
+        wildcard = true;
+        continue;
+      }
+      var info = null;
+      var rm = /^\/(.*)\/([a-z]*)$/i.exec(pattern);
+      if (pattern.charAt(0) === '/' && rm) {
+        var body = rm[1].replace(/\\\//g, '/').replace(/\\\./g, '.');
+        var hm = /https?:\/\/([a-z0-9*._-]+)/i.exec(body);
+        if (hm) {
+          var rh = hm[1].replace(/\*/g, '').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').toLowerCase();
+          if (rh) info = { host: rh, site: 'https://' + rh + '/', pattern: pattern };
+        }
+      } else {
+        var m = /^([a-z*]+):\/\/([^/?#]*)/i.exec(pattern);
+        if (!m) continue;
+        var sc = m[1].toLowerCase();
+        if (sc !== 'http' && sc !== 'https' && sc !== '*') continue;
+        var authority = (m[2] || '').replace(/^[^@]*@/, '');
+        var port = '';
+        var pm = /:(\d+)$/.exec(authority);
+        if (pm) {
+          port = pm[1];
+          authority = authority.slice(0, authority.length - port.length - 1);
+        }
+        if (!authority || authority === '*') {
+          wildcard = true;
+          continue;
+        }
+        var host = authority.replace(/\*/g, '').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '').toLowerCase();
+        if (!host) {
+          wildcard = true;
+          continue;
+        }
+        var scheme = sc === 'http' ? 'http' : 'https';
+        info = { host: host + (port ? ':' + port : ''), site: scheme + '://' + host + (port ? ':' + port : '') + '/', pattern: pattern };
+      }
+      if (!info) continue;
+      var key = info.host.replace(/^www\./i, '');
+      if (Object.prototype.hasOwnProperty.call(seen, key)) continue;
+      seen[key] = 1;
+      out.push({ host: info.host, hostname: info.host, site: info.site, pattern: info.pattern });
+    }
+    return { sites: out, wildcard: wildcard, total: out.length };
+  }
+
+  // Devuelve { sites: [{ host, hostname, site, pattern }], wildcard, total } analizando los patrones en Blood.
+  function parseSites(patterns) {
+    var list = Array.isArray(patterns) ? patterns.map(String) : [];
+    if (!ex) return sitesFallback(list);
+    var raw = call(OP.SITES, list.join('\n'));
+    if (raw === null) return sitesFallback(list);
+    try {
+      var o = JSON.parse(raw);
+      if (o && Array.isArray(o.sites)) return { sites: o.sites, wildcard: !!o.wildcard, total: Number(o.total) || o.sites.length };
+      return sitesFallback(list);
+    } catch (_) {
+      return sitesFallback(list);
+    }
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -601,6 +672,7 @@
     siteKind: siteKind,
     filterSort: filterSort,
     rowInfo: rowInfo,
+    parseSites: parseSites,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.19
+# Tampermonkey (Bloodmonkey) 2.20
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,14 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.20: sitios de cada script en Blood 2.6.0, menos repintados y revisión de la 2.19
+
+- **Núcleo Blood 2.6.0** (`wasm/core.wasm` recompilado, 51 tests): nuevo `blood/sites.blood` con `OP_SITES` (23) → `Core.parseSites(patterns)`: analiza los patrones `@match`/`@include` de un script (comodines `*`, subdominios `*.`, puertos, usuario, `<all_urls>`, `*://*/*`, regex `/.../` con dominio, deduplicación por dominio ignorando `www.`) y devuelve `{ sites: [{ host, hostname, site, pattern }], wildcard, total }`. El Studio lo usa en `siteListFor` (columna Sitios, avatares y conteo de sitios) con caché por script; el analizador JS queda como respaldo si no hay WASM.
+- **Menos repintados (más velocidad)**: `renderList()` calcula una firma de todo lo que afecta a las filas (scripts, filtros, selección, actualizaciones y ejecuciones) y **no reconstruye el DOM si nada ha cambiado**; un cambio de `chrome.storage` ajeno a la lista conserva los nodos existentes.
+- **Ctrl+K más seguro**: mientras hay un script abierto en el editor ya no cierra el editor ni cambia de vista; en la lista o en Configuración/Utilidades/Ayuda abre Userscripts instalados y enfoca la búsqueda.
+- **Revisión**: doble comprobación de ids únicos en `manager.html` (sin duplicados), pruebas de `parseSites`, de la columna Sitios generada desde Blood, del ahorro de repintados y de Ctrl+K con el editor abierto (UI 2.19 ampliada a **19** comprobaciones).
+- Pruebas: `blood check` + **51** tests Blood; `validate.mjs` **370**; UI 2.19 (**19**); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21) y UI 2.16 (20) en verde.
 
 ## Bloodmonkey 2.19: más rápido y con mejoras sobre Tampermonkey (filtro/orden y filas en Blood 2.5.0)
 

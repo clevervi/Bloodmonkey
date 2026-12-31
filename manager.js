@@ -249,6 +249,7 @@ body {
   let cm = null;
   let syncingCm = false;
   let previewTimer = null;
+  let lastListSig = '';
 
   const prefs = {
     theme: 'light',
@@ -924,11 +925,41 @@ body {
 
   // Lista de sitios asociados al script (@match / @include), deduplicados por dominio.
   // Igual que Tampermonkey: muestra un favicon por sitio (con enlace para abrirlo) y un globo si aplica a toda la web.
+  const siteCache = new Map();
+
+  // Lista de sitios asociados al script (@match / @include), deduplicados por dominio.
+  // El análisis de patrones (comodines, puertos, regex, <all_urls>, www.) se hace en el núcleo Blood (OP_SITES)
+  // y se cachea por script; si el WASM no está disponible se usa el analizador JS de respaldo.
   function siteListFor(s, max) {
+    const rawList = [].concat((s && s.matches) || [], (s && s.includes) || []).map(String);
+    const cacheKey = String((s && s.id) || '') + '|' + rawList.join('\n');
+    let parsed = null;
+    if (Core && typeof Core.parseSites === 'function') {
+      parsed = siteCache.get(cacheKey) || null;
+      if (!parsed) {
+        try {
+          parsed = Core.parseSites(rawList);
+        } catch (_) {
+          parsed = null;
+        }
+        if (parsed) {
+          if (siteCache.size > 2000) siteCache.clear();
+          siteCache.set(cacheKey, parsed);
+        }
+      }
+    }
+    if (parsed) {
+      const all = Array.isArray(parsed.sites) ? parsed.sites : [];
+      const shown = max && max > 0 ? all.slice(0, max) : all;
+      return {
+        sites: shown.map((it) => ({ host: it.host, hostname: it.hostname || it.host, site: it.site, pattern: it.pattern, favicon: faviconUrl(it.site, 16) })),
+        wildcard: !!parsed.wildcard,
+        total: Number(parsed.total) || all.length
+      };
+    }
     const out = [];
     const seen = new Set();
     let wildcard = false;
-    const rawList = [].concat((s && s.matches) || [], (s && s.includes) || []);
     for (const raw of rawList) {
       let info = parseSitePattern(raw);
       if (!info) {
@@ -1203,7 +1234,6 @@ body {
   }
 
   function renderList() {
-    scriptListEl.textContent = '';
     countBadgeEl.textContent = String(scripts.length);
     if (listHeadEl) listHeadEl.hidden = scripts.length === 0;
     for (const id of Array.from(selectedIds)) {
@@ -1212,6 +1242,7 @@ body {
     if (bulkBarEl) bulkBarEl.hidden = !(scripts.length && selectedIds.size > 0);
     sidebarEmptyEl.hidden = scripts.length > 0;
     if (!scripts.length) {
+      scriptListEl.textContent = '';
       sidebarEmptyEl.textContent = '';
       const r1 = document.createElement('div');
       r1.className = 'empty-row';
@@ -1230,6 +1261,23 @@ body {
       sidebarEmptyEl.append(r1, r2);
     }
     const list = filteredScripts();
+    // Firma de todo lo que afecta a las filas: si no cambia, no se reconstruye el DOM (menos repintados).
+    const updSig = updates.map((u) => u.id + ':' + u.version).join(',');
+    const sig = JSON.stringify([
+      list.map((s) => [s.id, s.name, s.enabled, s.version, s.size, s.updatedAt, s.description, s.homepage, s.website, s.tags, s.grants, s.matches, s.includes, s.connects, s.requires && s.requires.length, s.update, s.download, s.managed, s.localModified, s.runAt, s.regexIncludes, s.kind, s.world, s.language]),
+      list.map((s) => (stats[s.id] && stats[s.id].runs) || 0),
+      selectedId,
+      detailOpen,
+      Array.from(selectedIds).sort(),
+      updSig,
+      scripts.length
+    ]);
+    if (sig === lastListSig && scriptListEl.childElementCount > 0) {
+      updateListChrome();
+      return;
+    }
+    lastListSig = sig;
+    scriptListEl.textContent = '';
     if (scripts.length && !list.length) {
       const p = document.createElement('li');
       p.className = 'tm-list-empty';
@@ -2516,6 +2564,7 @@ body {
     renderBanner();
     renderConnectPrompts();
     renderUpdatesBar();
+    siteCache.clear();
     renderFilterTags();
     renderList();
     renderEditorTab();
@@ -2621,12 +2670,9 @@ body {
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && (ev.key === 'k' || ev.key === 'K' || ev.key === 'p' || ev.key === 'P')) {
       const ae = document.activeElement;
       if (ae && ae.closest && ae.closest('.CodeMirror')) return;
+      if (detailOpen) return; // mientras se edita, Ctrl+K no cambia de vista
       ev.preventDefault();
       if (activeView !== 'installed') showView('installed');
-      if (detailOpen) {
-        closeEditor();
-        if (detailOpen) return;
-      }
       const bar = document.getElementById('filterBar');
       if (bar) bar.hidden = false;
       searchInput.focus();

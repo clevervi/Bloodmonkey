@@ -1,0 +1,261 @@
+namespace scriptdeck;
+
+// Sitios de un script a partir de sus patrones @match / @include (columna «Sitios» y avatares del Studio).
+// Vive en el núcleo Blood: una sola llamada (OP_SITES) sustituye el análisis de patrones con regex en JS.
+//
+// Entrada: un patrón por línea (patrones @match y @include del script).
+// Salida JSON: {"sites":[{"host":"twitch.tv","hostname":"twitch.tv","site":"https://twitch.tv/","pattern":"*://*.twitch.tv/*"}],
+//               "wildcard":false,"total":1}
+
+fn host_clean(raw: str) -> str {
+    let s = lower_ascii(raw)
+    let b = std.bytes.Bytes.new()
+    let prev_dot: bool = false
+    let i: u64 = 0
+    while i < s.len() {
+        let c: u8 = s.byte(i)
+        if c == '*' {
+            i += 1
+            continue
+        }
+        if c == '.' {
+            if b.len() > 0 && !prev_dot {
+                b.push_byte('.')
+                prev_dot = true
+            }
+        } else {
+            b.push_byte(c)
+            prev_dot = false
+        }
+        i += 1
+    }
+    let out = b.to_str() ?? ""
+    if out.len() > 0 && out.byte(out.len() - 1) == '.' {
+        return own(out[0..out.len() - 1])
+    }
+    own(out)
+}
+
+fn is_http_like(scheme: str) -> bool {
+    scheme == "http" || scheme == "https" || scheme == "*" || scheme == "http*" || scheme == "https*"
+}
+
+fn all_digits(s: str) -> bool {
+    if s.len() == 0 {
+        return false
+    }
+    let i: u64 = 0
+    while i < s.len() {
+        if !is_digit(s.byte(i)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn host_key(host: str) -> str {
+    if host.len() > 4 && host[0..4] == "www." {
+        return own(host[4..host.len()])
+    }
+    own(host)
+}
+
+fn is_host_char(c: u8) -> bool {
+    (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' || c == '*'
+}
+
+// Extrae {host, pattern} de un @include con regex (p. ej. /^https:\/\/docs\.ejemplo\.org\/v[0-9]+\//).
+// Devuelve "" si no se reconoce un dominio.
+fn regex_site_host(pattern: str) -> str {
+    if pattern.len() < 3 || pattern.byte(0) != '/' {
+        return ""
+    }
+    let last = rfind_byte(pattern, '/') ?? 0
+    if last == 0 {
+        return ""
+    }
+    let body = pattern[1..last]
+    // desescapar \/ -> / y \. -> .
+    let u = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < body.len() {
+        let c = body.byte(i)
+        if c == '\\' && i + 1 < body.len() {
+            let n = body.byte(i + 1)
+            if n == '/' || n == '.' {
+                u.push_byte(n)
+                i += 2
+                continue
+            }
+        }
+        u.push_byte(c)
+        i += 1
+    }
+    let plain = u.to_str() ?? ""
+    let low = lower_ascii(plain)
+    let start: u64 = 0
+    let found: bool = false
+    let p_https = find_sub(low, "https://", 0)
+    let p_http = find_sub(low, "http://", 0)
+    if p_https.is_some() {
+        start = (p_https ?? 0) + 8
+        found = true
+    } else if p_http.is_some() {
+        start = (p_http ?? 0) + 7
+        found = true
+    }
+    if !found {
+        return ""
+    }
+    let e: u64 = start
+    while e < low.len() && is_host_char(low.byte(e)) {
+        e += 1
+    }
+    host_clean(low[start..e])
+}
+
+// Analiza un patrón y devuelve el host ("" si es comodín total o no aplica).
+// Devuelve también si es comodín total mediante `wildcard_out` (se indica con la cadena "!").
+fn pattern_site(pattern: str) -> str {
+    if pattern == "<all_urls>" || pattern == "*" {
+        return "!"
+    }
+    if pattern.byte(0) == '/' {
+        let h = regex_site_host(pattern)
+        if h.len() > 0 {
+            return "https://${h}/"
+        }
+        return ""
+    }
+    let sep = find_sub(pattern, "://", 0)
+    if sep.is_none() {
+        return ""
+    }
+    let scheme_raw = lower_ascii(pattern[0..(sep ?? 0)])
+    if !is_http_like(scheme_raw) {
+        return ""
+    }
+    let rest = pattern[(sep ?? 0) + 3..pattern.len()]
+    let mut_end: u64 = rest.len()
+    let i: u64 = 0
+    while i < rest.len() {
+        let c = rest.byte(i)
+        if c == '/' || c == '?' || c == '#' {
+            mut_end = i
+            break
+        }
+        i += 1
+    }
+    let authority = rest[0..mut_end]
+    if rfind_byte(authority, '@').is_some() {
+        authority = authority[(rfind_byte(authority, '@') ?? 0) + 1..authority.len()]
+    }
+    let hostport = authority
+    let port = ""
+    let col = rfind_byte(hostport, ':')
+    if col.is_some() {
+        let cpos = col ?? 0
+        if all_digits(hostport[cpos + 1..hostport.len()]) {
+            port = hostport[cpos + 1..hostport.len()]
+            hostport = hostport[0..cpos]
+        }
+    }
+    if hostport.len() == 0 || hostport == "*" {
+        return "!"
+    }
+    let host = host_clean(hostport)
+    if host.len() == 0 {
+        return "!"
+    }
+    let scheme = if scheme_raw == "http" { "http" } else { "https" }
+    if port.len() > 0 {
+        return "${scheme}://${host}:${port}/"
+    }
+    "${scheme}://${host}/"
+}
+
+pub fn sites_json(input: str) -> str {
+    let items = Vec.new<str>() // JSON de cada sitio
+    let keys = Vec.new<str>()  // claves para deduplicar (host sin www.)
+    let wildcard: bool = false
+    let i: u64 = 0
+    while i <= input.len() {
+        let e: u64 = match find_byte(input, '\n', i) {
+            .Some(x) => x,
+            .None => input.len()
+        }
+        let pattern = trim_str(input[i..e])
+        if pattern.len() > 0 {
+            let site = pattern_site(pattern)
+            if site == "!" {
+                wildcard = true
+            } else if site.len() > 0 {
+                let host = site_host_of(site)
+                let key = host_key(host)
+                if !str_in(key, keys) {
+                    keys.push(own(key))
+                    let ib = std.bytes.Bytes.new()
+                    ib.push_byte('{')
+                    push_kv_str(mut ib, "host", host)
+                    ib.push_byte(',')
+                    push_kv_str(mut ib, "hostname", host)
+                    ib.push_byte(',')
+                    push_kv_str(mut ib, "site", site)
+                    ib.push_byte(',')
+                    push_kv_str(mut ib, "pattern", pattern)
+                    ib.push_byte('}')
+                    items.push(ib.to_str() ?? "{}")
+                }
+            }
+        }
+        if e >= input.len() {
+            break
+        }
+        i = e + 1
+    }
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_json_string(mut b, "sites")
+    b.push_byte(':')
+    b.push_byte('[')
+    let k: u64 = 0
+    while k < items.len() {
+        if k > 0 {
+            b.push_byte(',')
+        }
+        b.push_str(items[k])
+        k += 1
+    }
+    b.push_byte(']')
+    b.push_byte(',')
+    push_kv_bool(mut b, "wildcard", wildcard)
+    b.push_byte(',')
+    push_kv_u64(mut b, "total", items.len())
+    b.push_byte('}')
+    b.to_str() ?? "{\"sites\":[],\"wildcard\":false,\"total\":0}"
+}
+
+// host[:puerto] a partir de "https://host[:puerto]/".
+fn site_host_of(site: str) -> str {
+    let sep = find_sub(site, "://", 0) ?? 0
+    let rest = site[sep + 3..site.len()]
+    let e: u64 = match find_byte(rest, '/', 0) {
+        .Some(x) => x,
+        .None => rest.len()
+    }
+    own(rest[0..e])
+}
+
+test "sites_json: patrones @match, comodines y puertos" {
+    let out = sites_json("*://*.twitch.tv/*\nhttps://github.com/*\nhttps://gist.github.com/*\nhttps://www.github.com/x")
+    assert out == "{\"sites\":[{\"host\":\"twitch.tv\",\"hostname\":\"twitch.tv\",\"site\":\"https://twitch.tv/\",\"pattern\":\"*://*.twitch.tv/*\"},{\"host\":\"github.com\",\"hostname\":\"github.com\",\"site\":\"https://github.com/\",\"pattern\":\"https://github.com/*\"},{\"host\":\"gist.github.com\",\"hostname\":\"gist.github.com\",\"site\":\"https://gist.github.com/\",\"pattern\":\"https://gist.github.com/*\"}],\"wildcard\":false,\"total\":3}"
+    let w = sites_json("<all_urls>\nhttps://*/*\nhttp://ejemplo.org:8080/app/*")
+    assert w == "{\"sites\":[{\"host\":\"ejemplo.org:8080\",\"hostname\":\"ejemplo.org:8080\",\"site\":\"http://ejemplo.org:8080/\",\"pattern\":\"http://ejemplo.org:8080/app/*\"}],\"wildcard\":true,\"total\":1}"
+    let r = sites_json("/^https:\\/\\/docs\\.ejemplo\\.org\\/v[0-9]+\\//\nfile:///*\nno-patron")
+    assert r == "{\"sites\":[{\"host\":\"docs.ejemplo.org\",\"hostname\":\"docs.ejemplo.org\",\"site\":\"https://docs.ejemplo.org/\",\"pattern\":\"/^https:\\\\/\\\\/docs\\\\.ejemplo\\\\.org\\\\/v[0-9]+\\\\//\"}],\"wildcard\":false,\"total\":1}"
+    let none = sites_json("")
+    assert none == "{\"sites\":[],\"wildcard\":false,\"total\":0}"
+    let only_wild = sites_json("*://*/*")
+    assert only_wild == "{\"sites\":[],\"wildcard\":true,\"total\":0}"
+}

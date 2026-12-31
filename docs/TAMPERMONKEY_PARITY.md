@@ -485,3 +485,10 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
   - `rowInfo`: tamaño, tiempo relativo, insignias de Funciones y tipo de Sitio en una sola llamada por fila.
 - **Studio**: `filteredScripts()` y `renderList()` delegan en Blood; nuevo selector de etiquetas `#filterTag`, orden «Más ejecutados», atajo Ctrl+K / Ctrl+P y Escape para limpiar la búsqueda; corregido el `id` duplicado del botón de extensiones en Utilidades (`openExtensions2`).
 - Pruebas: Blood 50/50; `validate.mjs` 369; nueva UI 2.19 (14); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15 y UI 2.16 en verde.
+
+
+## Actualización 2.20.0 — sitios en Blood 2.6.0, sin repintados innecesarios y revisión
+
+- **Blood 2.6.0**: nuevo `blood/sites.blood` con `OP_SITES` (23) → `Core.parseSites(patterns)` (comodines, subdominios, puertos, `<all_urls>`, regex con dominio, deduplicación sin `www.`), con respaldo JS en `core.js`.
+- **Studio**: `siteListFor` delega en Blood con caché por script (columna Sitios, avatares y conteo); `renderList()` omite la reconstrucción del DOM cuando la firma de filas no cambia; Ctrl+K no cierra el editor si hay un script abierto.
+- Pruebas: Blood 51/51; `validate.mjs` 370; UI 2.19 (19, con `parseSites`, Sitios desde Blood, ahorro de repintados y Ctrl+K en edición); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15 y UI 2.16 en verde.
