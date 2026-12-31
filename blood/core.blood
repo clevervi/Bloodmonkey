@@ -7,7 +7,7 @@ namespace scriptdeck;
 //   - Devuelve `-n < 0`: `out` es pequeño; se necesitan `n` bytes.
 // El host (core.js / Node) asigna `out` con `blood_alloc` y lo libera al terminar.
 
-pub const CORE_VERSION: str = "2.3.0"
+pub const CORE_VERSION: str = "2.4.0"
 
 pub const OP_VERSION: u32 = 1
 pub const OP_PARSE_META: u32 = 2
@@ -23,6 +23,9 @@ pub const OP_PATTERN_HOST: u32 = 11
 pub const OP_FILTER_MATCHES: u32 = 12
 pub const OP_TAGS_NORMALIZE: u32 = 13
 pub const OP_MERGE_TAGS: u32 = 14
+pub const OP_REL_TIME: u32 = 15
+pub const OP_FUNC_BADGES: u32 = 16
+pub const OP_SITE_KIND: u32 = 17
 pub const OP_TRANSPILE_TS: u32 = 20
 pub const OP_TRANSPILE_SCSS: u32 = 21
 pub const OP_PASSTHROUGH: u32 = 22
@@ -121,6 +124,15 @@ fn dispatch(op: u32, input: [u8]) -> str {
     }
     if op == OP_MERGE_TAGS {
         return merge_tags_text(text)
+    }
+    if op == OP_REL_TIME {
+        return rel_time_text(text)
+    }
+    if op == OP_FUNC_BADGES {
+        return func_badges_text(text)
+    }
+    if op == OP_SITE_KIND {
+        return site_kind_text(text)
     }
     if op == OP_VALIDATE {
         let m = parse_meta(text)

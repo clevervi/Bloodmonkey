@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.17
+# Tampermonkey (Bloodmonkey) 2.18
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,16 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.18: clon 1:1 de la interfaz de Tampermonkey 5.5.1 (marca Tampermonkey) y presentación en Blood 2.4.0
+
+- **Marca Tampermonkey en toda la UI**: cabecera con el logo (cuadrado blanco y ojos verdes), wordmark `Tampermonkey®`, «por Jan Biniok» con iconos sociales, `v5.5.1` y marca de agua; manifest `name/short_name: Tampermonkey` (versión real 2.18.0), `GM_info.scriptHandler = 'Tampermonkey'`, popup y página de instalación con la misma marca. Se conservan `worldId: scriptdeck`, prefijo `sd-`, `__scriptdeck_gm__` y `scriptdeck-backup`.
+- **Lista de scripts medida de la extensión real** (capturas y estilos calculados de Tampermonkey 5.5.1 en Brave): pestañas negras con botón `+` y orejas curvas, cabecera de tabla de 51px con embudo, filas blancas de 44px separadas 5px, columnas exactas (selección, `#`, Habilitado con interruptor azul, Nombre, Versión sin «v», Tamaño, Sitios con favicons/globo/candado, Funciones con candado/estrella/monedas, Página de inicio con casa, Última actualización relativa «0 min / 9 min / 2 h», Acciones con editar y eliminar). La barra masiva solo aparece al seleccionar y la tabla vacía muestra las dos filas clásicas.
+- **Editor como Tampermonkey**: pestaña propia «Editar - Nombre versión ×» en la barra, cabecera con icono/título/autor, subpestañas Editor/Configuración, barra de menús gris `#d3d3d3` (Archivo, Editar, Selección, Buscar, Ir a, Desarrollador) con Lín/Col, CodeMirror a pantalla completa con métricas reales (13.26px, canal 55px, comentarios ámbar) y las opciones del script movidas a la subpestaña Configuración (Detalles, General, Etiquetas de script, Almacenamiento GM, Metadatos).
+- **Configuración y Utilidades en filas de 3 columnas** como Tampermonkey y modo Novato por defecto: General, Apariencia, Etiquetas, Actualización de Userscript, Seguridad (+ MCP y WebDAV en Avanzado); Utilidades con General (qué incluir en el respaldo), Nube (WebDAV + exportar/copias/revocar token), Importar desde archivo, Zip (exportación `.zip` real sin compresión), Archivo, Importar desde URL (+ Userscripts y Papelera en Avanzado).
+- **Página de instalación oscura** de Tampermonkey (cabecera ámbar, pestaña Instalar, tabla NOMBRE/AUTOR/DESCRIPCIÓN/FUENTE/INCLUIR, aviso de seguridad, pestaña Código fuente, botones Instalar/Cancelar) y **bot de servicio «Tam»** con burbuja de consejos y mascota en la esquina inferior derecha.
+- **Núcleo Blood 2.4.0** (`wasm/core.wasm` recompilado, 48 tests): nuevo `blood/ui.blood` con `OP_REL_TIME` (15), `OP_FUNC_BADGES` (16) y `OP_SITE_KIND` (17) expuestas en `core.js` como `relTime`, `funcBadges` y `siteKind`, usadas por el Studio para la última actualización relativa y las insignias de Funciones/Sitios (con respaldo JS).
+- Pruebas: `blood check` + **48** tests Blood; `validate.mjs` **365**; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21) y UI 2.16 (20) en verde.
 
 ## Bloodmonkey 2.17: lógica de UI en el núcleo Blood 2.3.0 (WASM)
 

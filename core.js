@@ -23,6 +23,9 @@
     FILTER_MATCHES: 12,
     TAGS_NORMALIZE: 13,
     MERGE_TAGS: 14,
+    REL_TIME: 15,
+    FUNC_BADGES: 16,
+    SITE_KIND: 17,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -263,6 +266,72 @@
     }
   }
 
+  // --- Presentación de la lista de scripts (núcleo Blood 2.4+) ---
+  function relTimeFallback(nowMs, thenMs) {
+    if (!thenMs) return '—';
+    var diff = Math.max(0, Number(nowMs) - Number(thenMs));
+    var mins = Math.floor(diff / 60000);
+    if (mins < 60) return mins + ' min';
+    if (mins < 1440) return Math.floor(mins / 60) + ' h';
+    if (mins < 43200) return Math.floor(mins / 1440) + ' d';
+    if (mins < 525600) return Math.floor(mins / 43200) + ' mo';
+    return Math.floor(mins / 525600) + ' y';
+  }
+
+  // Tiempo relativo estilo Tampermonkey ("0 min", "9 min", "2 h", "3 d", "2 mo", "1 y").
+  function relTime(nowMs, thenMs) {
+    var a = Number(nowMs) || 0;
+    var b = Number(thenMs) || 0;
+    if (!ex) return relTimeFallback(a, b);
+    var raw = call(OP.REL_TIME, String(a) + '\n' + String(b));
+    return raw === null || raw === '' ? relTimeFallback(a, b) : raw;
+  }
+
+  // Insignias de la columna «Funciones» a partir de los @grant del script.
+  function funcBadges(grants) {
+    var list = Array.isArray(grants) ? grants.map(String) : [];
+    var lower = list.map(function (g) { return g.trim().toLowerCase(); }).filter(function (g) { return g && g !== 'none'; });
+    if (!ex) {
+      var fb = ['lock'];
+      if (!lower.length) fb.push('star');
+      if (lower.some(function (g) { return /^gm_(get|set|delete|list)value|^gm_addvaluechangelistener|^gm_removevaluechangelistener|^gm\.(get|set|delete|list)value/.test(g); })) fb.push('db');
+      if (lower.some(function (g) { return /^gm_xmlhttprequest|^gm_download|^gm\.(xmlhttprequest|download)/.test(g); })) fb.push('net');
+      return fb;
+    }
+    var raw = call(OP.FUNC_BADGES, lower.join('\n'));
+    if (raw === null) return ['lock'];
+    try {
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : ['lock'];
+    } catch (_) {
+      return ['lock'];
+    }
+  }
+
+  // Tipo de sitio: 'all' (globo), 'https' (candado), 'mixed' o 'none'.
+  function siteKind(matches) {
+    var list = Array.isArray(matches) ? matches.map(String) : [];
+    if (!ex) {
+      var all = false, concrete = false, httpsOnly = true;
+      list.forEach(function (p0) {
+        var p = p0.trim();
+        if (!p) return;
+        if (p === '<all_urls>') { all = true; return; }
+        var m = /^([a-z*]+):\/\//i.exec(p);
+        if (!m) return;
+        var sc = m[1].toLowerCase();
+        if (sc !== 'http' && sc !== 'https' && sc !== '*' && sc !== 'http*' && sc !== 'https*') return;
+        if (!patternHostFallback(p)) all = true;
+        else { concrete = true; if (sc !== 'https' && sc !== 'https*') httpsOnly = false; }
+      });
+      if (all) return 'all';
+      if (concrete) return httpsOnly ? 'https' : 'mixed';
+      return 'none';
+    }
+    var raw = call(OP.SITE_KIND, list.join('\n'));
+    return raw === null || raw === '' ? 'none' : raw;
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -433,6 +502,9 @@
     filterMatches: filterMatches,
     normalizeTags: normalizeTags,
     mergeTags: mergeTags,
+    relTime: relTime,
+    funcBadges: funcBadges,
+    siteKind: siteKind,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bloodmonkey · Userscripts</title>
+    <title>Tampermonkey</title>
     <link rel="stylesheet" href="vendor/codemirror/codemirror.min.css" />
     <link rel="stylesheet" href="vendor/codemirror/addon/dialog.min.css" />
     <link rel="stylesheet" href="vendor/codemirror/addon/show-hint.min.css" />
@@ -11,53 +11,68 @@
     <link rel="stylesheet" href="manager.css" />
   </head>
   <body>
-    <header class="top">
+    <header class="top head_container">
       <div class="brand">
-        <img src="icons/icon48.png" alt="" width="38" height="38" />
+        <img class="brand-logo" src="icons/icon48.png" alt="" width="41" height="41" />
         <div class="brand-text">
-          <h1>Bloodmonkey<span>®</span></h1>
-          <p id="subtitle">Gestor de userscripts · cargando núcleo…</p>
+          <h1 class="header_title">Tampermonkey<span class="reg">®</span></h1>
+          <div class="brand-social">
+            <span class="social">por Jan Biniok</span>
+            <a class="social-link" href="https://github.com/Tampermonkey/tampermonkey" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+            </a>
+            <a class="social-link" href="https://www.facebook.com/tampermonkey" target="_blank" rel="noopener noreferrer" title="Facebook" aria-label="Facebook">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 1 0-1.25 15.9v-5.6H4.77V8h1.98V6.28c0-1.96 1.17-3.04 2.95-3.04.85 0 1.75.15 1.75.15v1.92h-.99c-.97 0-1.27.6-1.27 1.22V8h2.17l-.35 2.3H9.19v5.6A8 8 0 0 0 8 0z"/></svg>
+            </a>
+            <a class="social-link" href="https://www.instagram.com/tampermonkey" target="_blank" rel="noopener noreferrer" title="Instagram" aria-label="Instagram">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.2" y="1.2" width="13.6" height="13.6" rx="4"/><circle cx="8" cy="8" r="3.3"/><circle cx="12.2" cy="3.8" r=".9" fill="currentColor" stroke="none"/></svg>
+            </a>
+          </div>
+          <p id="subtitle" class="version">v5.5.1</p>
         </div>
       </div>
-      <div class="top-actions">
+      <div class="top-actions" hidden aria-hidden="true">
         <span id="coreBadge" class="badge">Blood —</span>
         <button id="themeToggle" class="icon-btn" type="button" title="Tema claro / oscuro" aria-label="Tema claro / oscuro">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
           </svg>
         </button>
-        <button id="reloadExt" class="btn btn-ghost" type="button" title="Recarga la extensión (necesario tras activar el permiso de user scripts)">Recargar Bloodmonkey</button>
+        <button id="reloadExt" class="btn btn-ghost" type="button" title="Recarga la extensión">Recargar</button>
       </div>
     </header>
 
     <nav class="tm-tabs" role="tablist" aria-label="Secciones">
       <span class="tm-tabs-spacer"></span>
-      <button id="newScriptTop" class="tm-tab-plus" type="button" title="Nuevo script" aria-label="Nuevo script">+</button>
+      <button id="editorTab" class="tm-tab-alt" type="button" hidden title="Volver al editor">
+        <span id="editorTabLabel" class="tm-tab-label">Editar</span>
+        <span id="editorTabClose" class="tm-tab-close" role="button" aria-label="Cerrar el editor" title="Cerrar">×</span>
+      </button>
+      <button id="newScriptTop" class="tm-tab-plus" type="button" title="Nuevo script" aria-label="Nuevo script">
+        <svg viewBox="0 0 24 24" width="15" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+      </button>
       <button class="tm-tab is-active" id="navInstalled" type="button" data-view="installed" role="tab" aria-selected="true">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+        <svg class="tm-tab-ico" viewBox="0 0 24 24" width="14" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
         <span>Userscripts instalados</span>
         <span id="countBadge" class="count">0</span>
       </button>
       <button class="tm-tab" id="navSettings" type="button" data-view="settings" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z" /></svg>
         <span>Configuración</span>
       </button>
       <button class="tm-tab" id="navUtilities" type="button" data-view="utilities" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.1-2.1z" /></svg>
         <span>Utilidades</span>
       </button>
       <button class="tm-tab" id="navAbout" type="button" data-view="about" role="tab" aria-selected="false">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" /></svg>
         <span>Ayuda</span>
       </button>
     </nav>
 
     <div id="apiBanner" class="banner" hidden>
-      <strong>Para instalar scripts falta activar «Permitir secuencias de comandos del usuario».</strong>
+      <strong>Por favor, habilita la configuración de extensión «Permitir scripts de usuario».</strong>
       <span>
-        Abre la página de extensiones → Detalles de Bloodmonkey → activa el interruptor
+        Abre la página de extensiones → Detalles de Tampermonkey → activa el interruptor
         <em>Permitir secuencias de comandos del usuario</em> (en Chrome: <em>Allow User Scripts</em>).
-        Después pulsa «Recargar Bloodmonkey» o el botón Recargar de la tarjeta.
+        Después pulsa «Recargar» o el botón Recargar de la tarjeta.
       </span>
       <div class="banner-actions">
         <button id="openExtensions" class="btn" type="button">Abrir extensiones</button>
@@ -106,12 +121,12 @@
 
           <div id="listHead" class="tm-list-head" hidden>
             <span class="th-funnel"><button id="filterToggle" class="funnel-btn" type="button" title="Filtrar scripts" aria-label="Filtrar scripts">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z" /></svg>
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M1 2.5h14L9.5 8.2V13l-3 1.4V8.2z" /></svg>
             </button></span>
             <span class="th-sel"><input type="checkbox" id="selectAll" title="Seleccionar todos" aria-label="Seleccionar todos los scripts" /></span>
             <span class="th-num" title="Número de fila">#</span>
             <span class="th-sort" data-sort="enabled" id="thEnabled">Habilitado</span>
-            <span></span>
+            <span class="th-icon"></span>
             <span class="th-sort" data-sort="name" id="thName">Nombre</span>
             <span class="th-sort th-ver" data-sort="version" id="thVer">Versión</span>
             <span class="th-sort th-size" data-sort="size" id="thSize">Tamaño</span>
@@ -139,24 +154,21 @@
         </div>
 
         <div id="editor" class="editor tm-detail" hidden>
-          <div class="detail-bar">
-            <button id="backToList" class="icon-btn" type="button" title="Volver a la lista" aria-label="Volver a la lista">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-            </button>
-            <div class="editor-title">
-              <h2 id="editorName">Nuevo script</h2>
-              <span id="scriptIdLabel" class="muted small"></span>
+          <div class="detail-head">
+            <button id="backToList" type="button" hidden>Volver a la lista</button>
+            <div class="detail-head-icon" id="editorHeadIcon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="#555" stroke-width="2" aria-hidden="true"><rect x="10" y="6" width="28" height="36" rx="2" fill="#fff"/><path d="M16 16h16M16 22h16M16 28h16M16 34h10" stroke-width="1.6"/><path d="M14 12h4M14 18h4M14 24h4M14 30h4" stroke-width="1.2" stroke="#999"/></svg>
             </div>
-            <div class="editor-actions">
-              <button id="saveBtn" class="btn" type="button" title="Guardar (Ctrl+S)">Guardar</button>
-              <button id="exportBtn" class="btn btn-ghost" type="button">Exportar</button>
-              <button id="deleteBtn" class="btn btn-danger" type="button">Eliminar</button>
+            <div class="detail-head-text">
+              <h2 id="editorName">Nuevo script</h2>
+              <div id="editorAuthor" class="detail-author"></div>
+              <span id="scriptIdLabel" class="sr-only"></span>
             </div>
           </div>
 
           <div class="detail-tabs" role="tablist" aria-label="Pestañas del script">
             <button class="dt-tab is-active" type="button" data-dtab="editor" role="tab" aria-selected="true">Editor</button>
-            <button class="dt-tab" type="button" data-dtab="settings" role="tab" aria-selected="false">Ajustes</button>
+            <button class="dt-tab" type="button" data-dtab="settings" role="tab" aria-selected="false">Configuración</button>
           </div>
 
           <div id="dtabEditor" class="dtab">
@@ -166,6 +178,7 @@
                 <div class="em-drop" role="menu">
                   <button type="button" class="em-entry" id="emSave" data-cmd="save"><span>Guardar</span><span class="em-kbd">Ctrl+S</span></button>
                   <button type="button" class="em-entry" data-cmd="revert"><span>Descartar cambios</span></button>
+                  <button type="button" class="em-entry" data-cmd="export"><span>Exportar…</span></button>
                   <button type="button" class="em-entry" data-cmd="delete"><span>Eliminar</span></button>
                   <button type="button" class="em-entry" data-cmd="close"><span>Cerrar</span><span class="em-kbd">Ctrl+Q</span></button>
                 </div>
@@ -182,17 +195,33 @@
                   <button type="button" class="em-entry" data-cmd="toggleComment"><span>Alternar comentario</span><span class="em-kbd">Ctrl+/</span></button>
                 </div>
               </div>
-              <div class="em-menu" data-menu="search">
-                <button type="button" class="em-item em-top" id="emSearch" aria-haspopup="true" aria-expanded="false">Búsqueda</button>
+              <div class="em-menu" data-menu="select">
+                <button type="button" class="em-item em-top" id="emSelect" aria-haspopup="true" aria-expanded="false">Selección</button>
                 <div class="em-drop" role="menu">
-                  <button type="button" class="em-entry" id="emFind" data-cmd="find"><span>Buscar</span><span class="em-kbd">Ctrl+F</span></button>
+                  <button type="button" class="em-entry" data-cmd="selectAll"><span>Seleccionar todo</span><span class="em-kbd">Ctrl+A</span></button>
+                  <button type="button" class="em-entry" data-cmd="selectLine"><span>Seleccionar línea</span><span class="em-kbd">Ctrl+L</span></button>
+                  <button type="button" class="em-entry" data-cmd="toggleComment"><span>Comentar selección</span><span class="em-kbd">Ctrl+/</span></button>
+                </div>
+              </div>
+              <div class="em-menu" data-menu="search">
+                <button type="button" class="em-item em-top" id="emSearch" aria-haspopup="true" aria-expanded="false">Buscar</button>
+                <div class="em-drop" role="menu">
+                  <button type="button" class="em-entry" id="emFind" data-cmd="find"><span>Buscar…</span><span class="em-kbd">Ctrl+F</span></button>
                   <button type="button" class="em-entry" data-cmd="findNext"><span>Buscar siguiente</span><span class="em-kbd">Ctrl+G</span></button>
                   <button type="button" class="em-entry" data-cmd="findPrev"><span>Buscar anterior</span><span class="em-kbd">Mayús+Ctrl+G</span></button>
                   <button type="button" class="em-entry" id="emReplace" data-cmd="replace"><span>Reemplazar…</span><span class="em-kbd">Mayús+Ctrl+F</span></button>
                 </div>
               </div>
-              <div class="em-menu" data-menu="lines">
-                <button type="button" class="em-item em-top" id="emLines" aria-haspopup="true" aria-expanded="false">Líneas</button>
+              <div class="em-menu" data-menu="go">
+                <button type="button" class="em-item em-top" id="emGo" aria-haspopup="true" aria-expanded="false">Ir a</button>
+                <div class="em-drop" role="menu">
+                  <button type="button" class="em-entry" data-cmd="jumpToLine"><span>Ir a línea…</span><span class="em-kbd">Alt+G</span></button>
+                  <button type="button" class="em-entry" data-cmd="goDocStart"><span>Ir al principio</span><span class="em-kbd">Ctrl+Inicio</span></button>
+                  <button type="button" class="em-entry" data-cmd="goDocEnd"><span>Ir al final</span><span class="em-kbd">Ctrl+Fin</span></button>
+                </div>
+              </div>
+              <div class="em-menu" data-menu="dev">
+                <button type="button" class="em-item em-top" id="emDev" aria-haspopup="true" aria-expanded="false">Desarrollador</button>
                 <div class="em-drop" role="menu">
                   <button type="button" class="em-entry" data-cmd="indentMore"><span>Aumentar sangría</span><span class="em-kbd">Ctrl+]</span></button>
                   <button type="button" class="em-entry" data-cmd="indentLess"><span>Reducir sangría</span><span class="em-kbd">Ctrl+[</span></button>
@@ -206,70 +235,69 @@
               <span class="em-spacer"></span>
               <span class="em-info" id="emInfo">CodeMirror</span>
             </div>
-            <div class="editor-meta">
-              <label>
-                <span>Lenguaje</span>
-                <select id="langSelect">
-                  <option value="auto">Automático</option>
-                  <option value="javascript">JavaScript</option>
-                  <option value="typescript">TypeScript</option>
-                  <option value="scss">SCSS</option>
-                  <option value="css">CSS</option>
-                </select>
-              </label>
-              <label>
-                <span>Mundo</span>
-                <select id="worldSelect">
-                  <option value="auto">Automático</option>
-                  <option value="main">Página (MAIN)</option>
-                  <option value="isolated">Aislado</option>
-                </select>
-              </label>
-              <label>
-                <span>@run-at</span>
-                <select id="runAtSelect">
-                  <option value="auto">Del script</option>
-                  <option value="document_start">document-start</option>
-                  <option value="document_end">document-end</option>
-                  <option value="document_idle">document-idle</option>
-                </select>
-              </label>
-              <label class="toggle-label">
-                <input id="enabledCheck" type="checkbox" />
-                <span>Activo</span>
-              </label>
-              <label class="toggle-label">
-                <input id="checkUpdatesCheck" type="checkbox" />
-                <span>Buscar updates</span>
-              </label>
-              <div class="editor-meta-spacer"></div>
-              <button id="findBtn" class="btn btn-ghost btn-sm" type="button" title="Buscar en el editor (Ctrl+F)">Buscar</button>
-            </div>
-            <div id="metaSummary" class="meta-summary"></div>
             <div id="messages" class="messages" hidden></div>
             <div class="cm-wrap">
               <div id="editorHost" class="cm-host"></div>
               <textarea id="sourceEditor" class="legacy-textarea" spellcheck="false" aria-hidden="true" tabindex="-1"></textarea>
             </div>
-            <div class="editor-foot">
+            <div class="editor-hidden-meta" hidden aria-hidden="true">
+              <div id="metaSummary" class="meta-summary"></div>
               <span id="saveStatus" class="save-status"></span>
               <span id="compileHint" class="muted small"></span>
+              <button id="findBtn" type="button" tabindex="-1">Buscar</button>
             </div>
           </div>
 
-          <div id="dtabSettings" class="dtab" hidden>
-            <div id="scriptInfo" class="script-info" hidden></div>
+          <div id="dtabSettings" class="dtab dtab-settings" hidden>
             <div class="tm-card">
-              <h3>Etiquetas</h3>
-              <p class="muted small">Etiquetas propias para organizar el script (se suman a las <code>@tag</code> de su cabecera).</p>
+              <h3>Detalles</h3>
+              <div id="scriptInfo" class="script-info"></div>
+            </div>
+            <div class="tm-card">
+              <h3>General</h3>
               <div class="settings-form">
-                <label class="sf-field">
-                  <span>Etiquetas (separadas por comas)</span>
+                <label class="sf-check"><input id="enabledCheck" type="checkbox" /><span>Habilitado</span></label>
+                <label class="sf-field"><span>Ejecutar en:</span>
+                  <select id="worldSelect">
+                    <option value="auto">Predeterminado</option>
+                    <option value="main">Página (MAIN)</option>
+                    <option value="isolated">Aislado</option>
+                  </select>
+                </label>
+                <label class="sf-field"><span>Ejecutar en:</span>
+                  <select id="runAtSelect">
+                    <option value="auto">Predeterminado</option>
+                    <option value="document_start">document-start</option>
+                    <option value="document_end">document-end</option>
+                    <option value="document_idle">document-idle</option>
+                  </select>
+                </label>
+                <label class="sf-field"><span>Lenguaje:</span>
+                  <select id="langSelect">
+                    <option value="auto">Automático</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="typescript">TypeScript</option>
+                    <option value="scss">SCSS</option>
+                    <option value="css">CSS</option>
+                  </select>
+                </label>
+                <label class="sf-check"><input id="checkUpdatesCheck" type="checkbox" /><span>Buscar actualizaciones</span></label>
+                <div class="sf-actions">
+                  <button id="saveBtn" class="btn" type="button" title="Guardar (Ctrl+S)">Guardar</button>
+                  <button id="exportBtn" class="btn" type="button">Exportar</button>
+                  <button id="deleteBtn" class="btn btn-danger" type="button">Eliminar</button>
+                </div>
+              </div>
+            </div>
+            <div class="tm-card">
+              <h3>Etiquetas de script</h3>
+              <div class="settings-form">
+                <label class="sf-field"><span>Etiquetas:</span>
                   <input type="text" id="tagsInput" list="tagsDatalist" placeholder="productividad, twitch, descargas" spellcheck="false" />
                   <datalist id="tagsDatalist"></datalist>
                 </label>
                 <div class="sf-actions">
-                  <button id="tagsSaveBtn" class="btn btn-sm" type="button">Guardar etiquetas</button>
+                  <button id="tagsSaveBtn" class="btn" type="button">Guardar etiquetas</button>
                 </div>
               </div>
             </div>
@@ -281,73 +309,40 @@
 
       <!-- ============================ AJUSTES ============================ -->
       <section id="viewSettings" class="view" hidden>
-        <h2 class="view-title">Ajustes</h2>
         <div id="managedBanner" class="tm-card managed-banner" hidden></div>
         <div class="tm-card">
           <h3>General</h3>
           <div class="settings-form" id="settingsForm">
-            <label class="sf-check"><input type="checkbox" id="sfAutoReload" /><span>Recargar pestañas automáticamente al activar o desactivar un script</span></label>
-            <label class="sf-check"><input type="checkbox" id="sfUrlDetection" /><span>Detectar URLs de userscript (.user.js/.ts/.css/.scss) y abrir la página de instalación</span></label>
-            <label class="sf-field"><span>Al eliminar un script</span>
-              <select id="sfTrashMode">
-                <option value="trash">Papelera (se puede restaurar)</option>
-                <option value="permanent">Eliminar permanentemente</option>
-              </select>
-            </label>
-            <label class="sf-field"><span>Modo de configuración</span>
+            <label class="sf-field"><span>Modo de configuración:</span>
               <select id="prefConfigMode">
                 <option value="novato">Novato</option>
                 <option value="principiante">Principiante</option>
                 <option value="avanzado">Avanzado</option>
               </select>
             </label>
-            <div class="sf-actions"><button id="saveSettingsBtn" class="btn" type="button">Guardar ajustes</button></div>
-          </div>
-        </div>
-
-        <div class="tm-card">
-          <h3>Actualización de Userscript</h3>
-          <div class="settings-form">
-            <label class="sf-check"><input type="checkbox" id="sfCheckOnStart" /><span>Buscar actualizaciones al iniciar el navegador</span></label>
-            <label class="sf-field"><span>Intervalo de comprobación (horas)</span><input type="number" id="sfInterval" min="1" max="168" /></label>
-            <div class="sf-actions"><button id="saveUpdateBtn" class="btn" type="button">Guardar ajustes</button></div>
-          </div>
-        </div>
-
-        <div class="tm-card">
-          <h3>Seguridad</h3>
-          <div class="settings-form">
-            <label class="sf-field sf-field-wide">
-              <span>Lista negra de dominios (uno por línea o separados por comas; ningún userscript se ejecuta en ellos)</span>
-              <textarea id="sfBlacklist" class="template-area blacklist-area" spellcheck="false" placeholder="banco.ejemplo.com&#10;*.intranet.local"></textarea>
+            <label class="sf-check"><input type="checkbox" id="sfAutoReload" /><span>Recargar pestañas automáticamente al activar o desactivar un script</span></label>
+            <label class="sf-check"><input type="checkbox" id="sfUrlDetection" /><span>Detectar URLs de userscript (.user.js/.ts/.css/.scss) y abrir la página de instalación</span></label>
+            <label class="sf-field"><span>Al eliminar un script:</span>
+              <select id="sfTrashMode">
+                <option value="trash">Papelera (se puede restaurar)</option>
+                <option value="permanent">Eliminar permanentemente</option>
+              </select>
             </label>
-            <div class="sf-actions"><button id="saveSecurityBtn" class="btn" type="button">Guardar ajustes</button></div>
+            <div class="sf-actions"><button id="saveSettingsBtn" class="btn" type="button">Guardar</button></div>
           </div>
         </div>
 
         <div class="tm-card">
-          <h3>Etiquetas</h3>
+          <h3>Apariencia</h3>
           <div class="settings-form">
-            <div class="sf-field">
-              <span>Etiquetas del sistema</span>
-              <div id="systemTagsBox" class="system-tags"></div>
-            </div>
-            <label class="sf-field"><span>Nueva etiqueta</span><input type="text" id="newSystemTag" placeholder="p. ej. descargas" spellcheck="false" /></label>
-            <div class="sf-actions"><button id="addSystemTag" class="btn" type="button">Añadir</button><button id="saveTagsSettingsBtn" class="btn" type="button">Guardar ajustes</button></div>
-          </div>
-        </div>
-
-        <div class="tm-card">
-          <h3>Apariencia y editor</h3>
-          <div class="settings-form">
-            <label class="sf-field"><span>Tema</span>
+            <label class="sf-field"><span>Diseño:</span>
               <select id="prefTheme">
                 <option value="auto">Automático (sistema)</option>
                 <option value="light">Claro (clásico)</option>
                 <option value="dark">Oscuro</option>
               </select>
             </label>
-            <label class="sf-field"><span>Tamaño de fuente del editor</span>
+            <label class="sf-field"><span>Tamaño de fuente del editor:</span>
               <select id="prefFontSize">
                 <option value="12">12 px</option>
                 <option value="13">13 px</option>
@@ -355,7 +350,7 @@
                 <option value="16">16 px</option>
               </select>
             </label>
-            <label class="sf-field"><span>Tabulación</span>
+            <label class="sf-field"><span>Tabulación:</span>
               <select id="prefTabSize">
                 <option value="2">2 espacios</option>
                 <option value="4">4 espacios</option>
@@ -363,32 +358,68 @@
             </label>
             <label class="sf-check"><input type="checkbox" id="prefWrap" /><span>Ajustar líneas largas (word wrap)</span></label>
             <label class="sf-check"><input type="checkbox" id="prefAutocomplete" /><span>Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)</span></label>
+            <div class="template-box adv-only">
+              <label class="sf-field sf-field-wide">
+                <span>Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada):</span>
+                <textarea id="prefTemplate" class="template-area" spellcheck="false" placeholder="// ==UserScript==&#10;// @name         Mi script&#10;// @match        https://example.com/*&#10;// @grant        none&#10;// ==/UserScript=="></textarea>
+              </label>
+              <div class="sf-actions"><button id="saveTemplateBtn" class="btn" type="button">Guardar plantilla</button></div>
+            </div>
           </div>
-          <p class="muted small">El editor usa CodeMirror: resaltado de sintaxis, numeración de líneas, coincidencia y cierre de llaves, buscar/reemplazar (Ctrl+F) y atajos de teclado.</p>
-          <div class="template-box adv-only">
-            <label class="sf-field">
-              <span>Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada)</span>
-              <textarea id="prefTemplate" class="template-area" spellcheck="false" placeholder="// ==UserScript==&#10;// @name         Mi script&#10;// @match        https://example.com/*&#10;// @grant        none&#10;// ==/UserScript=="></textarea>
+        </div>
+
+        <div class="tm-card">
+          <h3>Etiquetas</h3>
+          <div class="settings-form">
+            <div class="sf-field">
+              <span>Etiquetas del sistema:</span>
+              <div id="systemTagsBox" class="system-tags"></div>
+            </div>
+            <label class="sf-field"><span>Nueva etiqueta:</span><input type="text" id="newSystemTag" placeholder="p. ej. descargas" spellcheck="false" /></label>
+            <div class="sf-actions"><button id="addSystemTag" class="btn" type="button">Añadir</button><button id="saveTagsSettingsBtn" class="btn" type="button">Guardar</button></div>
+          </div>
+        </div>
+
+        <div class="tm-card">
+          <h3>Actualización de Userscript</h3>
+          <div class="settings-form">
+            <label class="sf-field"><span>Intervalo de verificación:</span>
+              <select id="sfIntervalSelect">
+                <option value="1">Cada hora</option>
+                <option value="6">Cada 6 horas</option>
+                <option value="12">Cada 12 horas</option>
+                <option value="24">Cada Día</option>
+                <option value="168">Cada semana</option>
+              </select>
             </label>
-            <button id="saveTemplateBtn" class="btn btn-ghost btn-sm" type="button">Guardar plantilla</button>
+            <label class="sf-check"><input type="checkbox" id="sfCheckOnStart" /><span>Instalación automática</span></label>
+            <label class="sf-field adv-only"><span>Intervalo de comprobación (horas):</span><input type="number" id="sfInterval" min="1" max="168" /></label>
+            <div class="sf-actions"><button id="saveUpdateBtn" class="btn" type="button">Guardar</button></div>
+          </div>
+        </div>
+
+        <div class="tm-card">
+          <h3>Seguridad</h3>
+          <div class="settings-form">
+            <label class="sf-field sf-field-wide">
+              <span>Lista negra de dominios (uno por línea o separados por comas; ningún userscript se ejecuta en ellos):</span>
+              <textarea id="sfBlacklist" class="template-area blacklist-area" spellcheck="false" placeholder="banco.ejemplo.com&#10;*.intranet.local"></textarea>
+            </label>
+            <div class="sf-actions"><button id="saveSecurityBtn" class="btn" type="button">Guardar</button></div>
           </div>
         </div>
 
         <div class="tm-card adv-only">
           <h3>Integración MCP</h3>
-          <p class="muted small">
-            Conecta Bloodmonkey con <code>tools/scriptdeck-mcp.mjs</code> para que un asistente de IA pueda listar, leer, crear,
-            parchear, validar y borrar tus userscripts. Arranca el servidor MCP en tu asistente, pídele el código con la
-            herramienta <code>scriptdeck_get_connection_code</code> y pégalo aquí.
-          </p>
+          <p class="muted small">Conecta con <code>tools/scriptdeck-mcp.mjs</code> para que un asistente de IA pueda listar, leer, crear, parchear, validar y borrar tus userscripts. Pide el código con la herramienta <code>scriptdeck_get_connection_code</code> y pégalo aquí.</p>
           <div class="settings-form">
             <label class="sf-field">
-              <span>Código de conexión</span>
+              <span>Código de conexión:</span>
               <input type="text" id="mcpCode" placeholder="p. ej. k3x9-a1b2c3d4e5f6a7b8" spellcheck="false" autocomplete="off" />
             </label>
             <div class="sf-actions">
               <button id="mcpConnect" class="btn" type="button">Conectar</button>
-              <button id="mcpDisconnect" class="btn btn-ghost" type="button">Desconectar</button>
+              <button id="mcpDisconnect" class="btn" type="button">Desconectar</button>
               <span id="mcpStatus" class="muted small">Desconectado</span>
             </div>
           </div>
@@ -396,27 +427,23 @@
 
         <div class="tm-card adv-only">
           <h3>Sincronización WebDAV</h3>
-          <p class="muted small">
-            Sube o descarga tu respaldo (scripts, ajustes y permisos) a un archivo JSON en un servidor WebDAV: Nextcloud, OwnCloud,
-            <code>tamperdav</code>, etc. Al descargar se fusiona por fecha de modificación (lo más reciente gana) sin tocar tus ajustes locales.
-            Las credenciales nunca se exportan ni se envían en el respaldo.
-          </p>
+          <p class="muted small">Sube o descarga tu respaldo (scripts, ajustes y permisos) a un archivo JSON en un servidor WebDAV: Nextcloud, OwnCloud, <code>tamperdav</code>, etc. Las credenciales nunca se exportan.</p>
           <div class="settings-form">
             <label class="sf-field">
-              <span>URL del archivo WebDAV</span>
+              <span>URL del archivo WebDAV:</span>
               <input type="url" id="webdavUrl" placeholder="https://dav.ejemplo.com/scriptdeck/backup.json" spellcheck="false" autocomplete="off" />
             </label>
             <label class="sf-field">
-              <span>Usuario</span>
+              <span>Usuario:</span>
               <input type="text" id="webdavUser" spellcheck="false" autocomplete="off" />
             </label>
             <label class="sf-field">
-              <span>Contraseña / token</span>
+              <span>Contraseña / token:</span>
               <input type="password" id="webdavPass" autocomplete="new-password" />
             </label>
-            <div class="sf-actions" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 0 0 auto">
+            <div class="sf-actions">
               <button id="webdavUpload" class="btn" type="button">Subir ahora</button>
-              <button id="webdavDownload" class="btn btn-ghost" type="button">Descargar y fusionar</button>
+              <button id="webdavDownload" class="btn" type="button">Descargar y fusionar</button>
               <span id="webdavStatus" class="muted small"></span>
             </div>
           </div>
@@ -425,76 +452,113 @@
 
       <!-- ============================ UTILIDADES ============================ -->
       <section id="viewUtilities" class="view" hidden>
-        <h2 class="view-title">Utilidades</h2>
-        <div class="util-grid">
-          <div class="tm-card">
-            <h3>Instalar</h3>
-            <p class="muted small">Crea un userscript nuevo, importa archivos locales o instálalo desde una URL (raw).</p>
-            <div class="util-actions">
-              <button id="newScript" class="btn" type="button">+ Nuevo userscript</button>
-              <button id="importFilesBtn" class="btn btn-ghost" type="button">Importar archivos…</button>
-              <input id="importFiles" type="file" multiple accept=".js,.ts,.mjs,.scss,.css,.txt,.user.js" hidden />
-              <button id="installFromUrl" class="btn btn-ghost" type="button">Instalar desde URL…</button>
-            </div>
-            <div id="urlBox" class="url-box" hidden>
-              <input id="urlInput" type="url" placeholder="https://…/script.user.js" spellcheck="false" />
-              <div class="url-actions">
-                <button id="urlInstall" class="btn" type="button">Instalar</button>
-                <button id="urlCancel" class="btn btn-ghost" type="button">Cancelar</button>
-              </div>
-            </div>
+        <div class="tm-card">
+          <h3>General</h3>
+          <div class="settings-form">
+            <label class="sf-check"><input type="checkbox" id="utilIncStorage" checked /><span>Incluir almacenamiento de scripts</span></label>
+            <label class="sf-check"><input type="checkbox" id="utilIncSettings" checked /><span>Incluir configuración de Tampermonkey</span></label>
+            <label class="sf-check"><input type="checkbox" id="utilIncExternals" checked /><span>Incluir recursos de scripts externos</span></label>
           </div>
+        </div>
 
-          <div class="tm-card">
-            <h3>Actualizaciones</h3>
-            <p class="muted small">Los scripts con <code>@updateURL</code> / <code>@downloadURL</code> se comprueban solos según el intervalo de Ajustes. También puedes buscar ahora.</p>
-            <div class="util-actions">
-              <button id="checkUpdates" class="btn" type="button">Buscar actualizaciones ahora</button>
-            </div>
-          </div>
-
-          <div class="tm-card">
-            <h3>Respaldo</h3>
-            <p class="muted small">Exporta o importa scripts, ajustes y permisos <code>@connect</code> en un archivo JSON.</p>
-            <div class="util-actions">
-              <button id="exportAll" class="btn" type="button">Exportar respaldo (JSON)</button>
-              <button id="importAllBtn" class="btn btn-ghost" type="button">Importar respaldo…</button>
-              <input id="importAll" type="file" accept=".json,application/json" hidden />
-            </div>
-          </div>
-
-          <div class="tm-card util-wide">
-            <h3>Papelera <span id="trashCount" class="count">0</span></h3>
-            <p class="muted small">Los scripts eliminados se guardan aquí si el modo de papelera está activo.</p>
-            <div id="trashPanel" class="trash-list"></div>
-            <div id="panel" hidden></div>
-          </div>
-
-          <div class="tm-card">
-            <h3>Extensión</h3>
-            <div class="util-actions">
-              <button id="openExtensions" class="btn btn-ghost" type="button">Abrir página de extensiones</button>
+        <div class="tm-card">
+          <h3>Nube</h3>
+          <div class="settings-form">
+            <label class="sf-field"><span>Tipo:</span>
+              <select id="utilCloudType">
+                <option value="webdav">WebDAV (Nextcloud, OwnCloud…)</option>
+                <option value="gdrive">Google Drive (no disponible)</option>
+                <option value="dropbox">Dropbox (no disponible)</option>
+                <option value="onedrive">OneDrive (no disponible)</option>
+              </select>
+            </label>
+            <div class="sf-actions util-actions">
+              <button id="utilCloudExport" class="btn" type="button">Exportar</button>
+              <button id="utilBackups" class="btn" type="button">Mostrar copias de seguridad</button>
+              <button id="utilRevoke" class="btn" type="button">Revocar token de acceso</button>
             </div>
           </div>
         </div>
+
+        <div class="tm-card">
+          <h3>Importar desde archivo</h3>
+          <div class="settings-form">
+            <label class="sf-field"><span>Copia de seguridad (.json):</span>
+              <input id="importAll" type="file" accept=".json,application/json" />
+              <input id="importAllBtn" type="button" hidden />
+            </label>
+            <label class="sf-field"><span>Userscripts (.js, .ts, .css, .scss):</span>
+              <input id="importFiles" type="file" multiple accept=".js,.ts,.mjs,.scss,.css,.txt,.user.js" />
+              <input id="importFilesBtn" type="button" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="tm-card util-inline">
+          <h3>Zip</h3>
+          <div class="settings-form">
+            <div class="sf-actions util-actions">
+              <button id="utilZip" class="btn" type="button">Exportar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tm-card util-inline">
+          <h3>Archivo</h3>
+          <div class="settings-form">
+            <div class="sf-actions util-actions">
+              <button id="exportAll" class="btn" type="button">Exportar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tm-card util-inline">
+          <h3>Importar desde URL</h3>
+          <div class="settings-form">
+            <div id="urlBox" class="url-box">
+              <input id="urlInput" type="url" placeholder="https://…/script.user.js" spellcheck="false" />
+              <button id="urlInstall" class="btn" type="button">Instalar</button>
+              <button id="urlCancel" class="btn" type="button" hidden>Cancelar</button>
+            </div>
+            <button id="installFromUrl" class="btn" type="button" hidden>Instalar desde URL…</button>
+          </div>
+        </div>
+
+        <div class="tm-card adv-only">
+          <h3>Userscripts</h3>
+          <div class="settings-form">
+            <div class="sf-actions util-actions">
+              <button id="newScript" class="btn" type="button">Nuevo userscript</button>
+              <button id="checkUpdates" class="btn" type="button">Buscar actualizaciones ahora</button>
+              <button id="openExtensions" class="btn" type="button">Abrir página de extensiones</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tm-card adv-only">
+          <h3>Papelera <span id="trashCount" class="count">0</span></h3>
+          <p class="muted small">Los scripts eliminados se guardan aquí si el modo de papelera está activo.</p>
+          <div id="trashPanel" class="trash-list"></div>
+          <div id="panel" hidden></div>
+        </div>
       </section>
 
-      <!-- ============================ ACERCA DE ============================ -->
+      <!-- ============================ AYUDA ============================ -->
       <section id="viewAbout" class="view" hidden>
         <div class="about-card">
           <div class="about-head">
             <img src="icons/icon128.png" alt="" width="64" height="64" />
             <div>
-              <h2>Bloodmonkey <span id="aboutExtVersion">—</span></h2>
-              <p class="muted">Gestor dinámico de userscripts para Brave / Chromium (Manifest V3).</p>
+              <h2>Tampermonkey <span id="aboutExtVersion">—</span></h2>
+              <p class="muted">Gestor dinámico de userscripts para Brave / Chromium (Manifest V3). Núcleo Blood <span id="aboutCoreTop">—</span>.</p>
             </div>
           </div>
           <p>
             Instala, edita y ejecuta tus propios userscripts sin scripts empaquetados ni catálogo fijo. Los scripts viven en
             <code>chrome.storage.local</code> y se registran con la API <code>chrome.userScripts</code> (mundo aislado
-            <code>USER_SCRIPT</code> con <code>worldId</code> propio, o <code>MAIN</code> con puente), igual que Tampermonkey en
-            Chromium moderno. La lógica (metadatos, plan, matching, <code>@connect</code>, versiones y transpiladores
-            TypeScript/SCSS) corre en el núcleo <strong>Blood</strong> compilado a WebAssembly.
+            <code>USER_SCRIPT</code> con <code>worldId</code> propio, o <code>MAIN</code> con puente). La lógica (metadatos, plan,
+            matching, <code>@connect</code>, versiones, presentación de la lista y transpiladores TypeScript/SCSS) corre en el núcleo
+            <strong>Blood</strong> compilado a WebAssembly.
           </p>
           <div class="about-grid">
             <div><span class="muted small">Extensión</span><strong id="aboutExtVersion2">—</strong></div>
@@ -529,15 +593,35 @@
         <div class="about-card">
           <h3>Ayuda y funcionamiento</h3>
           <ul class="about-list">
-            <li><strong>Instalar</strong>: pestaña <em>Userscripts instalados</em> → botón <strong>+</strong> de la barra de pestañas, o <em>Utilidades → Instalar</em> (archivo o URL).</li>
+            <li><strong>Instalar</strong>: pestaña <em>Userscripts instalados</em> → botón <strong>+</strong> de la barra de pestañas, o <em>Utilidades → Importar desde URL</em> / <em>Importar desde archivo</em>.</li>
             <li><strong>Ejecutar</strong>: los scripts habilitados se registran con <code>chrome.userScripts</code> y se ejecutan solos en las páginas que coinciden con sus <code>@match</code>/<code>@include</code>.</li>
-            <li><strong>Ejecución manual</strong>: los scripts con <code>@run-at context-menu</code> se lanzan desde el popup (<em>Ejecutar en esta página</em>) o desde el menú contextual de Bloodmonkey.</li>
+            <li><strong>Ejecución manual</strong>: los scripts con <code>@run-at context-menu</code> se lanzan desde el popup (<em>Ejecutar en esta página</em>) o desde el menú contextual de Tampermonkey.</li>
             <li><strong>Permiso</strong>: si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en <code>brave://extensions</code>.</li>
-            <li><strong>MCP y WebDAV</strong>: integración con asistentes de IA y sincronización de respaldos en <em>Ajustes</em>.</li>
+            <li><strong>MCP y WebDAV</strong>: integración con asistentes de IA y sincronización de respaldos en <em>Configuración</em>.</li>
           </ul>
         </div>
       </section>
     </main>
+
+    <div id="tamBot" class="tam-bot">
+      <div id="tamBubble" class="tam-bubble">
+        <div class="tam-bubble-head">
+          <strong>Tam - Tu bot de servicio</strong>
+          <button id="tamClose" type="button" title="Cerrar" aria-label="Cerrar">×</button>
+        </div>
+        <div id="tamText" class="tam-bubble-body">¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?</div>
+        <div class="tam-bubble-foot"><button id="tamDisable" type="button" class="link-btn">Desactivar</button></div>
+      </div>
+      <div class="tam-mascot" aria-hidden="true">
+        <svg viewBox="0 0 84 94" width="77" height="90">
+          <path d="M46 64 C 64 62 78 68 78 79 C 78 88 69 92 61 89 C 55 87 55 80 61 79 C 66 78 68 83 64 85" fill="none" stroke="#2b2b2b" stroke-width="6" stroke-linecap="round"/>
+          <rect x="12" y="6" width="54" height="60" rx="15" fill="#2b2b2b"/>
+          <circle cx="29" cy="35" r="10" fill="#ffffff"/><circle cx="29" cy="36" r="4.6" fill="#2b2b2b"/>
+          <circle cx="50" cy="35" r="10" fill="#ffffff"/><circle cx="50" cy="36" r="4.6" fill="#2b2b2b"/>
+          <path d="M31 51 Q39 57 48 51" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
 
     <script src="vendor/codemirror/codemirror.min.js"></script>
     <script src="vendor/codemirror/mode/javascript.min.js"></script>

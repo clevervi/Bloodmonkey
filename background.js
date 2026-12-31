@@ -1865,7 +1865,7 @@ async function computeUpdatesFromNetwork(manual) {
       await chrome.notifications.create('sd-updates-' + Date.now(), {
         type: 'basic',
         iconUrl: chrome.runtime.getURL(DEFAULT_ICON),
-        title: 'Bloodmonkey',
+        title: 'Tampermonkey',
         message: list.length === 1 ? 'Actualización disponible: ' + list[0].name + ' v' + list[0].version : 'Hay ' + list.length + ' actualizaciones de userscripts disponibles',
         silent: true
       });
@@ -1965,7 +1965,7 @@ async function webdavDownload() {
     return { ok: false, error: 'La respuesta remota no es un JSON válido' };
   }
   if (!data || typeof data !== 'object' || !Array.isArray(data.scripts)) {
-    return { ok: false, error: 'El archivo remoto no es un respaldo de Bloodmonkey' };
+    return { ok: false, error: 'El archivo remoto no es un respaldo de Tampermonkey' };
   }
   const scripts = await getScriptsMap();
   let imported = 0;
@@ -2009,7 +2009,7 @@ async function webdavDownload() {
 
 async function importAll(data) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.scripts)) {
-    return { ok: false, error: 'El archivo no es un respaldo de Bloodmonkey válido.' };
+    return { ok: false, error: 'El archivo no es un respaldo de Tampermonkey válido.' };
   }
   const scripts = await getScriptsMap();
   let imported = 0;
@@ -2399,7 +2399,7 @@ async function handleNotify(msg, sender) {
   const options = {
     type: 'basic',
     iconUrl,
-    title: String(msg.title || 'Bloodmonkey').slice(0, 120) || 'Bloodmonkey',
+    title: String(msg.title || 'Tampermonkey').slice(0, 120) || 'Tampermonkey',
     message: String(msg.text || '').slice(0, 400) || ' ',
     silent: !!msg.silent,
     requireInteraction: false
@@ -2497,13 +2497,13 @@ async function rebuildContextMenus() {
     });
     contextMenuKeys.clear();
     try {
-      chrome.contextMenus.create({ id: 'sd-install-link', title: 'Instalar userscript con Bloodmonkey', contexts: ['link'] }, () => void chrome.runtime.lastError);
+      chrome.contextMenus.create({ id: 'sd-install-link', title: 'Instalar userscript con Tampermonkey', contexts: ['link'] }, () => void chrome.runtime.lastError);
     } catch (_) {
       /* noop */
     }
     if (!items.length && !runItems.length) return;
     await new Promise((resolve) => {
-      chrome.contextMenus.create({ id: 'sd-menu-root', title: 'Bloodmonkey', contexts: ['page', 'action', 'selection'] }, () => resolve());
+      chrome.contextMenus.create({ id: 'sd-menu-root', title: 'Tampermonkey', contexts: ['page', 'action', 'selection'] }, () => resolve());
     });
     for (const { key, rec } of items) {
       const id = 'sd-cmd:' + key;

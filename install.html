@@ -3,50 +3,68 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Instalar userscript · Bloodmonkey</title>
+    <title>Instalar userscript · Tampermonkey</title>
     <link rel="stylesheet" href="install.css" />
   </head>
   <body>
     <header class="top">
       <div class="brand">
-        <img src="icons/icon48.png" alt="" width="34" height="34" />
-        <div>
-          <h1>Bloodmonkey</h1>
-          <p>Instalación de userscript</p>
+        <img src="icons/icon48.png" alt="" width="41" height="41" />
+        <div class="brand-text">
+          <h1>Tampermonkey<span class="reg">®</span></h1>
+          <p class="version">v5.5.1</p>
         </div>
       </div>
     </header>
+
+    <nav class="ask-tabs" aria-label="Secciones">
+      <span class="ask-tab is-active">Instalar</span>
+    </nav>
 
     <main class="wrap">
       <div id="loading" class="box">Descargando el userscript…</div>
       <div id="error" class="box error" hidden></div>
 
       <section id="card" class="card" hidden>
-        <div class="head">
-          <img id="icon" class="icon" src="icons/icon48.png" alt="" />
-          <div class="titles">
-            <h2 id="name">—</h2>
-            <p id="byline" class="byline"></p>
+        <img id="icon" hidden alt="" />
+        <div class="ask-meta">
+          <div class="ask-col ask-col-left">
+            <div class="ask-row">
+              <span class="ask-k">NOMBRE</span>
+              <span class="ask-v"><strong id="name">—</strong> <span id="version" class="ver">v0.0.0</span></span>
+            </div>
+            <div class="ask-row">
+              <span class="ask-k">AUTOR</span>
+              <span class="ask-v" id="byline"></span>
+            </div>
+            <div class="ask-row">
+              <span class="ask-k">DESCRIPCIÓN</span>
+              <span class="ask-v" id="description"></span>
+            </div>
+            <div class="ask-row">
+              <span class="ask-k">FUENTE</span>
+              <span class="ask-v"><a id="originLink" href="#" target="_blank" rel="noreferrer noopener">—</a></span>
+            </div>
+            <div class="ask-row">
+              <span class="ask-k">INCLUIR</span>
+              <span class="ask-v" id="chips"></span>
+            </div>
           </div>
-          <span id="version" class="ver">v0.0.0</span>
-        </div>
-        <p id="description" class="desc"></p>
-        <div id="chips" class="chips"></div>
-        <div id="warnings" class="warnings" hidden></div>
-        <div id="danger" class="danger" hidden></div>
-
-        <details class="source">
-          <summary>Ver código fuente (<span id="sourceSize"></span>)</summary>
-          <pre id="source"></pre>
-        </details>
-
-        <div class="url-line">
-          Origen: <a id="originLink" href="#" target="_blank" rel="noreferrer noopener">—</a>
+          <div class="ask-col ask-col-right">
+            <p class="ask-warn">¡Los scripts maliciosos pueden violar tu privacidad y actuar en tu nombre! Solo debes instalar scripts de fuentes en las que confíes.</p>
+            <div id="warnings" class="warnings" hidden></div>
+            <div id="danger" class="danger" hidden></div>
+          </div>
         </div>
 
+        <div class="ask-src-tab"><span class="ask-tab is-active">Código fuente</span></div>
+        <div class="ask-source-wrap">
+          <pre id="source" class="source"></pre>
+        </div>
+        <span id="sourceSize" hidden></span>
         <div id="actions" class="actions">
           <button id="installBtn" class="btn" type="button">Instalar</button>
-          <button id="cancelBtn" class="btn btn-ghost" type="button">Cancelar</button>
+          <button id="cancelBtn" class="btn btn-cancel" type="button">Cancelar</button>
         </div>
         <div id="result" class="result" hidden></div>
       </section>

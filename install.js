@@ -181,7 +181,7 @@
     }
     resultEl.className = res.apiAvailable === false || res.registrationError ? 'result error' : 'result ok';
     const lines = ['Instalado «' + res.script.name + '» v' + res.script.version + '.'];
-    if (res.apiAvailable === false) lines.push('Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Bloodmonkey.');
+    if (res.apiAvailable === false) lines.push('Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey.');
     for (const w of res.warnings || []) lines.push('⚠ ' + w);
     if (res.registrationError) lines.push('✖ Error al registrar: ' + res.registrationError);
     resultEl.textContent = lines.join(' ');

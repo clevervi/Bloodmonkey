@@ -465,3 +465,14 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **meta.blood/plan.blood**: `@run-at context-menu` y `document-body` validados/normalizados en Blood; el plan omite `context-menu` y mapea `document_body` → `document_start`.
 - **background.js / manager.js**: lista negra, filtrado de patrones y etiquetas delegados al WASM con respaldo JS; limpieza de `menuCommands`/`audioListeners`/`msgInstances` al eliminar un script.
 - Pruebas: Blood 45/45; `validate.mjs` 365; regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15 y UI 2.16 en verde.
+
+
+## Actualización 2.18.0 — clon 1:1 de la interfaz de Tampermonkey 5.5.1 (marca Tampermonkey)
+
+- **Marca Tampermonkey**: cabecera (logo, wordmark `Tampermonkey®`, «por Jan Biniok» + iconos, `v5.5.1`, marca de agua), manifest `name/short_name: Tampermonkey` (2.18.0), `GM_info.scriptHandler = 'Tampermonkey'`, popup e instalación con la misma marca. Se mantienen `worldId: scriptdeck`, prefijo `sd-`, `__scriptdeck_gm__` y `scriptdeck-backup`.
+- **Lista de scripts** con medidas reales de Tampermonkey 5.5.1 (1400px): cabecera 57px, pestañas 28px sobre barra `#030303`, `+` de 34px, orejas curvas, tabla de 12 columnas (32/20/74/29/659/58/61/70/74/108/135/80), filas de 44px con hueco de 5px, interruptor azul `#0190b6`, Versión sin «v», Última actualización relativa, iconos candado `#c69817` / estrella `#5c8e23` / monedas / globo / casa / editar / eliminar, barra masiva solo con selección y estado vacío en dos filas.
+- **Editor**: pestaña «Editar - Nombre versión ×», cabecera con icono/título/autor, subpestañas Editor/Configuración, menú `#d3d3d3` (Archivo, Editar, Selección, Buscar, Ir a, Desarrollador) con Lín/Col, CodeMirror 13.26px/17.24px con canal de 55px y comentarios `#aa5500`; opciones en Configuración (Detalles, General, Etiquetas de script, GM, Metadatos).
+- **Configuración / Utilidades**: filas de 3 columnas (título 20px, etiquetas 204px, controles 505px), modo Novato por defecto; Utilidades con General, Nube, Importar desde archivo, Zip (`.zip` real), Archivo, Importar desde URL y, en Avanzado, Userscripts y Papelera.
+- **Instalación** oscura estilo Tampermonkey (cabecera ámbar, pestaña Instalar, tabla de metadatos, aviso, Código fuente, Instalar/Cancelar) y **bot Tam** con burbuja y mascota.
+- **Blood 2.4.0**: `blood/ui.blood` con `OP_REL_TIME`, `OP_FUNC_BADGES`, `OP_SITE_KIND` (`relTime`, `funcBadges`, `siteKind` en `core.js`).
+- Pruebas: Blood 48/48; `validate.mjs` 365; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21) y UI 2.16 (20) en verde.

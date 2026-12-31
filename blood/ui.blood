@@ -1,0 +1,193 @@
+namespace scriptdeck;
+
+// Utilidades de presentación de la interfaz (lista de scripts del Studio), en el núcleo Blood:
+//   - rel_time_text: "Última actualización" relativa estilo Tampermonkey ("0 min", "9 min", "2 h", "3 d"...).
+//   - func_badges_text: insignias de la columna «Funciones» (candado, estrella, monedas, red...).
+//   - site_kind_text: tipo de sitio para la columna «Sitios» (globo si aplica a toda la web, candado si solo https).
+
+fn parse_u64(s: str) -> u64 {
+    let v: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        let c = s.byte(i)
+        if c >= '0' && c <= '9' {
+            v = v * 10 + (c - 48).to_u64()
+        }
+        i += 1
+    }
+    v
+}
+
+// Diferencia en milisegundos (now - then) expresada como Tampermonkey: min, h, d, mo, y.
+pub fn rel_time(now_ms: u64, then_ms: u64) -> str {
+    if then_ms == 0 {
+        return "—".clone()
+    }
+    let diff: u64 = if now_ms > then_ms { now_ms - then_ms } else { 0 }
+    let mins: u64 = diff / 60000
+    let b = std.bytes.Bytes.new()
+    if mins < 60 {
+        b.push_u64(mins)
+        b.push_str(" min")
+    } else if mins < 1440 {
+        b.push_u64(mins / 60)
+        b.push_str(" h")
+    } else if mins < 43200 {
+        b.push_u64(mins / 1440)
+        b.push_str(" d")
+    } else if mins < 525600 {
+        b.push_u64(mins / 43200)
+        b.push_str(" mo")
+    } else {
+        b.push_u64(mins / 525600)
+        b.push_str(" y")
+    }
+    b.to_str() ?? ""
+}
+
+// Entrada: "ahora_ms\nmomento_ms".
+pub fn rel_time_text(input: str) -> str {
+    let .Some(nl) = find_byte(input, '\n', 0) else { return "—".clone() }
+    let now_ms = parse_u64(trim_str(input[0..nl]))
+    let then_ms = parse_u64(trim_str(input[nl + 1..input.len()]))
+    rel_time(now_ms, then_ms)
+}
+
+fn grant_is_storage(g: str) -> bool {
+    g == "gm_getvalue" || g == "gm_setvalue" || g == "gm_deletevalue" || g == "gm_listvalues" || g == "gm_addvaluechangelistener" || g == "gm_removevaluechangelistener" || g == "gm.getvalue" || g == "gm.setvalue" || g == "gm.deletevalue" || g == "gm.listvalues"
+}
+
+fn grant_is_net(g: str) -> bool {
+    g == "gm_xmlhttprequest" || g == "gm_download" || g == "gm.xmlhttprequest" || g == "gm.download"
+}
+
+// Insignias de «Funciones» a partir de las líneas de @grant.
+// Salida JSON: ["lock","star"] (sin permisos), ["lock","db"] (almacenamiento GM), ["lock","db","net"], ["lock"]...
+pub fn func_badges_text(input: str) -> str {
+    let any_grant: bool = false
+    let has_db: bool = false
+    let has_net: bool = false
+    let i: u64 = 0
+    while i <= input.len() {
+        let e: u64 = match find_byte(input, '\n', i) {
+            .Some(x) => x,
+            .None => input.len()
+        }
+        let g = lower_ascii(trim_str(input[i..e]))
+        if g.len() > 0 && g != "none" {
+            any_grant = true
+            if grant_is_storage(g) {
+                has_db = true
+            }
+            if grant_is_net(g) {
+                has_net = true
+            }
+        }
+        if e >= input.len() {
+            break
+        }
+        i = e + 1
+    }
+    let out = Vec.new<str>()
+    out.push("lock".clone())
+    if !any_grant {
+        out.push("star".clone())
+    }
+    if has_db {
+        out.push("db".clone())
+    }
+    if has_net {
+        out.push("net".clone())
+    }
+    let b = std.bytes.Bytes.new()
+    push_json_string_array(mut b, out)
+    b.to_str() ?? "[]"
+}
+
+// Tipo de sitio de un script a partir de sus patrones @match/@include (uno por línea):
+//   "all"   -> aplica a toda la web (globo azul): <all_urls>, *://*/*, https://*/* ...
+//   "https" -> solo hosts concretos con https (candado dorado)
+//   "mixed" -> hosts concretos con http y https
+//   "none"  -> sin patrones http(s)
+pub fn site_kind_text(input: str) -> str {
+    let all: bool = false
+    let concrete: bool = false
+    let https_only: bool = true
+    let i: u64 = 0
+    while i <= input.len() {
+        let e: u64 = match find_byte(input, '\n', i) {
+            .Some(x) => x,
+            .None => input.len()
+        }
+        let p = trim_str(input[i..e])
+        if p.len() > 0 {
+            if p == "<all_urls>" {
+                all = true
+            } else {
+                let sep = find_sub(p, "://", 0)
+                if sep.is_some() {
+                    let scheme = lower_ascii(p[0..(sep ?? 0)])
+                    let http_like: bool = scheme == "http" || scheme == "https" || scheme == "*" || scheme == "http*" || scheme == "https*"
+                    if http_like {
+                        let host = pattern_host(p)
+                        if host.len() == 0 {
+                            all = true
+                        } else {
+                            concrete = true
+                            if scheme != "https" && scheme != "https*" {
+                                https_only = false
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if e >= input.len() {
+            break
+        }
+        i = e + 1
+    }
+    if all {
+        return "all".clone()
+    }
+    if concrete {
+        return if https_only { "https".clone() } else { "mixed".clone() }
+    }
+    "none".clone()
+}
+
+test "rel_time estilo Tampermonkey" {
+    let base: u64 = 1000000000000
+    assert rel_time(base, base) == "0 min"
+    assert rel_time(base, base - 90000) == "1 min"
+    assert rel_time(base, base - 59 * 60000) == "59 min"
+    assert rel_time(base, base - 3600000) == "1 h"
+    assert rel_time(base, base - 23 * 3600000) == "23 h"
+    assert rel_time(base, base - 2 * 86400000) == "2 d"
+    assert rel_time(base, base - 65 * 86400000) == "2 mo"
+    assert rel_time(base, base - 800 * 86400000) == "2 y"
+    assert rel_time(base, 0) == "—"
+    assert rel_time(base, base + 5000) == "0 min"
+    assert rel_time_text("1000000000000\n999999940000") == "1 min"
+    assert rel_time_text("sin-saltos") == "—"
+}
+
+test "func_badges según @grant" {
+    assert func_badges_text("") == "[\"lock\",\"star\"]"
+    assert func_badges_text("none") == "[\"lock\",\"star\"]"
+    assert func_badges_text("GM_getValue\nGM_setValue") == "[\"lock\",\"db\"]"
+    assert func_badges_text("GM_addStyle") == "[\"lock\"]"
+    assert func_badges_text("GM_xmlhttpRequest\nGM_setValue") == "[\"lock\",\"db\",\"net\"]"
+    assert func_badges_text("GM.getValue\nGM_xmlhttpRequest") == "[\"lock\",\"db\",\"net\"]"
+}
+
+test "site_kind clasifica patrones" {
+    assert site_kind_text("https://*/*") == "all"
+    assert site_kind_text("<all_urls>") == "all"
+    assert site_kind_text("*://*/*") == "all"
+    assert site_kind_text("https://github.com/*\nhttps://gist.github.com/*") == "https"
+    assert site_kind_text("https://github.com/*\nhttp://ejemplo.org/*") == "mixed"
+    assert site_kind_text("https://github.com/*\nhttps://*/*") == "all"
+    assert site_kind_text("file:///*") == "none"
+    assert site_kind_text("") == "none"
+}
