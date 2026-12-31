@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.12
+# Bloodmonkey 2.13
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,14 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.13: todas las vistas de Tampermonkey (columnas completas, Ajustes por secciones, tema automático y Ayuda)
+
+- **Tabla de usuarios con las columnas de Tampermonkey 5**: `#`, selección, `Habilitado`, icono, `Nombre`, **`Versión`**, **`Tamaño`** (B/KB/MB del código), `Sitios`, **`Funciones`** (insignias `GM`, `NET`, `↻` actualizaciones, `REQ`, `.*` regex con tooltip), **`Página de inicio`** (globo-enlace al `@homepageURL`/`@website`), `Última actualización` y `Acciones`. Las columnas secundarias se ocultan de forma adaptativa en pantallas estrechas. `summary` incluye ahora `size`.
+- **Ajustes organizados como Tampermonkey**: secciones **General**, **Actualización de Userscript** (con su propio botón Guardar), **Apariencia y editor**, **Integración MCP** y **Sincronización WebDAV**.
+- **Tema Automático (sistema)**: nueva opción *Automático (sistema)* en *Tema* (como «Diseño: Predeterminado» de TM): sigue `prefers-color-scheme` en vivo (cabecera verde en claro, ámbar en oscuro) sin recargar; el botón de la cabecera fija un tema explícito. Por defecto sigue en claro clásico.
+- **Pestaña Ayuda** (antes «Acerca de») con tres bloques estilo TM: *Acerca de* (versiones y permisos), *Atajos de teclado* y *Ayuda y funcionamiento*.
+- Pruebas: `validate.mjs` **348**; nueva UI 2.13 **14/14**; UI 2.12 **22/22**; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35) y 2.9 (37).
 
 ## Bloodmonkey 2.12: más UX de Tampermonkey (selección múltiple, orden por cabecera, barra de menú del editor)
 

@@ -48,7 +48,7 @@
       </button>
       <button class="tm-tab" id="navAbout" type="button" data-view="about" role="tab" aria-selected="false">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" /></svg>
-        <span>Acerca de</span>
+        <span>Ayuda</span>
       </button>
     </nav>
 
@@ -103,7 +103,11 @@
             <span>Habilitado</span>
             <span></span>
             <span class="th-sort" data-sort="name" id="thName">Nombre</span>
+            <span class="th-ver">Versión</span>
+            <span class="th-size">Tamaño</span>
             <span class="th-sort th-sites" data-sort="sites" id="thSites">Sitios</span>
+            <span class="th-func">Funciones</span>
+            <span class="th-home">Página de inicio</span>
             <span class="th-sort th-updated" data-sort="updated" id="thUpdated">Última actualización</span>
             <span class="th-actions">Acciones</span>
           </div>
@@ -236,8 +240,6 @@
           <div class="settings-form" id="settingsForm">
             <label class="sf-check"><input type="checkbox" id="sfAutoReload" /><span>Recargar pestañas automáticamente al activar o desactivar un script</span></label>
             <label class="sf-check"><input type="checkbox" id="sfUrlDetection" /><span>Detectar URLs de userscript (.user.js/.ts/.css/.scss) y abrir la página de instalación</span></label>
-            <label class="sf-check"><input type="checkbox" id="sfCheckOnStart" /><span>Buscar actualizaciones al iniciar el navegador</span></label>
-            <label class="sf-field"><span>Intervalo de actualización (horas)</span><input type="number" id="sfInterval" min="1" max="168" /></label>
             <label class="sf-field"><span>Al eliminar un script</span>
               <select id="sfTrashMode">
                 <option value="trash">Papelera (se puede restaurar)</option>
@@ -249,10 +251,20 @@
         </div>
 
         <div class="tm-card">
-          <h3>Editor y apariencia</h3>
+          <h3>Actualización de Userscript</h3>
+          <div class="settings-form">
+            <label class="sf-check"><input type="checkbox" id="sfCheckOnStart" /><span>Buscar actualizaciones al iniciar el navegador</span></label>
+            <label class="sf-field"><span>Intervalo de comprobación (horas)</span><input type="number" id="sfInterval" min="1" max="168" /></label>
+            <div class="sf-actions"><button id="saveUpdateBtn" class="btn" type="button">Guardar ajustes</button></div>
+          </div>
+        </div>
+
+        <div class="tm-card">
+          <h3>Apariencia y editor</h3>
           <div class="settings-form">
             <label class="sf-field"><span>Tema</span>
               <select id="prefTheme">
+                <option value="auto">Automático (sistema)</option>
                 <option value="light">Claro (clásico)</option>
                 <option value="dark">Oscuro</option>
               </select>
@@ -423,6 +435,28 @@
             <code>@include</code>/<code>@exclude</code> con regex, <code>@run-at document-body</code> y <code>context-menu</code>, editor de almacenamiento GM y mensajería entre userscripts.
             Pendiente del roadmap: i18n completa, editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox. Detalle en <code>docs/TAMPERMONKEY_PARITY.md</code>.
           </p>
+        </div>
+
+        <div class="about-card">
+          <h3>Atajos de teclado</h3>
+          <ul class="about-list about-shortcuts">
+            <li><strong>Ctrl+S</strong> — Guardar el script en el editor</li>
+            <li><strong>Ctrl+F</strong> — Buscar en el editor (CodeMirror)</li>
+            <li><strong>Ctrl+Espacio</strong> — Autocompletado de directivas <code>@</code> y APIs GM</li>
+            <li><strong>Ctrl+Z / Ctrl+Y</strong> — Deshacer / rehacer en el editor</li>
+            <li><strong>Enter</strong> — Abrir el script seleccionado en la lista</li>
+          </ul>
+        </div>
+
+        <div class="about-card">
+          <h3>Ayuda y funcionamiento</h3>
+          <ul class="about-list">
+            <li><strong>Instalar</strong>: pestaña <em>Userscripts instalados</em> → botón <strong>+</strong> de la barra de pestañas, o <em>Utilidades → Instalar</em> (archivo o URL).</li>
+            <li><strong>Ejecutar</strong>: los scripts habilitados se registran con <code>chrome.userScripts</code> y se ejecutan solos en las páginas que coinciden con sus <code>@match</code>/<code>@include</code>.</li>
+            <li><strong>Ejecución manual</strong>: los scripts con <code>@run-at context-menu</code> se lanzan desde el popup (<em>Ejecutar en esta página</em>) o desde el menú contextual de Bloodmonkey.</li>
+            <li><strong>Permiso</strong>: si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en <code>brave://extensions</code>.</li>
+            <li><strong>MCP y WebDAV</strong>: integración con asistentes de IA y sincronización de respaldos en <em>Ajustes</em>.</li>
+          </ul>
         </div>
       </section>
     </main>

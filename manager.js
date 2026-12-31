@@ -143,6 +143,7 @@ body {
   const sfInterval = $('sfInterval');
   const sfTrashMode = $('sfTrashMode');
   const saveSettingsBtn = $('saveSettingsBtn');
+  const saveUpdateBtn = $('saveUpdateBtn');
   const prefTheme = $('prefTheme');
   const prefFontSize = $('prefFontSize');
   const prefTabSize = $('prefTabSize');
@@ -220,7 +221,8 @@ body {
     autocomplete: true
   };
   try {
-    prefs.theme = localStorage.getItem('sd-theme') === 'dark' ? 'dark' : 'light';
+    const storedTheme = localStorage.getItem('sd-theme');
+    prefs.theme = storedTheme === 'dark' || storedTheme === 'auto' || storedTheme === 'light' ? storedTheme : 'light';
     prefs.fontSize = localStorage.getItem('sd-font') || '13';
     prefs.tabSize = localStorage.getItem('sd-tab') || '2';
     prefs.wrap = localStorage.getItem('sd-wrap') === '1';
@@ -316,9 +318,21 @@ body {
   // ---------------------------------------------------------------------------
   // Tema y preferencias del editor
   // ---------------------------------------------------------------------------
+  function effectiveTheme() {
+    if (prefs.theme === 'auto') {
+      try {
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      } catch (_) {
+        return 'light';
+      }
+    }
+    return prefs.theme === 'dark' ? 'dark' : 'light';
+  }
+
   function applyTheme(theme) {
-    prefs.theme = theme === 'light' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = prefs.theme;
+    prefs.theme = theme === 'dark' || theme === 'auto' ? theme : 'light';
+    const eff = effectiveTheme();
+    document.documentElement.dataset.theme = eff;
     try {
       localStorage.setItem('sd-theme', prefs.theme);
     } catch (_) {
@@ -326,7 +340,7 @@ body {
     }
     if (prefTheme) prefTheme.value = prefs.theme;
     if (cm) {
-      cm.setOption('theme', prefs.theme === 'light' ? 'default' : 'material-darker');
+      cm.setOption('theme', eff === 'light' ? 'default' : 'material-darker');
       cm.refresh();
     }
   }
@@ -729,6 +743,14 @@ body {
     }
   }
 
+  function fmtSize(n) {
+    const v = Number(n) || 0;
+    if (!v) return '—';
+    if (v < 1024) return v + ' B';
+    if (v < 1024 * 1024) return (v / 1024).toFixed(1) + ' KB';
+    return (v / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
   function defaultTemplate() {
     return settings.newScriptTemplate && String(settings.newScriptTemplate).trim() ? String(settings.newScriptTemplate) : JS_TEMPLATE;
   }
@@ -1089,10 +1111,7 @@ body {
       const name = document.createElement('span');
       name.className = 'script-item-name';
       name.textContent = s.name;
-      const ver = document.createElement('span');
-      ver.className = 'ver';
-      ver.textContent = 'v' + (s.version || '0.0.0');
-      top.append(name, ver);
+      top.append(name);
       if (updIds.has(s.id)) top.append(Object.assign(document.createElement('span'), { className: 'chip ok', textContent: 'actualización v' + updIds.get(s.id).version }));
       if (s.localModified) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: 'modificado local', title: 'Editado tras instalarlo desde URL' }));
       if (s.antifeatures && s.antifeatures.length) top.append(Object.assign(document.createElement('span'), { className: 'chip warn', textContent: '@antifeature' }));
@@ -1150,6 +1169,48 @@ body {
         sitesCell = document.createElement('div');
         sitesCell.className = 'script-sites';
       }
+      // Columnas «Versión», «Tamaño», «Funciones» y «Página de inicio» como en Tampermonkey
+      const verCell = document.createElement('span');
+      verCell.className = 'ver script-ver';
+      verCell.textContent = 'v' + (s.version || '0.0.0');
+
+      const sizeCell = document.createElement('span');
+      sizeCell.className = 'script-size';
+      sizeCell.textContent = fmtSize(s.size);
+      sizeCell.title = (Number(s.size) || 0) + ' bytes de código';
+
+      const funcCell = document.createElement('div');
+      funcCell.className = 'script-func';
+      const addFeat = (label, cls, title) => {
+        const f = document.createElement('span');
+        f.className = 'feat' + (cls ? ' ' + cls : '');
+        f.textContent = label;
+        f.title = title;
+        funcCell.append(f);
+      };
+      const gmNames = (s.grants || []).filter((g) => g && String(g).toLowerCase() !== 'none');
+      if (gmNames.length) addFeat('GM', 'feat-gm', gmNames.length + ' APIs GM: ' + gmNames.join(', '));
+      if (s.connects && s.connects.length) addFeat('NET', 'feat-net', '@connect: ' + s.connects.join(', '));
+      if (s.update || s.download) addFeat('↻', 'feat-upd', 'Actualizaciones automáticas (@updateURL/@downloadURL)');
+      if (s.requires && s.requires.length) addFeat('REQ', '', '@require ×' + s.requires.length);
+      if (s.regexIncludes && s.regexIncludes.length) addFeat('.*', '', '@include con regex: ' + s.regexIncludes.join(' · '));
+
+      const homeCell = document.createElement('div');
+      homeCell.className = 'script-home';
+      const homeUrl = String(s.homepage || s.website || '').trim();
+      if (/^https?:\/\//i.test(homeUrl)) {
+        const a = document.createElement('a');
+        a.className = 'home-link';
+        a.href = homeUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.title = 'Página de inicio: ' + homeUrl;
+        a.setAttribute('aria-label', 'Abrir página de inicio de ' + s.name);
+        a.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>';
+        a.addEventListener('click', (ev) => ev.stopPropagation());
+        homeCell.append(a);
+      }
+
       // Columna «Última actualización»
       const updatedCell = document.createElement('div');
       updatedCell.className = 'script-item-updated';
@@ -1166,7 +1227,7 @@ body {
         actions.append(actionBtn('Eliminar', '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', 'danger', () => deleteScriptById(s.id)));
       }
 
-      li.append(sel, numEl, label, iconFor(s), main, sitesCell, updatedCell, actions);
+      li.append(sel, numEl, label, iconFor(s), main, verCell, sizeCell, sitesCell, funcCell, homeCell, updatedCell, actions);
       li.addEventListener('click', () => selectScript(s.id));
       li.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
@@ -1216,7 +1277,7 @@ body {
     cm = CodeMirror(editorHostEl, {
       value: '',
       mode: 'javascript',
-      theme: prefs.theme === 'light' ? 'default' : 'material-darker',
+      theme: effectiveTheme() === 'light' ? 'default' : 'material-darker',
       lineNumbers: true,
       lineWrapping: !!prefs.wrap,
       indentUnit: parseInt(prefs.tabSize, 10) || 2,
@@ -2137,7 +2198,7 @@ body {
   // ---------------------------------------------------------------------------
   for (const b of navBtns) b.addEventListener('click', () => showView(b.dataset.view));
 
-  themeToggleBtn.addEventListener('click', () => applyTheme(prefs.theme === 'light' ? 'dark' : 'light'));
+  themeToggleBtn.addEventListener('click', () => applyTheme(effectiveTheme() === 'light' ? 'dark' : 'light'));
 
   reloadExtBtn.addEventListener('click', () => {
     if (window.confirm('Se recargará Bloodmonkey para aplicar los cambios. ¿Continuar?')) chrome.runtime.reload();
@@ -2372,6 +2433,7 @@ body {
   });
 
   saveSettingsBtn.addEventListener('click', saveGlobalSettings);
+  if (saveUpdateBtn) saveUpdateBtn.addEventListener('click', saveGlobalSettings);
 
   tagsSaveBtn.addEventListener('click', async () => {
     if (!draft || !draft.id) return;
@@ -2494,6 +2556,15 @@ body {
   // ---------------------------------------------------------------------------
   (async () => {
     applyTheme(prefs.theme);
+  try {
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (prefs.theme === 'auto') applyTheme('auto');
+      });
+    }
+  } catch (_) {
+    /* noop */
+  }
     applyEditorPrefs();
     initCodeMirror();
     applyEditorPrefs();

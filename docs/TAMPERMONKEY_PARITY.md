@@ -422,3 +422,12 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **Lista**: columnas `#` (número de fila) y casilla de selección por fila + seleccionar todo; cabeceras ordenables con flechas ▴/▾ (Nombre, Sitios, Última actualización) y orden por nº de sitios; botón embudo que enfoca el buscador; barra inferior «Aplicar esto a todos los scripts seleccionados» con acciones masivas reales (Habilitar, Deshabilitar, Exportar JSON, Eliminar respetando papelera/política) y contador de seleccionados; filas seleccionadas en amarillo.
 - **Editor**: barra de menú tipo `.editormenu` de TM (`#d3d3d3` claro, `#a9a9a9` oscuro) con Guardar, Deshacer, Rehacer, Buscar, Reemplazar (diálogo de CodeMirror) e indicador de modo.
 - Pruebas: `validate.mjs` 345; `chk_v212` 22/22; regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8 y 2.9 en verde.
+
+
+## Actualización 2.13.0 — todas las vistas de Tampermonkey
+
+- **Lista**: columnas Versión, Tamaño (bytes del código en `summarize().size`), Funciones (insignias GM/NET/↻/REQ/.* con tooltips) y Página de inicio (globo-enlace) añadidas a la tabla; grid de 12 columnas con ocultación adaptativa; versión fuera de la celda de nombre.
+- **Ajustes**: reorganizados en General, Actualización de Userscript (botón Guardar propio), Apariencia y editor, Integración MCP y Sincronización WebDAV.
+- **Tema Automático**: `effectiveTheme()` + `prefs.theme = 'auto'` con `matchMedia('(prefers-color-scheme: dark)')` y listener de cambios; el botón de tema sale de auto y fija claro/oscuro.
+- **Ayuda**: pestaña renombrada y ampliada con Acerca de + Atajos de teclado + Ayuda y funcionamiento.
+- Pruebas: `validate.mjs` 348; `chk_v213` 14/14, `chk_v212` 22/22 y regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8 y 2.9 en verde.

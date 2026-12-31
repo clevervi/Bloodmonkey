@@ -692,7 +692,7 @@ html[data-theme='dark'] .managed-banner > h3 {
 
 .tm-list-head {
   display: grid;
-  grid-template-columns: 30px 30px 64px 40px minmax(0, 1fr) 140px 128px 92px;
+  grid-template-columns: 28px 26px 64px 38px minmax(0, 1fr) 54px 64px 140px 104px 78px 124px 92px;
   align-items: center;
   gap: 0;
   padding: 11px 20px 10px;
@@ -727,7 +727,7 @@ html[data-theme='dark'] .managed-banner > h3 {
 
 .script-item {
   display: grid;
-  grid-template-columns: 30px 30px 64px 40px minmax(0, 1fr) 140px 128px 92px;
+  grid-template-columns: 28px 26px 64px 38px minmax(0, 1fr) 54px 64px 140px 104px 78px 124px 92px;
   align-items: center;
   gap: 0;
   padding: 9px 20px;
@@ -1945,6 +1945,163 @@ html[data-theme='dark'] .editor-menubar {
   white-space: nowrap;
 }
 
+/* columnas extra de la tabla (Versión, Tamaño, Funciones, Página de inicio) */
+.th-ver,
+.th-size,
+.th-func {
+  text-align: center;
+}
+
+.th-home {
+  white-space: normal !important;
+  line-height: 1.15;
+}
+
+.script-ver {
+  font-size: 12.5px;
+  color: var(--text);
+  text-align: center;
+}
+
+.script-size {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.script-func {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-wrap: wrap;
+  min-height: 16px;
+}
+
+.feat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  border: 1px solid var(--chip-border);
+  border-radius: 2px;
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  white-space: nowrap;
+}
+
+.feat-gm {
+  color: #1b6b32;
+  border-color: #a9d6b6;
+  background: #e8f5ec;
+}
+
+.feat-net {
+  color: #145c75;
+  border-color: #a9d6e2;
+  background: #e7f5f9;
+}
+
+.feat-upd {
+  color: #7a4a00;
+  border-color: #dfbe7e;
+  background: #fbf3df;
+}
+
+html[data-theme='dark'] .feat-gm {
+  color: #8fe0ab;
+  border-color: #3f6e4d;
+  background: #263a2c;
+}
+
+html[data-theme='dark'] .feat-net {
+  color: #8fd8e8;
+  border-color: #3d6672;
+  background: #26363c;
+}
+
+html[data-theme='dark'] .feat-upd {
+  color: #f0c878;
+  border-color: #6e5a30;
+  background: #3a3122;
+}
+
+.script-home {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.home-link:hover {
+  color: var(--name);
+  background: var(--panel-3);
+}
+
+.about-card h3 {
+  margin: 0 0 8px;
+  font-size: 16.3px;
+  font-weight: 700;
+  color: var(--title);
+}
+
+.about-shortcuts li strong {
+  display: inline-block;
+  min-width: 110px;
+}
+
+@media (max-width: 1320px) {
+  .tm-list-head,
+  .script-item {
+    grid-template-columns: 28px 26px 64px 38px minmax(0, 1fr) 54px 64px 140px 124px 92px;
+  }
+
+  .script-func,
+  .tm-list-head .th-func,
+  .script-home,
+  .tm-list-head .th-home {
+    display: none;
+  }
+}
+
+@media (max-width: 1120px) {
+  .tm-list-head,
+  .script-item {
+    grid-template-columns: 28px 26px 60px 38px minmax(0, 1fr) 54px 130px 124px 92px;
+  }
+
+  .script-size,
+  .tm-list-head .th-size {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .tm-list-head,
+  .script-item {
+    grid-template-columns: 28px 26px 58px 38px minmax(0, 1fr) 52px 124px 92px;
+  }
+
+  .script-sites,
+  .tm-list-head .th-sites {
+    display: none;
+  }
+}
+
 @media (max-width: 1080px) {
   .tm-card {
     padding-left: 20px;
@@ -1955,26 +2112,16 @@ html[data-theme='dark'] .editor-menubar {
     width: auto;
     margin-bottom: 8px;
   }
-
-  .tm-list-head,
-  .script-item {
-    grid-template-columns: 30px 28px 58px 40px minmax(0, 1fr) 130px 92px;
-  }
-
-  .script-item-updated,
-  .tm-list-head .th-updated {
-    display: none;
-  }
 }
 
 @media (max-width: 780px) {
   .tm-list-head,
   .script-item {
-    grid-template-columns: 30px 24px 54px 36px minmax(0, 1fr) 88px;
+    grid-template-columns: 26px 22px 52px 34px minmax(0, 1fr) 46px 84px;
   }
 
-  .script-sites,
-  .tm-list-head .th-sites {
+  .script-item-updated,
+  .tm-list-head .th-updated {
     display: none;
   }
 

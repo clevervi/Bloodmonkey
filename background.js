@@ -932,6 +932,7 @@ function summarize(s) {
     installedAt: s.installedAt || 0,
     updatedAt: s.updatedAt || 0,
     warnings: s.warnings || [],
+    size: String(s.source || '').length,
     managed: !!s.managed,
     managedKey: s.managedKey || ''
   };
