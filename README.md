@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Bloodmonkey 2.15
+# Bloodmonkey 2.16
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,14 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.16: Seguridad (lista negra), Etiquetas del sistema, pausa global y menú desplegable del editor
+
+- **Configuración → Seguridad**: **lista negra de dominios** del usuario (uno por línea o separados por comas; admite `*.dominio`). Ningún userscript se registra ni se ejecuta en esos dominios (en scripts mixtos solo se registran los dominios permitidos); se combina con `blockedHosts` de la política gestionada y afecta al registro, al badge y a la puerta de `@include` regex. Guardar re-sincroniza al momento.
+- **Configuración → Etiquetas**: **etiquetas del sistema** con chips de colores (como TM), añadir con Enter/botón, quitar con `×` y guardar; se usan como sugerencias (`datalist`) en las etiquetas de cada script.
+- **Pausa global «Habilitado»** (como el toggle del popup de TM): fila **Habilitado ✓** en el popup que activa/pausa *todos* los usuarioscripts (ajuste `globalEnabled`); al pausar se dan de baja todos los registros de `chrome.userScripts` y el Studio muestra la barra **«Userscripts en pausa»** con botón **Reanudar scripts**.
+- **Editor con barra de menú desplegable** como Tampermonkey: **Archivo** (Guardar Ctrl+S, Descartar cambios, Eliminar, Cerrar), **Editar** (Deshacer, Rehacer, Cortar, Copiar, Pegar, Seleccionar todo, Alternar comentario), **Búsqueda** (Buscar, Buscar siguiente/anterior, Reemplazar…) y **Líneas** (sangría, mover línea arriba/abajo, eliminar línea, unir líneas, auto-indentar), con submenús, atajos visibles y comportamiento de barra de menús (pasar el ratón con uno abierto cambia de menú); el indicador muestra **lenguaje + Lín/Col** en vivo.
+- Pruebas: `validate.mjs` **361**; nueva UI 2.16 **20/20**; regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14) y UI 2.15 (21) en verde.
 
 ## Bloodmonkey 2.15: más UI/UX de Tampermonkey (orden por más columnas, modo de configuración, menú del popup y orejas de pestaña)
 

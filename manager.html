@@ -66,6 +66,14 @@
       </div>
     </div>
 
+    <div id="pausedBar" class="banner paused-bar" hidden>
+      <strong>Userscripts en pausa.</strong>
+      <span>El interruptor «Habilitado» del popup está desactivado: ningún usuarioscript se ejecuta en las páginas.</span>
+      <div class="banner-actions">
+        <button id="resumeScriptsBtn" class="btn" type="button">Reanudar scripts</button>
+      </div>
+    </div>
+
     <div id="connectPrompts" class="connect-prompts" hidden></div>
     <div id="updatesBar" class="updates-bar" hidden></div>
 
@@ -153,11 +161,48 @@
 
           <div id="dtabEditor" class="dtab">
             <div class="editor-menubar" role="menubar" aria-label="Menú del editor">
-              <button type="button" class="em-item" id="emSave" title="Guardar (Ctrl+S)">Guardar</button>
-              <button type="button" class="em-item" id="emUndo" title="Deshacer (Ctrl+Z)">Deshacer</button>
-              <button type="button" class="em-item" id="emRedo" title="Rehacer (Ctrl+Y)">Rehacer</button>
-              <button type="button" class="em-item" id="emFind" title="Buscar (Ctrl+F)">Buscar</button>
-              <button type="button" class="em-item" id="emReplace" title="Buscar y reemplazar (Ctrl+Shift+F)">Reemplazar</button>
+              <div class="em-menu" data-menu="file">
+                <button type="button" class="em-item em-top" id="emFile" aria-haspopup="true" aria-expanded="false">Archivo</button>
+                <div class="em-drop" role="menu">
+                  <button type="button" class="em-entry" id="emSave" data-cmd="save"><span>Guardar</span><span class="em-kbd">Ctrl+S</span></button>
+                  <button type="button" class="em-entry" data-cmd="revert"><span>Descartar cambios</span></button>
+                  <button type="button" class="em-entry" data-cmd="delete"><span>Eliminar</span></button>
+                  <button type="button" class="em-entry" data-cmd="close"><span>Cerrar</span><span class="em-kbd">Ctrl+Q</span></button>
+                </div>
+              </div>
+              <div class="em-menu" data-menu="edit">
+                <button type="button" class="em-item em-top" id="emEdit" aria-haspopup="true" aria-expanded="false">Editar</button>
+                <div class="em-drop" role="menu">
+                  <button type="button" class="em-entry" id="emUndo" data-cmd="undo"><span>Deshacer</span><span class="em-kbd">Ctrl+Z</span></button>
+                  <button type="button" class="em-entry" id="emRedo" data-cmd="redo"><span>Rehacer</span><span class="em-kbd">Ctrl+Y</span></button>
+                  <button type="button" class="em-entry" data-cmd="cut"><span>Cortar</span><span class="em-kbd">Ctrl+X</span></button>
+                  <button type="button" class="em-entry" data-cmd="copy"><span>Copiar</span><span class="em-kbd">Ctrl+C</span></button>
+                  <button type="button" class="em-entry" data-cmd="paste"><span>Pegar</span><span class="em-kbd">Ctrl+V</span></button>
+                  <button type="button" class="em-entry" data-cmd="selectAll"><span>Seleccionar todo</span><span class="em-kbd">Ctrl+A</span></button>
+                  <button type="button" class="em-entry" data-cmd="toggleComment"><span>Alternar comentario</span><span class="em-kbd">Ctrl+/</span></button>
+                </div>
+              </div>
+              <div class="em-menu" data-menu="search">
+                <button type="button" class="em-item em-top" id="emSearch" aria-haspopup="true" aria-expanded="false">Búsqueda</button>
+                <div class="em-drop" role="menu">
+                  <button type="button" class="em-entry" id="emFind" data-cmd="find"><span>Buscar</span><span class="em-kbd">Ctrl+F</span></button>
+                  <button type="button" class="em-entry" data-cmd="findNext"><span>Buscar siguiente</span><span class="em-kbd">Ctrl+G</span></button>
+                  <button type="button" class="em-entry" data-cmd="findPrev"><span>Buscar anterior</span><span class="em-kbd">Mayús+Ctrl+G</span></button>
+                  <button type="button" class="em-entry" id="emReplace" data-cmd="replace"><span>Reemplazar…</span><span class="em-kbd">Mayús+Ctrl+F</span></button>
+                </div>
+              </div>
+              <div class="em-menu" data-menu="lines">
+                <button type="button" class="em-item em-top" id="emLines" aria-haspopup="true" aria-expanded="false">Líneas</button>
+                <div class="em-drop" role="menu">
+                  <button type="button" class="em-entry" data-cmd="indentMore"><span>Aumentar sangría</span><span class="em-kbd">Ctrl+]</span></button>
+                  <button type="button" class="em-entry" data-cmd="indentLess"><span>Reducir sangría</span><span class="em-kbd">Ctrl+[</span></button>
+                  <button type="button" class="em-entry" data-cmd="moveLinesUp"><span>Mover línea arriba</span><span class="em-kbd">Alt+↑</span></button>
+                  <button type="button" class="em-entry" data-cmd="moveLinesDown"><span>Mover línea abajo</span><span class="em-kbd">Alt+↓</span></button>
+                  <button type="button" class="em-entry" data-cmd="deleteLine"><span>Eliminar línea</span><span class="em-kbd">Ctrl+D</span></button>
+                  <button type="button" class="em-entry" data-cmd="joinLines"><span>Unir líneas</span><span class="em-kbd">Ctrl+J</span></button>
+                  <button type="button" class="em-entry" data-cmd="indentAuto"><span>Auto-indentar</span></button>
+                </div>
+              </div>
               <span class="em-spacer"></span>
               <span class="em-info" id="emInfo">CodeMirror</span>
             </div>
@@ -220,7 +265,8 @@
               <div class="settings-form">
                 <label class="sf-field">
                   <span>Etiquetas (separadas por comas)</span>
-                  <input type="text" id="tagsInput" placeholder="productividad, twitch, descargas" spellcheck="false" />
+                  <input type="text" id="tagsInput" list="tagsDatalist" placeholder="productividad, twitch, descargas" spellcheck="false" />
+                  <datalist id="tagsDatalist"></datalist>
                 </label>
                 <div class="sf-actions">
                   <button id="tagsSaveBtn" class="btn btn-sm" type="button">Guardar etiquetas</button>
@@ -265,6 +311,29 @@
             <label class="sf-check"><input type="checkbox" id="sfCheckOnStart" /><span>Buscar actualizaciones al iniciar el navegador</span></label>
             <label class="sf-field"><span>Intervalo de comprobación (horas)</span><input type="number" id="sfInterval" min="1" max="168" /></label>
             <div class="sf-actions"><button id="saveUpdateBtn" class="btn" type="button">Guardar ajustes</button></div>
+          </div>
+        </div>
+
+        <div class="tm-card">
+          <h3>Seguridad</h3>
+          <div class="settings-form">
+            <label class="sf-field sf-field-wide">
+              <span>Lista negra de dominios (uno por línea o separados por comas; ningún userscript se ejecuta en ellos)</span>
+              <textarea id="sfBlacklist" class="template-area blacklist-area" spellcheck="false" placeholder="banco.ejemplo.com&#10;*.intranet.local"></textarea>
+            </label>
+            <div class="sf-actions"><button id="saveSecurityBtn" class="btn" type="button">Guardar ajustes</button></div>
+          </div>
+        </div>
+
+        <div class="tm-card">
+          <h3>Etiquetas</h3>
+          <div class="settings-form">
+            <div class="sf-field">
+              <span>Etiquetas del sistema</span>
+              <div id="systemTagsBox" class="system-tags"></div>
+            </div>
+            <label class="sf-field"><span>Nueva etiqueta</span><input type="text" id="newSystemTag" placeholder="p. ej. descargas" spellcheck="false" /></label>
+            <div class="sf-actions"><button id="addSystemTag" class="btn" type="button">Añadir</button><button id="saveTagsSettingsBtn" class="btn" type="button">Guardar ajustes</button></div>
           </div>
         </div>
 

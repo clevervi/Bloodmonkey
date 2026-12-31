@@ -31,7 +31,10 @@ const DEFAULT_SETTINGS = {
   webdavUrl: '',
   webdavUser: '',
   webdavPass: '',
-  newScriptTemplate: ''
+  newScriptTemplate: '',
+  blacklist: '',
+  globalEnabled: true,
+  systemTags: ['productividad', 'noticias', 'juegos', 'redes sociales', 'utilidades']
 };
 const UPDATE_ALARM = 'sd-update-check';
 
@@ -341,12 +344,37 @@ async function setConnectPrompts(prompts) {
   await chrome.storage.local.set({ [STORE_CONNECT_PROMPTS]: prompts });
 }
 
+let userBlacklist = []; // dominios vetados por el usuario (Ajustes → Seguridad)
+
+function parseBlacklistHosts(text) {
+  const list = String(text || '')
+    .split(/[\s,;]+/)
+    .map((h) =>
+      h
+        .trim()
+        .toLowerCase()
+        .replace(/^[a-z*]+:\/\//, '')
+        .replace(/\/.*$/, '')
+        .replace(/^[^@]*@/, '')
+        .replace(/:\d+$/, '')
+        .replace(/^\*\./, '')
+        .replace(/^\.+|\.+$/g, '')
+    )
+    .filter(Boolean);
+  return uniqueStrings(list);
+}
+
+function applySettingsCache(st) {
+  userBlacklist = parseBlacklistHosts(st && st.blacklist);
+  return st;
+}
+
 async function getSettings() {
   try {
     const data = await chrome.storage.local.get(STORE_SETTINGS);
-    return Object.assign({}, DEFAULT_SETTINGS, data && data[STORE_SETTINGS] && typeof data[STORE_SETTINGS] === 'object' ? data[STORE_SETTINGS] : {});
+    return applySettingsCache(Object.assign({}, DEFAULT_SETTINGS, data && data[STORE_SETTINGS] && typeof data[STORE_SETTINGS] === 'object' ? data[STORE_SETTINGS] : {}));
   } catch (_) {
-    return Object.assign({}, DEFAULT_SETTINGS);
+    return applySettingsCache(Object.assign({}, DEFAULT_SETTINGS));
   }
 }
 
@@ -355,6 +383,7 @@ async function saveSettings(patch) {
   const next = Object.assign({}, cur, patch || {});
   next.updateIntervalHours = Math.min(168, Math.max(1, Number(next.updateIntervalHours) || 12));
   next.trashMode = next.trashMode === 'permanent' ? 'permanent' : 'trash';
+  applySettingsCache(next);
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
   setupUpdateAlarm(next).catch(() => {});
   return next;
@@ -439,13 +468,16 @@ function managedPatternHost(pattern) {
 
 function isHostBlocked(host) {
   const h = String(host || '').toLowerCase();
-  if (!h || !managedPolicy.blockedHosts || !managedPolicy.blockedHosts.length) return false;
-  return managedPolicy.blockedHosts.some((b) => h === b || h.endsWith('.' + b));
+  if (!h) return false;
+  const all = [].concat((managedPolicy && managedPolicy.blockedHosts) || [], userBlacklist || []);
+  if (!all.length) return false;
+  return all.some((b) => h === b || h.endsWith('.' + b));
 }
 
 function filterMatchesByPolicy(matches) {
   const list = Array.isArray(matches) ? matches : [];
-  if (!managedPolicy.active || !managedPolicy.blockedHosts.length) return list;
+  const hasManaged = managedPolicy.active && managedPolicy.blockedHosts && managedPolicy.blockedHosts.length > 0;
+  if (!hasManaged && !(userBlacklist && userBlacklist.length)) return list;
   return list.filter((p) => {
     const h = managedPatternHost(p);
     return !h || !isHostBlocked(h);
@@ -945,7 +977,8 @@ async function updateBadge(tabId, url) {
   try {
     const scripts = Object.values(await getScriptsMap());
     let count = 0;
-    const blockedHost = isHostBlocked(hostOf(url));
+    const stBadge = await getSettings();
+    const blockedHost = isHostBlocked(hostOf(url)) || stBadge.globalEnabled === false;
     if (!blockedHost) {
       for (const s of scripts) {
         if (s.enabled && effectiveRunAt(s) !== 'context-menu' && scriptMatchesUrl(s, url)) count++;
@@ -1049,7 +1082,7 @@ function buildRegexGate(s, body) {
     const re = patternToRegex(p);
     if (re) own.push(re.source);
   }
-  const blocked = (managedPolicy && managedPolicy.blockedHosts) || [];
+  const blocked = uniqueStrings([].concat((managedPolicy && managedPolicy.blockedHosts) || [], userBlacklist || []));
   const g = JSON.stringify({ own, inc, exc, blocked });
   return (
     '(function(){var __g=' + g + ';var __u=String(location.href);var __h=String(location.hostname||"").toLowerCase();' +
@@ -1119,8 +1152,9 @@ async function doSyncAll() {
     /* noop */
   }
   const scripts = await getScriptsMap();
+  const settingsSync = await getSettings();
   const all = Object.values(scripts);
-  const enabled = all.filter((s) => s.enabled);
+  const enabled = settingsSync.globalEnabled === false ? [] : all.filter((s) => s.enabled);
   const runtime = { apiAvailable: false, errors: {}, at: Date.now() };
   const us = userScriptsApi();
   runtime.apiAvailable = !!us;
@@ -2849,7 +2883,16 @@ const HANDLERS = {
     if (managedPolicy.active) {
       for (const k of Object.keys(managedPolicy.settings)) delete patch[k];
     }
+    const before = await getSettings();
     const settings = await saveSettings(patch);
+    if ('blacklist' in patch || 'globalEnabled' in patch || (before.globalEnabled === false) !== (settings.globalEnabled === false)) {
+      try {
+        await syncAll();
+        await updateBadgeForActiveTab();
+      } catch (_) {
+        /* noop */
+      }
+    }
     return { ok: true, settings };
   },
 

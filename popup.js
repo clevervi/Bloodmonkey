@@ -22,6 +22,7 @@
   let currentUrl = '';
   let currentTabId = null;
   let apiAvailable = true;
+  let globalEnabled = true;
 
   function patternToRegex(pattern) {
     if (pattern === '<all_urls>') return /^(https?|file|ftp):\/\//i;
@@ -103,6 +104,17 @@
     apiBannerEl.hidden = !!apiAvailable;
   }
 
+  function renderGlobalEnabled() {
+    const btn = document.getElementById('pmEnabled');
+    const label = document.getElementById('pmEnabledLabel');
+    const stateEl = document.getElementById('pmEnabledState');
+    if (!btn) return;
+    btn.classList.toggle('is-off', !globalEnabled);
+    btn.setAttribute('aria-pressed', globalEnabled ? 'true' : 'false');
+    if (label) label.textContent = globalEnabled ? 'Habilitado' : 'Deshabilitado (scripts en pausa)';
+    if (stateEl) stateEl.textContent = globalEnabled ? '✓' : '✕';
+  }
+
   function renderPrompts() {
     promptsEl.textContent = '';
     if (!prompts.length) {
@@ -157,6 +169,8 @@
       prompts = Array.isArray(state.prompts) ? state.prompts : [];
       menus = Array.isArray(state.menus) ? state.menus : [];
       apiAvailable = state.apiAvailable !== false;
+      globalEnabled = !(state.settings && state.settings.globalEnabled === false);
+      renderGlobalEnabled();
       const runtimeErrors = (state.runtime && state.runtime.errors) || {};
       for (const s of scripts) {
         if (runtimeErrors[s.id]) s.warnings = (s.warnings || []).concat(['Error al registrar: ' + runtimeErrors[s.id]]);
@@ -513,6 +527,29 @@
   }
 
   openManagerBtn.addEventListener('click', openManager);
+
+  const pmEnabled = document.getElementById('pmEnabled');
+  if (pmEnabled) {
+    pmEnabled.addEventListener('click', async () => {
+      const want = !globalEnabled;
+      pmEnabled.disabled = true;
+      let res = null;
+      try {
+        res = await chrome.runtime.sendMessage({ type: 'SD_SAVE_SETTINGS', settings: { globalEnabled: want } });
+      } catch (e) {
+        res = { ok: false, error: String((e && e.message) || e) };
+      }
+      pmEnabled.disabled = false;
+      if (res && res.ok) {
+        globalEnabled = want;
+        renderGlobalEnabled();
+        setHint(want ? 'Userscripts activados' : 'Userscripts en pausa');
+        if (want) markReloadNeeded();
+      } else {
+        setHint('No se pudo cambiar: ' + ((res && res.error) || 'error'));
+      }
+    });
+  }
 
   // Menú rápido del popup (estilo Tampermonkey)
   const pmUpdates = document.getElementById('pmUpdates');

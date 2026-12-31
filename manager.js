@@ -81,6 +81,8 @@ body {
   const navBtns = Array.from(document.querySelectorAll('.tm-tab'));
   const viewEls = { installed: $('viewInstalled'), settings: $('viewSettings'), utilities: $('viewUtilities'), about: $('viewAbout') };
   const apiBannerEl = $('apiBanner');
+  const pausedBarEl = $('pausedBar');
+  const resumeScriptsBtn = $('resumeScriptsBtn');
   const openExtensionsBtn = $('openExtensions');
   const copyInstructionsBtn = $('copyInstructions');
   const retryApiBtn = $('retryApi');
@@ -153,6 +155,13 @@ body {
   const prefWrap = $('prefWrap');
   const prefAutocomplete = $('prefAutocomplete');
   const prefConfigMode = $('prefConfigMode');
+  const sfBlacklist = $('sfBlacklist');
+  const saveSecurityBtn = $('saveSecurityBtn');
+  const systemTagsBox = $('systemTagsBox');
+  const newSystemTag = $('newSystemTag');
+  const addSystemTag = $('addSystemTag');
+  const saveTagsSettingsBtn = $('saveTagsSettingsBtn');
+  const tagsDatalist = $('tagsDatalist');
   const mcpCodeInput = $('mcpCode');
   const mcpConnectBtn = $('mcpConnect');
   const mcpDisconnectBtn = $('mcpDisconnect');
@@ -196,6 +205,9 @@ body {
   let scripts = [];
   let sortDir = 1;
   const selectedIds = new Set();
+  let systemTagsDraft = [];
+  let systemTagsServer = [];
+  let systemTagsDirty = false;
   let prompts = [];
   let updates = [];
   let trash = [];
@@ -1368,6 +1380,12 @@ body {
         setTimeout(showHints, 30);
       }
     });
+    cm.on('cursorActivity', () => {
+      if (!emInfoEl) return;
+      const pos = cm.getCursor();
+      const langName = draft ? langText(resolvedLanguage()) : 'JavaScript';
+      emInfoEl.textContent = 'CodeMirror · ' + langName + ' · Lín ' + (pos.line + 1) + ', Col ' + (pos.ch + 1);
+    });
     cm.on('keyup', (inst, e) => {
       if (e && e.key === '@' && prefs.autocomplete) setTimeout(showHints, 20);
     });
@@ -2162,6 +2180,43 @@ body {
     }
   }
 
+  function renderSystemTags() {
+    if (tagsDatalist) {
+      tagsDatalist.textContent = '';
+      for (const tg of systemTagsDraft) {
+        const o = document.createElement('option');
+        o.value = tg;
+        tagsDatalist.append(o);
+      }
+    }
+    if (!systemTagsBox) return;
+    systemTagsBox.textContent = '';
+    if (!systemTagsDraft.length) {
+      const span = document.createElement('span');
+      span.className = 'muted small';
+      span.textContent = 'Sin etiquetas del sistema (añade alguna abajo)';
+      systemTagsBox.append(span);
+      return;
+    }
+    systemTagsDraft.forEach((tg, i) => {
+      const chip = document.createElement('span');
+      chip.className = 'sys-tag t' + (i % 7);
+      chip.append(document.createTextNode(tg));
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.title = 'Quitar etiqueta «' + tg + '»';
+      x.setAttribute('aria-label', 'Quitar etiqueta ' + tg);
+      x.textContent = '×';
+      x.addEventListener('click', () => {
+        systemTagsDraft.splice(i, 1);
+        systemTagsDirty = true;
+        renderSystemTags();
+      });
+      chip.append(x);
+      systemTagsBox.append(chip);
+    });
+  }
+
   function renderSettingsView() {
     if (!settingsForm) return;
     renderManagedBanner();
@@ -2170,6 +2225,8 @@ body {
     sfCheckOnStart.checked = settings.checkUpdatesOnStart !== false;
     sfInterval.value = String(settings.updateIntervalHours || 12);
     sfTrashMode.value = settings.trashMode === 'permanent' ? 'permanent' : 'trash';
+    if (sfBlacklist && document.activeElement !== sfBlacklist) sfBlacklist.value = settings.blacklist || '';
+    renderSystemTags();
     prefTheme.value = prefs.theme;
     prefFontSize.value = String(parseInt(prefs.fontSize, 10) || 13);
     prefTabSize.value = String(parseInt(prefs.tabSize, 10) || 2);
@@ -2192,13 +2249,16 @@ body {
     saveSettingsBtn.disabled = true;
     const res = await send({
       type: 'SD_SAVE_SETTINGS',
-      settings: {
-        autoReload: sfAutoReload.checked,
-        urlDetection: sfUrlDetection.checked,
-        checkUpdatesOnStart: sfCheckOnStart.checked,
-        updateIntervalHours: Number(sfInterval.value) || 12,
-        trashMode: sfTrashMode.value
-      }
+      settings: Object.assign(
+        {
+          autoReload: sfAutoReload.checked,
+          urlDetection: sfUrlDetection.checked,
+          checkUpdatesOnStart: sfCheckOnStart.checked,
+          updateIntervalHours: Number(sfInterval.value) || 12,
+          trashMode: sfTrashMode.value
+        },
+        sfBlacklist ? { blacklist: sfBlacklist.value } : {}
+      )
     });
     saveSettingsBtn.disabled = false;
     if (res && res.ok) {
@@ -2232,6 +2292,14 @@ body {
       : { active: false, settings: {}, forceScripts: 0, blockedHosts: [], disableScriptEditing: false, disableScriptDelete: false, errors: [] };
     apiAvailable = state.apiAvailable !== false;
     runtimeErrors = (state.runtime && state.runtime.errors) || {};
+    const serverTags = Array.isArray(settings.systemTags) ? settings.systemTags.slice() : [];
+    if (!systemTagsDirty || JSON.stringify(serverTags) !== JSON.stringify(systemTagsServer)) {
+      systemTagsDraft = serverTags.slice();
+      systemTagsDirty = false;
+    }
+    systemTagsServer = serverTags;
+    if (pausedBarEl) pausedBarEl.hidden = settings.globalEnabled !== false;
+    renderSystemTags();
     renderHeader(state);
     renderBanner();
     renderConnectPrompts();
@@ -2343,11 +2411,76 @@ body {
       cm.execCommand('find');
     }
   });
-  if (emSaveBtn) emSaveBtn.addEventListener('click', () => { if (draft && !draft.managed) saveDraft(); });
-  if (emUndoBtn) emUndoBtn.addEventListener('click', () => { if (cm) { cm.undo(); cm.focus(); } });
-  if (emRedoBtn) emRedoBtn.addEventListener('click', () => { if (cm) { cm.redo(); cm.focus(); } });
-  if (emFindBtn) emFindBtn.addEventListener('click', () => findBtn.click());
-  if (emReplaceBtn) emReplaceBtn.addEventListener('click', () => { if (cm) { cm.focus(); cm.execCommand('replace'); } });
+  // Menú desplegable del editor (Archivo / Editar / Búsqueda / Líneas) como Tampermonkey
+  const editorMenubarEl = document.querySelector('.editor-menubar');
+  function closeEditorMenus() {
+    if (!editorMenubarEl) return;
+    editorMenubarEl.querySelectorAll('.em-menu.open').forEach((m) => m.classList.remove('open'));
+    editorMenubarEl.querySelectorAll('.em-top[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  }
+  function runEditorCommand(cmd) {
+    if (!cmd) return;
+    if (cmd === 'save') {
+      if (draft && !draft.managed) saveDraft();
+      return;
+    }
+    if (cmd === 'revert') {
+      if (draft && draft.id) selectScript(draft.id);
+      else showEmptyEditor();
+      return;
+    }
+    if (cmd === 'delete') {
+      if (deleteBtn && !deleteBtn.disabled) deleteBtn.click();
+      return;
+    }
+    if (cmd === 'close') {
+      if (backToListBtn) backToListBtn.click();
+      return;
+    }
+    if (!cm) return;
+    try {
+      cm.focus();
+      cm.execCommand(cmd);
+    } catch (_) {
+      /* comando no disponible */
+    }
+  }
+  if (editorMenubarEl) {
+    editorMenubarEl.addEventListener('click', (ev) => {
+      const top = ev.target.closest('.em-top');
+      if (top) {
+        const menu = top.closest('.em-menu');
+        const wasOpen = menu && menu.classList.contains('open');
+        closeEditorMenus();
+        if (menu && !wasOpen) {
+          menu.classList.add('open');
+          top.setAttribute('aria-expanded', 'true');
+        }
+        ev.stopPropagation();
+        return;
+      }
+      const entry = ev.target.closest('.em-entry');
+      if (entry) {
+        ev.stopPropagation();
+        closeEditorMenus();
+        runEditorCommand(entry.dataset.cmd);
+      }
+    });
+    editorMenubarEl.addEventListener('mouseover', (ev) => {
+      if (!editorMenubarEl.querySelector('.em-menu.open')) return;
+      const top = ev.target.closest('.em-top');
+      if (!top) return;
+      const menu = top.closest('.em-menu');
+      if (menu && !menu.classList.contains('open')) {
+        closeEditorMenus();
+        menu.classList.add('open');
+        top.setAttribute('aria-expanded', 'true');
+      }
+    });
+    document.addEventListener('click', (ev) => {
+      if (!ev.target.closest('.editor-menubar')) closeEditorMenus();
+    });
+  }
 
   // textarea oculta sincronizada con CodeMirror (compatibilidad y accesibilidad)
   sourceEditor.addEventListener('input', () => {
@@ -2585,6 +2718,46 @@ body {
     }
   });
 
+  if (resumeScriptsBtn) {
+    resumeScriptsBtn.addEventListener('click', async () => {
+      const res = await send({ type: 'SD_SAVE_SETTINGS', settings: { globalEnabled: true } });
+      await refreshState();
+      toast(res && res.ok ? 'Scripts reanudados' : 'No se pudieron reanudar los scripts', res && res.ok ? 'ok' : 'error');
+    });
+  }
+  if (saveSecurityBtn) saveSecurityBtn.addEventListener('click', saveGlobalSettings);
+  if (addSystemTag) {
+    addSystemTag.addEventListener('click', () => {
+      const tg = String((newSystemTag && newSystemTag.value) || '').trim().replace(/^#/, '');
+      if (!tg) {
+        toast('Escribe una etiqueta', 'error');
+        if (newSystemTag) newSystemTag.focus();
+        return;
+      }
+      if (systemTagsDraft.indexOf(tg) === -1) {
+        systemTagsDraft.push(tg);
+        systemTagsDirty = true;
+      }
+      if (newSystemTag) newSystemTag.value = '';
+      renderSystemTags();
+    });
+  }
+  if (saveTagsSettingsBtn) {
+    saveTagsSettingsBtn.addEventListener('click', async () => {
+      const res = await send({ type: 'SD_SAVE_SETTINGS', settings: { systemTags: systemTagsDraft.slice() } });
+      if (res && res.ok) systemTagsDirty = false;
+      await refreshState();
+      toast(res && res.ok ? 'Etiquetas guardadas' : 'No se pudieron guardar las etiquetas', res && res.ok ? 'ok' : 'error');
+    });
+  }
+  if (newSystemTag) {
+    newSystemTag.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (addSystemTag) addSystemTag.click();
+      }
+    });
+  }
   prefTheme.addEventListener('change', () => applyTheme(prefTheme.value));
   if (prefConfigMode) {
     prefConfigMode.addEventListener('change', () => {

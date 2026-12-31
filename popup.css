@@ -669,3 +669,42 @@ body {
   font-size: 18px;
   line-height: 1;
 }
+
+/* fila «Habilitado» del popup (pausa/activa todos los scripts, como Tampermonkey) */
+.pm-global {
+  border-bottom: 1px solid var(--row-border);
+}
+
+.pm-global .pm-row {
+  height: 30px;
+  font-size: 13.5px;
+  border-bottom: none;
+}
+
+.pm-global .pm-row svg {
+  color: #2f9e44;
+}
+
+.pm-global .pm-row.is-off svg {
+  color: var(--muted);
+}
+
+.pm-global .pm-row.is-off {
+  color: var(--muted);
+}
+
+.pm-state {
+  margin-left: auto;
+  font-weight: 700;
+  color: #2f9e44;
+}
+
+.pm-global .pm-row.is-off .pm-state {
+  color: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pm-global .pm-row.is-off .pm-state {
+    color: #f08a86;
+  }
+}

@@ -448,3 +448,12 @@ Investigación con la extensión real (CRX 5.5.1 desempaquetado en `tm-shots/tm-
 - **Estado vacío**: `sidebarEmpty` con «No hay ningún script instalado» + botón «Obtener algunos scripts…» que abre Utilidades con el cuadro de URL.
 - **Popup**: menú rápido `.pm-row` (33px, iconos) con Buscar actualizaciones, Crear nuevo script, Utilidades, Panel de control y Ayuda; `openManagerPage(query)` abre `manager.html?view=…` / `?action=new` y el Studio procesa esos parámetros al arrancar.
 - Pruebas: `validate.mjs` 356; `chk_v215` 21/21; regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12 y UI 2.13 en verde.
+
+
+## Actualización 2.16.0 — Seguridad, Etiquetas del sistema, pausa global y menú desplegable del editor
+
+- **Lista negra de usuario**: `settings.blacklist` + `parseBlacklistHosts`/`userBlacklist` (cache en `getSettings`/`saveSettings`); `isHostBlocked` y `filterMatchesByPolicy` combinan lista de usuario y `blockedHosts` gestionados; la puerta regex y el badge también la respetan; `SD_SAVE_SETTINGS` re-sincroniza al cambiar `blacklist` o `globalEnabled`. UI en Configuración → Seguridad (`#sfBlacklist`, `#saveSecurityBtn`).
+- **Pausa global**: `settings.globalEnabled` (por defecto true); `doSyncAll` no registra nada si está desactivado; fila `#pmEnabled` en el popup (Habilitado ✓ / Deshabilitado ✕) y barra `#pausedBar` + `#resumeScriptsBtn` en el Studio.
+- **Etiquetas del sistema**: `settings.systemTags` con chips `.sys-tag.t0..t6`, alta/baja y guardado; `systemTagsDirty` evita que un refresco pise cambios sin guardar; `#tagsDatalist` para sugerencias en las etiquetas del script.
+- **Editor**: barra `.editor-menubar` con menús `.em-menu`/`.em-drop`/`.em-entry` (Archivo, Editar, Búsqueda, Líneas), `runEditorCommand`, apertura al clic, cambio con hover y cierre al hacer clic fuera; `emInfo` muestra `CodeMirror · lenguaje · Lín X, Col Y`.
+- Pruebas: `validate.mjs` 361; `chk_v216` 20/20; regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13 y UI 2.15 en verde.
