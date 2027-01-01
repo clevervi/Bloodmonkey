@@ -4,6 +4,15 @@
 > la comparativa medida con Tampermonkey en [docs/COMPARATIVA.md](docs/COMPARATIVA.md) y la matriz de paridad en
 > [docs/TAMPERMONKEY_PARITY.md](docs/TAMPERMONKEY_PARITY.md).
 
+## Bloodmonkey 2.40: marca propia (Bloodmonkey, iconos y cabecera carmesí), licencia MIT y repositorio en clevervi/Bloodmonkey
+
+- **Marca propia**: la extensión deja de usar la marca de Tampermonkey. `manifest.json` pasa a `name`/`short_name`/`default_title` = **Bloodmonkey**; el gestor, el popup y la página de instalación muestran **Bloodmonkey** con autor «clevervi» y enlace al GitHub del proyecto (sin autor ni redes de Tampermonkey); iconos nuevos (gota de sangre sobre cuadrado carmesí), cabecera carmesí con patrón de gotas, acentos carmesí y mascota propia «Bloo». Textos, toasts, confirmaciones, notificaciones, menú contextual (raíz `Bloodmonkey`), errores de respaldo, `bloodmonkey-scripts.zip` y la página de instalación usan el nombre nuevo en los 5 idiomas.
+- **`GM_info.scriptHandler` = `Bloodmonkey`** (versión = versión de la extensión). El plan del menú contextual sale del núcleo Blood (`blood/context.blood`), con `CORE_VERSION` **3.12.1** (`wasm/core.wasm` recompilado: 899.923 B, 68 tests en verde).
+- **Licencia MIT** (`LICENSE`, © 2026-2027 clevervi) para el código propio y `THIRD-PARTY-NOTICES.md` con las licencias de CodeMirror 5.65.16 y Acorn (MIT). Badge de licencia en el README.
+- **Repositorio renombrado** a `clevervi/Bloodmonkey` (GitHub mantiene redirección desde `clevervi/Scriptdesk`). README ES/EN, badges, plantillas `.github/`, `SECURITY.md` y documentación actualizados con la URL nueva y el descargo de afiliación (Bloodmonkey es un proyecto independiente; Tampermonkey® se menciona solo como referencia de compatibilidad).
+- **Imágenes regeneradas** con la identidad nueva: `docs/banner.png`, `docs/social-preview.png`, capturas del gestor/editor/configuración/popup/instalación, `docs/capturas/demo.gif` y capturas de Bloodmonkey en la comparativa.
+- **Pruebas**: `validate.mjs` **508** comprobaciones (7 nuevas de 2.40: licencia MIT, avisos de terceros, marca propia sin restos de Tampermonkey en manifest/HTML, cabecera/mascota, identidad visual, nombres en menú/notificaciones/respaldos y README ES/EN); suites E2E/UI actualizadas a la marca y versión 2.40.0. Paquete: 2,11 MB (644.389 B gzip).
+
 ## Bloodmonkey 2.39: auditoría de seguridad (autorización de mensajes, mundos aislados por script y GM cifrado en reposo)
 
 > Revisión completa en [docs/AUDITORIA.md](docs/AUDITORIA.md) y política en [SECURITY.md](SECURITY.md). Actualiza desde cualquier versión anterior.

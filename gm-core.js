@@ -1551,7 +1551,7 @@
       header: META.rawHeader || ''
     };
     const info = {
-      scriptHandler: 'Tampermonkey',
+      scriptHandler: 'Bloodmonkey',
       scriptHandlerVersion: handlerVersion,
       version: handlerVersion,
       scriptMetaStr: META.rawHeader || '',

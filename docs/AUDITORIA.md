@@ -4,6 +4,8 @@
 > Combina revisión estática del código (flujo de mensajes, sinks DOM, URLs, permisos, CSP) con sondas dinámicas
 > E2E sobre Brave headless y suites de regresión. Las pruebas citadas (`chk_v240`, `chk_v241`) se ejecutan con el
 > mismo arnés CDP que el resto del proyecto; se mantienen fuera del repositorio por tamaño.
+>
+> **Nota (2.40.0):** las correcciones de esta auditoría siguen vigentes. La 2.40.0 cambia la marca a Bloodmonkey (iconos, textos y cabecera propios), añade la licencia MIT y `GM_info.scriptHandler = 'Bloodmonkey'`; no modifica el modelo de seguridad.
 
 ## Resumen
 
@@ -157,7 +159,7 @@ handler no permitido recibe el error en vez de una promesa colgada.
 
 | Prueba | Qué cubre | Resultado |
 | :--- | :--- | :--- |
-| `node tools/validate.mjs` | 501 comprobaciones estáticas sobre el repositorio y el WASM (incluye 3 nuevas de 2.39: autorización, mundos por script y GM cifrado) | OK |
+| `node tools/validate.mjs` | 508 comprobaciones estáticas sobre el repositorio y el WASM (incluye las 3 de 2.39: autorización, mundos por script y GM cifrado, y 7 de 2.40: licencia MIT, avisos de terceros y marca propia Bloodmonkey) | OK |
 | `blood check .` / `blood test --engine vm` | Paquete Blood y 68 tests | OK |
 | `chk_v240` | Autorización de mensajes, tokens, puente y ids reservados (18) | OK |
 | `chk_v241` | Mundos por script, GM cifrado, manipulación y migración (9) | OK |

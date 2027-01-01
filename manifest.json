@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Tampermonkey",
-  "short_name": "Tampermonkey",
-  "version": "2.39.0",
-  "description": "Tampermonkey: el popular gestor de userscripts (n\u00facleo Blood WASM, APIs GM_*/GM.*, MCP y WebDAV).",
+  "name": "Bloodmonkey",
+  "short_name": "Bloodmonkey",
+  "version": "2.40.0",
+  "description": "Bloodmonkey: gestor din\u00e1mico de userscripts para Brave/Chromium (n\u00facleo Blood WASM, APIs GM_*/GM.*, MCP y WebDAV).",
   "minimum_chrome_version": "133",
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
@@ -32,7 +32,7 @@
     "managed_schema": "managed_schema.json"
   },
   "action": {
-    "default_title": "Tampermonkey",
+    "default_title": "Bloodmonkey",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

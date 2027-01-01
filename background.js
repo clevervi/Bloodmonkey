@@ -734,7 +734,7 @@ const notificationTimers = new Map();
 async function showTimedNotification(id, options, hideAfterMs) {
   if (!chrome.notifications) return id;
   try {
-    await chrome.notifications.create(id, Object.assign({ type: 'basic', iconUrl: chrome.runtime.getURL(DEFAULT_ICON), title: 'Tampermonkey', silent: true }, options || {}));
+    await chrome.notifications.create(id, Object.assign({ type: 'basic', iconUrl: chrome.runtime.getURL(DEFAULT_ICON), title: 'Bloodmonkey', silent: true }, options || {}));
   } catch (_) {
     return id;
   }
@@ -2897,7 +2897,7 @@ async function webdavDownloadCore() {
     return { ok: false, error: 'La respuesta remota no es un JSON válido' };
   }
   if (!data || typeof data !== 'object' || !Array.isArray(data.scripts)) {
-    return { ok: false, error: 'El archivo remoto no es un respaldo de Tampermonkey' };
+    return { ok: false, error: 'El archivo remoto no es un respaldo de Bloodmonkey' };
   }
   const scripts = await getScriptsMap();
   let imported = 0;
@@ -2999,7 +2999,7 @@ async function factoryReset() {
 
 async function importAll(data) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.scripts)) {
-    return { ok: false, error: 'El archivo no es un respaldo de Tampermonkey válido.' };
+    return { ok: false, error: 'El archivo no es un respaldo de Bloodmonkey válido.' };
   }
   const scripts = await getScriptsMap();
   let imported = 0;
@@ -3501,7 +3501,7 @@ async function handleNotify(msg, sender) {
   const options = {
     type: 'basic',
     iconUrl,
-    title: String(msg.title || 'Tampermonkey').slice(0, 120) || 'Tampermonkey',
+    title: String(msg.title || 'Bloodmonkey').slice(0, 120) || 'Bloodmonkey',
     message: String(msg.text || '').slice(0, 400) || ' ',
     silent: !!msg.silent,
     requireInteraction: false
@@ -3600,7 +3600,7 @@ async function rebuildContextMenus() {
     } catch (_) {
       plan = null;
     }
-    if (!plan || typeof plan !== 'object' || !Array.isArray(plan.items)) plan = { root: 'Tampermonkey', enabled: flags[0], items: [] };
+    if (!plan || typeof plan !== 'object' || !Array.isArray(plan.items)) plan = { root: 'Bloodmonkey', enabled: flags[0], items: [] };
     await new Promise((resolve) => {
       try {
         chrome.contextMenus.removeAll(() => resolve());
@@ -3611,13 +3611,13 @@ async function rebuildContextMenus() {
     contextMenuKeys.clear();
     if (!plan.enabled) return;
     try {
-      chrome.contextMenus.create({ id: 'sd-install-link', title: trSw('Instalar userscript con Tampermonkey'), contexts: ['link'] }, () => void chrome.runtime.lastError);
+      chrome.contextMenus.create({ id: 'sd-install-link', title: trSw('Instalar userscript con Bloodmonkey'), contexts: ['link'] }, () => void chrome.runtime.lastError);
     } catch (_) {
       /* noop */
     }
     if (!plan.items.length) return;
     await new Promise((resolve) => {
-      chrome.contextMenus.create({ id: 'sd-menu-root', title: String(plan.root || 'Tampermonkey'), contexts: ['page', 'action', 'selection'] }, () => resolve());
+      chrome.contextMenus.create({ id: 'sd-menu-root', title: String(plan.root || 'Bloodmonkey'), contexts: ['page', 'action', 'selection'] }, () => resolve());
     });
     const ICONS = { group: '\uD83D\uDEE0\uFE0F ', command: '\uD83D\uDD27 ', run: '\u25B6 ' };
     for (const it of plan.items) {

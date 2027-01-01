@@ -14,7 +14,7 @@ Datos que acompañan a [`../COMPARATIVA.md`](../COMPARATIVA.md). Los genera el *
 | `results_bm_238.json` | Bloodmonkey 2.38.0: banco completo (con la máquina más cargada; ver `results_bm_238_note.txt`). |
 | `results_bm_persist.json` | Bloodmonkey 2.38.0: escenarios de reinicio en frío del service worker con 500 scripts (sin cambios, guardar 1, importar 1 de 300 KB, perder un registro, editar). |
 | `results_micro_mgr_238.json` | Bloodmonkey 2.38.0: las mismas 3 pasadas con la lista del gestor reutilizando filas. |
-| `results_static.json` | Tamaño de los archivos de extensión de cada gestor (bytes y gzip -9); última medición con Bloodmonkey 2.39.0 (2.104.242 B / 636.567 B gzip). |
+| `results_static.json` | Tamaño de los archivos de extensión de cada gestor (bytes y gzip -9); última medición con Bloodmonkey 2.40.0 (2.111.325 B / 644.389 B gzip). |
 | `summary.json` | Resumen calculado (medianas en caliente, compatibilidad) que alimenta las tablas de `COMPARATIVA.md`. |
 
 Claves de los JSON de cargas: `count` (scripts que se ejecutaron), `first`/`last` (primer y último `performance.now()` de los scripts), `dcl` (`domContentLoadedEventEnd`), `loadEnd`, `waited` (lo que esperó el arnés) y `ready`. En Tampermonkey `ready` es `false` cuando faltaba alguno de los scripts instalados (fallos del diálogo de instalación con 500 peticiones seguidas) y por eso la espera agotó el tiempo; los tiempos de `first`/`last`/`dcl` siguen siendo válidos.

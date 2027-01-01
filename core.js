@@ -873,7 +873,7 @@
         }
       }
     }
-    return { root: 'Tampermonkey', enabled: enabled, items: items };
+    return { root: 'Bloodmonkey', enabled: enabled, items: items };
   }
 
   function flagsToInput(parts) {

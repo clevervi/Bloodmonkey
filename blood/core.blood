@@ -7,7 +7,7 @@ namespace scriptdeck;
 //   - Devuelve `-n < 0`: `out` es pequeño; se necesitan `n` bytes.
 // El host (core.js / Node) asigna `out` con `blood_alloc` y lo libera al terminar.
 
-pub const CORE_VERSION: str = "3.12.0"
+pub const CORE_VERSION: str = "3.12.1"
 
 pub const OP_VERSION: u32 = 1
 pub const OP_PARSE_META: u32 = 2

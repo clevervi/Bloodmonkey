@@ -39,13 +39,14 @@ Para probar la extensión a mano: `brave://extensions` → *Modo de desarrollado
 
 ## Reglas del proyecto
 
-- **Nada de código, CSS, iconos ni textos de Tampermonkey**: se reconstruye midiendo su comportamiento. Los textos de la interfaz son propios.
+- **Nada de código, CSS, iconos, marca ni textos de Tampermonkey**: se reconstruye midiendo su comportamiento. Los textos, iconos y la marca (Bloodmonkey) son propios; Tampermonkey® se menciona solo como referencia de compatibilidad.
 - **La lógica va en Blood** siempre que sea posible; el JS es la glue que Chrome exige (API de usuario, DOM, service worker).
 - **No se empaquetan userscripts ni catálogos**: `tools/validate.mjs` falla si aparecen `scripts/`, `meta/`, `main/`, `catalog.js` o similares.
 - **Privacidad**: nada de telemetría ni peticiones fuera de las que pide el usuario o sus scripts.
 - **Compatibilidad**: no se rompe ninguna API `GM_*`/`GM.*` ni directiva existente; los cambios de comportamiento se documentan en `CHANGELOG.md` y en `docs/TAMPERMONKEY_PARITY.md`.
 - **Mensajes `SD_*`**: los de gestión solo se aceptan desde páginas internas; los de userscripts deben ir en `USERSCRIPT_MESSAGE_TYPES` y en `SCRIPT_ROUTES` de `bridge.js`.
-- **Estilo JS**: 2 espacios, comillas simples, punto y coma, `function`/`const`/`let` clásicos; sin dependencias nuevas en tiempo de ejecución (lo vendorizado va en `vendor/` con su licencia).
+- **Estilo JS**: 2 espacios, comillas simples, punto y coma, `function`/`const`/`let` clásicos; sin dependencias nuevas en tiempo de ejecución (lo vendorizado va en `vendor/` con su licencia, y se anota en `THIRD-PARTY-NOTICES.md`).
+- **Licencia**: el proyecto es MIT (`LICENSE`). Al enviar un pull request aceptas que tu aporte se publique bajo la misma licencia.
 
 ## Pruebas antes de abrir un pull request
 

@@ -7,7 +7,7 @@
   --text: #000000;
   --muted: #555555;
   --name: #000000;
-  --accent: #0060df;
+  --accent: #a3122a;
   --ctrl-bg: #ffffff;
   --ctrl-text: #000000;
   --ctrl-border: #767676;
@@ -30,7 +30,7 @@
     --text: #d0d0d0;
     --muted: #a2a2a2;
     --name: #e6e6e6;
-    --accent: #d99a00;
+    --accent: #e0606f;
     --row-border: #3d3d3c;
     --chip-bg: #3f3f3e;
     --chip-border: #555554;
@@ -321,8 +321,8 @@ body {
   font-weight: 700;
   font-size: 11.5px;
   color: #ffffff;
-  background: linear-gradient(135deg, #4a9be8, #1a5fb0);
-  border: 1px solid #2f6fb5;
+  background: linear-gradient(135deg, #c22a40, #7c0f1f);
+  border: 1px solid #6b0b18;
   overflow: hidden;
   margin-top: 1px;
 }

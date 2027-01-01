@@ -4,11 +4,11 @@
 > Tampermonkey se ha tratado como **caja negra**: se ha medido lo que hace su extensión real 5.5.1.
 > Resultados en bruto: [`docs/bench/`](bench/README.md). Fecha de las medidas: 1 de enero de 2027.
 >
-> Las tablas de las secciones 1 a 5 se midieron con Bloodmonkey **2.37.0**; la sección **6.1** recoge lo medido después en **2.38.0** (firmas de registro persistidas, lista del gestor reutilizable y aviso de «script lento») y los cambios de **2.39.0** (correcciones de seguridad sin coste apreciable: mismo rendimiento, +16 KB de paquete).
+> Las tablas de las secciones 1 a 5 se midieron con Bloodmonkey **2.37.0**; la sección **6.1** recoge lo medido después en **2.38.0** (firmas de registro persistidas, lista del gestor reutilizable y aviso de «script lento») los cambios de **2.39.0** (correcciones de seguridad sin coste apreciable: mismo rendimiento, +16 KB de paquete) y los de **2.40.0** (marca propia Bloodmonkey y licencia MIT; sin cambios de motor: ver 6.3).
 
 ## 1. Veredicto en una tabla
 
-| Aspecto | Tampermonkey 5.5.1 | Bloodmonkey 2.39.0 | Ventaja |
+| Aspecto | Tampermonkey 5.5.1 | Bloodmonkey 2.40.0 | Ventaja |
 | :--- | :--- | :--- | :--- |
 | Suite de compatibilidad (21 pruebas de APIs y directivas) | 21/21 | 21/21 | empate |
 | Tamaño del paquete (sin comprimir / gzip -9) | 5,21 MB / 1,70 MB (85 archivos) | **2,09 MB / 0,63 MB** (50 archivos) | **Bloodmonkey** (2,5× / 2,7× más pequeño) |
@@ -41,7 +41,7 @@ Lectura rápida: **la compatibilidad es la misma (21/21)**; Bloodmonkey gana cla
 | Navegador | Brave **158.1.100.59** (Chromium 158), modo `--headless=new` |
 | Sistema | Windows 11 Pro, Intel Core i3-1115G4 (4 hilos), **3,7 GB de RAM** (un portátil pequeño: la máquina se comparte con el navegador del usuario, de ahí el ruido entre pasadas) |
 | Tampermonkey® | **5.5.1** unpacked (ID `mmdjmciajknpildgdcpfiifcoodmgggj`), perfil nuevo por prueba |
-| Bloodmonkey | **2.36.0** (referencia), **2.37.0**, **2.38.0** y **2.39.0** (código de este repositorio), ID `dfjdhjmfjoklbghlkmegfahpmeholgob`, perfil nuevo por prueba |
+| Bloodmonkey | **2.36.0** (referencia), **2.37.0**, **2.38.0**, **2.39.0** y **2.40.0** (código de este repositorio), ID `dfjdhjmfjoklbghlkmegfahpmeholgob`, perfil nuevo por prueba |
 | Servidor | Node local en `127.0.0.1` con páginas de prueba, `/echo`, `/req.js`, `/res.txt` y los userscripts de prueba |
 | Control | Chrome DevTools Protocol por WebSocket: navegación, `Runtime.evaluate`, `Runtime.getHeapUsage`, `Page.captureScreenshot` |
 
@@ -254,6 +254,16 @@ La 2.39.0 es una revisión de seguridad y robustez (ver [AUDITORIA.md](AUDITORIA
 | Núcleo Blood (`wasm/core.wasm`, 3.12.0) | 900.660 B | 900.660 B (sin cambios) |
 
 Resultados en bruto: `docs/bench/results_bm_persist.json` (firmas en frío), `docs/bench/results_micro_mgr_238.json` (3 pasadas de gestor y editor con reutilización de filas), `docs/bench/results_bm_238.json` (banco completo con 2.38.0) y `docs/bench/results_bm_238_note.txt`.
+
+### 6.3 Actualización 2.40.0 (marca propia y licencia; mismos datos)
+
+La 2.40.0 sustituye la réplica de marca por la identidad **Bloodmonkey** (iconos, cabecera carmesí con patrón de gotas, textos, mascota y página de instalación propios), añade la licencia MIT y renombra el repositorio a `clevervi/Bloodmonkey`. No cambia el motor ni el rendimiento: el paquete crece ~7 KB (sobre todo por los iconos PNG nuevos) y el núcleo Blood se recompila (3.12.1) solo para cambiar textos y la raíz del menú contextual.
+
+| Dato | 2.39.0 | 2.40.0 |
+| :--- | :--- | :--- |
+| Paquete de la extensión (sin comprimir / gzip) | 2.104.242 B / 636.567 B | **2.111.325 B / 644.389 B** (+7,1 KB / +7,8 KB gzip) |
+| `wasm/core.wasm` (Blood 3.12.1) | 900.660 B | 899.923 B |
+| Licencia | sin `LICENSE` | **MIT** |
 
 ## 7. Capturas lado a lado
 

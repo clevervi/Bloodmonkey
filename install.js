@@ -81,7 +81,7 @@
       /* noop */
     }
     if (lang === 'es' || !document.body) return;
-    document.title = tr('Instalar userscript · Tampermonkey');
+    document.title = tr('Instalar userscript · Bloodmonkey');
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -265,7 +265,7 @@
     }
     resultEl.className = res.apiAvailable === false || res.registrationError ? 'result error' : 'result ok';
     const lines = [trFmt('Instalado «{0}» v{1}.', res.script.name, res.script.version)];
-    if (res.apiAvailable === false) lines.push(tr('Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey.'));
+    if (res.apiAvailable === false) lines.push(tr('Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Bloodmonkey.'));
     for (const w of res.warnings || []) lines.push('⚠ ' + w);
     if (res.registrationError) lines.push(trFmt('✖ Error al registrar: {0}', res.registrationError));
     resultEl.textContent = lines.join(' ');

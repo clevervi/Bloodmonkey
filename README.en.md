@@ -4,25 +4,26 @@
   <img src="docs/banner.png" alt="Bloodmonkey: native userscripts with a Blood (WASM) core for Chromium browsers" width="100%">
 </div>
 
-<h1 align="center">Tampermonkey® · Bloodmonkey</h1>
+<h1 align="center">Bloodmonkey</h1>
 
 <p align="center"><strong>Dynamic userscript manager for Brave, Chrome and Edge (Manifest V3).<br>
-UI, directives and APIs recreated from Tampermonkey 5.5.1, with all the logic in Blood compiled to WebAssembly.</strong></p>
+Compatible with Tampermonkey 5.5.1 (independent reimplementation, no Tampermonkey code or brand) with all the logic in Blood compiled to WebAssembly.</strong></p>
 
 <p align="center">
-  <a href="manifest.json"><img alt="version" src="https://img.shields.io/badge/version-2.39.0-2f7d32?style=flat-square"></a>
-  <a href="blood/package.blood"><img alt="Blood core" src="https://img.shields.io/badge/Blood%20core-3.12.0-bc4c00?style=flat-square"></a>
+  <a href="manifest.json"><img alt="version" src="https://img.shields.io/badge/version-2.40.0-2f7d32?style=flat-square"></a>
+  <a href="blood/package.blood"><img alt="Blood core" src="https://img.shields.io/badge/Blood%20core-3.12.1-bc4c00?style=flat-square"></a>
   <a href="https://github.com/anomalyco/blood"><img alt="68 Blood tests" src="https://img.shields.io/badge/Blood%20tests-68%2F68-1f6feb?style=flat-square"></a>
-  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-501%20checks-1f6feb?style=flat-square"></a>
+  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-508%20checks-1f6feb?style=flat-square"></a>
   <a href="docs/GUIA.md"><img alt="languages" src="https://img.shields.io/badge/languages-ES%20%C2%B7%20EN%20%C2%B7%20PT%20%C2%B7%20FR%20%C2%B7%20DE-8250df?style=flat-square"></a>
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-333333?style=flat-square">
-  <a href="SECURITY.md"><img alt="security" src="https://img.shields.io/badge/security-audited%20(2.39.0)-2f7d32?style=flat-square"></a>
-  <a href="https://github.com/clevervi/Scriptdesk/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/clevervi/Scriptdesk/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f7d32?style=flat-square"></a>
+  <a href="SECURITY.md"><img alt="security" src="https://img.shields.io/badge/security-audited-2f7d32?style=flat-square"></a>
+  <a href="https://github.com/clevervi/Bloodmonkey/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/clevervi/Bloodmonkey/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 </p>
 
 **Bloodmonkey** ships no bundled scripts: it is a full manager. It stores userscripts in `chrome.storage.local`, registers them on the fly with `chrome.userScripts` and runs each one in its own world (isolated `USER_SCRIPT` or page `MAIN`), with real `document-start`, without releasing a new extension version for every script.
 
-It recreates what Tampermonkey 5.5.1 does by **measuring its behaviour** (no code, CSS or text copied from it) and, where the data shows it, improves on it.
+**Bloodmonkey** is an independent reimplementation: it covers what Tampermonkey 5.5.1 does by **measuring its behaviour** (no Tampermonkey code, CSS, icons or texts copied) and improves on it where the data shows it. It is not affiliated with or endorsed by Tampermonkey.
 
 ## Demo
 
@@ -63,12 +64,12 @@ It recreates what Tampermonkey 5.5.1 does by **measuring its behaviour** (no cod
 
 > Chromium 138+ requires the switch from step 3 to expose `chrome.userScripts`. If it is missing, the Studio and the popup detect it and explain how to turn it on.
 
-## Benchmark summary (Bloodmonkey 2.39.0 vs Tampermonkey 5.5.1)
+## Benchmark summary (Bloodmonkey 2.40.0 vs Tampermonkey 5.5.1)
 
-| Measurement (Brave 158, same machine, clean profiles) | Tampermonkey 5.5.1 | Bloodmonkey 2.39.0 |
+| Measurement (Brave 158, same machine, clean profiles) | Tampermonkey 5.5.1 | Bloodmonkey 2.40.0 |
 | :--- | ---: | ---: |
 | Compatibility suite (21 tests) | 21/21 | 21/21 |
-| Extension package (uncompressed / gzip) | 5.21 MB / 1.70 MB | **2.10 MB / 0.64 MB** |
+| Extension package (uncompressed / gzip) | 5.21 MB / 1.70 MB | **2.11 MB / 0.64 MB** |
 | `GM_xmlhttpRequest`, 50 local requests | 7.37 s | **0.27 s** |
 | Page load with 200 scripts: first → last script | 0.84 s → 0.95 s | **0.05 s → 0.67 s** |
 | Page load with 500 scripts: `DOMContentLoaded` / last script | 0.29 s / **0.97 s** | **0.05 s** / 2.28 s |
@@ -94,7 +95,9 @@ Method, every number, side-by-side screenshots and limitations: [docs/COMPARATIV
 | [docs/COMPARATIVA.md](docs/COMPARATIVA.md) | Reproducible benchmark, results and verdict vs Tampermonkey 5.5.1 (Spanish) |
 | [docs/TAMPERMONKEY_PARITY.md](docs/TAMPERMONKEY_PARITY.md) | Parity matrix, gaps and what not to copy (Spanish) |
 | [SECURITY.md](SECURITY.md) | Security model, supported versions and how to report vulnerabilities (Spanish) |
-| [docs/AUDITORIA.md](docs/AUDITORIA.md) | 2.39.0 audit: findings, fixes, tests and residual risks (Spanish) |
+| [docs/AUDITORIA.md](docs/AUDITORIA.md) | Security audit (2.39.0): findings, fixes, tests and residual risks (Spanish) |
+| [LICENSE](LICENSE) | MIT license of the project |
+| [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Third-party licenses (CodeMirror 5.65.16 and Acorn, MIT) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Environment, project rules, tests and commit style (Spanish) |
 | [CHANGELOG.md](CHANGELOG.md) | Release history (Spanish) |
 | [docs/MANAGED_POLICY.md](docs/MANAGED_POLICY.md) | Managed deployment (`chrome.storage.managed`) (Spanish) |
@@ -103,7 +106,7 @@ Method, every number, side-by-side screenshots and limitations: [docs/COMPARATIV
 
 ```powershell
 # WASM core + repository checks (no clang needed)
-node tools\validate.mjs                  # 501 checks
+node tools\validate.mjs                  # 508 checks
 
 # Blood package
 cd blood
@@ -113,9 +116,13 @@ blood test --engine vm                   # 68 tests
 
 Continuous integration is configured in [.github/workflows/ci.yml](.github/workflows/ci.yml): `validate.mjs` and `blood check` / `blood test` on every push.
 
+## License
+
+MIT © 2026-2027 clevervi. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ## Layout and notes
 
 - `blood/`, `wasm/core.wasm`, `core.js`: core and glue. `background.js`: service worker. `gm-core.js`, `transport-*.js`, `bridge.js`: GM APIs and transport. `manager.*`, `popup.*`, `install.*`: UI. `tools/`: CLI, validator and MCP server.
-- CodeMirror 5.65.16 (MIT) and Acorn (MIT) are vendored in `vendor/`.
-- Tampermonkey® is a trademark of its author; it is used here only as a compatibility reference in the UI. No Tampermonkey code, CSS, icons or texts are distributed.
-- Private repository; it contains no credentials or local paths.
+- Own code under the MIT license ([LICENSE](LICENSE)). CodeMirror 5.65.16 (MIT) and Acorn (MIT) are vendored in `vendor/`; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- **Bloodmonkey** is an independent project, not affiliated with Tampermonkey. Tampermonkey® is a trademark of its author and is mentioned only as a compatibility reference; the repository ships no Tampermonkey code, CSS, icons or texts (Tampermonkey screenshots in the comparison are included for comparison only).
+- Private repository; it contains no credentials or local paths. Publication status: [docs/PUBLICAR.md](docs/PUBLICAR.md) (Spanish).

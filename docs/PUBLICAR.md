@@ -1,56 +1,41 @@
-# Checklist para publicar el repositorio
+# Publicación del repositorio (estado 2.40.0)
 
-Documento interno para el día en que `clevervi/Scriptdesk` deje de ser privado. Lo que ya está hecho y lo que hay que decidir antes de hacerlo público.
+`clevervi/Bloodmonkey` (antes `clevervi/Scriptdesk`) está listo para hacerse público. Resumen de lo decidido y lo que queda.
 
-## 1. Decisiones que tomar antes
+## Decisiones tomadas (2.40.0)
 
-### Marca y nombre (importante)
+- **Marca**: **Bloodmonkey**. La extensión, el gestor, el popup, la página de instalación, la mascota («Bloo») y los iconos (gota de sangre sobre cuadrado carmesí) son propios. Tampermonkey® se menciona solo como referencia de compatibilidad en la documentación y en el descargo legal; no queda marca, autor, redes ni iconos de Tampermonkey en la interfaz.
+- **Licencia**: **MIT** (`LICENSE`, © 2026-2027 clevervi), compatible con CodeMirror 5.65.16 y Acorn (MIT, ver `THIRD-PARTY-NOTICES.md`).
+- **Repositorio**: renombrado a `clevervi/Bloodmonkey` (GitHub mantiene redirección desde `Scriptdesk`). Badges, plantillas y documentación usan la URL nueva.
 
-- El manifiesto y la interfaz usan **Tampermonkey®** (nombre, icono y textos de la cabecera) como réplica de compatibilidad. Tampermonkey es una marca registrada de su autor; un repositorio **público** que se distribuya con ese nombre y esa marca en el manifiesto tiene riesgo real de reclamación de marca.
-- Opciones, de menos a más trabajo:
-  1. **Publicar manteniendo el nombre de proyecto Bloodmonkey** y dejar claro en el README y en la descripción que es una reimplementación independiente no afiliada a Tampermonkey (el proyecto ya declara que no se ha copiado código, CSS ni textos). La interfaz actual replica la de TM 5.5.1; para un repo público conviene sustituir la marca visible por la propia (logotipo y nombre Bloodmonkey) y dejar Tampermonkey solo en la documentación de compatibilidad.
-  2. Añadir un modo/ajuste de «marca propia» que no use el nombre ni el icono de Tampermonkey (no implementado).
-- En cualquier caso: no publicar capturas que muestren la marca de Tampermonkey como si fuera propia, y mantener el descargo legal del README visible.
-
-### Licencia
-
-- El repositorio no tiene `LICENSE` todavía. Hay que elegir una (MIT, Apache-2.0, GPL-3.0…) antes de hacerlo público; el código vendorizado tiene sus propias licencias:
-  - `vendor/codemirror/` — CodeMirror 5.65.16, MIT.
-  - `vendor/acorn.js` — Acorn, MIT.
-- El núcleo Blood (`blood/`, `wasm/core.wasm`) es código propio del repositorio.
-
-### Temas legales a revisar
-
-- El icono de la extensión (`icons/*.png`) y la cabecera de la interfaz son una réplica del icono y la estética de Tampermonkey: para un repo público conviene reemplazarlos por iconos propios.
-- Los textos de `blood/i18n.blood` son propios (se han reescrito para cada idioma).
-
-## 2. Metadatos de GitHub (hecho en parte)
+## Metadatos de GitHub
 
 | Ajuste | Estado |
 | :--- | :--- |
-| Descripción del repositorio | Puesta con `gh repo edit` (castellano, con la propuesta de valor) |
-| Temas (`topics`) | Puestos: `userscript-manager`, `userscripts`, `userscript`, `tampermonkey-alternative`, `brave-extension`, `chrome-extension`, `manifest-v3`, `webassembly`, `blood` |
-| Imagen de vista previa social (*Settings → General → Social preview*) | Subir `docs/social-preview.png` (1280×640) a mano; la API de GitHub no permite cambiarla |
+| Descripción | Puesta con `gh repo edit` |
+| Temas (`topics`) | Puestos: `userscript-manager`, `userscripts`, `userscript`, `tampermonkey-alternative`, `brave-extension`, `chrome-extension`, `manifest-v3`, `webassembly`, `blood`, `bloodmonkey` |
+| Imagen de vista previa social (*Settings → General → Social preview*) | **Pendiente manual**: subir `docs/social-preview.png` (1280×640); la API de GitHub no permite cambiarla |
 | Página web | Vacía (se puede enlazar el README) |
-| Discusiones / Wiki | Opcional; las discusiones pueden servir de foro de usuarios |
-| Plantillas de issues y PR | Ya incluidas en `.github/` |
-| `SECURITY.md`, `CONTRIBUTING.md` | Ya incluidos |
-| CI | `.github/workflows/ci.yml` (validate + Blood check/test) en verde |
+| Plantillas de issues y PR | En `.github/` |
+| `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md` | Incluidos |
+| CI | `.github/workflows/ci.yml` (validate + Blood check/test) |
 
-## 3. Contenido ya listo para lucir
+## Contenido listo
 
-- `README.md` (español, landing) y `README.en.md` (inglés), con demo animada, capturas reales, tabla de comparativa medida y badges.
-- `docs/COMPARATIVA.md` + `docs/bench/`: banco reproducible contra Tampermonkey 5.5.1 real (mismo Brave, misma máquina, perfiles limpios), con limitaciones documentadas.
-- `docs/TAMPERMONKEY_PARITY.md`: matriz de paridad y brechas.
-- `docs/GUIA.md`: guía de uso y referencia.
-- `docs/AUDITORIA.md` + `SECURITY.md`: auditoría de seguridad 2.39.0 (3 vulnerabilidades altas/críticas corregidas y probadas).
-- `CHANGELOG.md` con el historial desde 2.5.
-- `docs/capturas/`: gestor (claro y oscuro), editor, popup, instalación, configuración, comparativa lado a lado con TM y demo animada.
+- `README.md` (ES) y `README.en.md` (EN) con banner, demo animada, capturas reales, comparativa medida, badges (versión, núcleo Blood, tests, validate, idiomas, Manifest V3, licencia MIT, seguridad, CI) y descargo de afiliación.
+- `docs/AUDITORIA.md` + `SECURITY.md`: auditoría 2.39.0 (vulnerabilidades críticas/altas corregidas y probadas) y modelo de seguridad.
+- `docs/COMPARATIVA.md` + `docs/bench/`: banco reproducible frente a Tampermonkey 5.5.1 (mismo Brave, misma máquina, perfiles limpios).
+- `docs/TAMPERMONKEY_PARITY.md`, `docs/GUIA.md`, `docs/MANAGED_POLICY.md`, `CHANGELOG.md`.
+- `docs/capturas/` (gestor claro/oscuro, editor claro/oscuro, configuración, popup, instalación, `demo.gif` y comparativa lado a lado), `docs/banner.png` y `docs/social-preview.png`.
 
-## 4. Pasos sugeridos para publicar
+## Pasos para publicar
 
-1. Decidir marca/iconos y licencia (arriba).
-2. Sustituir iconos/logo si se aplica y revisar que el README no prometa nada que no se pueda sostener.
-3. Subir `docs/social-preview.png` en *Settings → Social preview*.
-4. Revisar el historial de commits por si hubiera datos locales (no los hay: `validate.mjs` lo comprueba).
-5. Cambiar la visibilidad del repositorio y anunciarlo con: comparativa, explicación del núcleo Blood (WASM) y capturas.
+1. Subir `docs/social-preview.png` en *Settings → General → Social preview*.
+2. Revisar que el CI de `main` está en verde.
+3. Cambiar la visibilidad del repositorio a pública (`gh repo edit clevervi/Bloodmonkey --visibility public --accept-visibility-change-consequences`).
+4. Anunciarlo con la comparativa, el núcleo Blood (WASM), la demo animada y la nota de seguridad.
+
+## Notas
+
+- Las capturas de Tampermonkey 5.5.1 de `docs/capturas/comparativa/` se incluyen solo como comparación (uso nominativo); si se prefiere, pueden retirarse sin afectar al resto.
+- Las pruebas E2E (`chk_v*`, `e2e_v*`) y el arnés CDP viven fuera del repositorio; los resultados están en `docs/bench/` y en `docs/AUDITORIA.md`.

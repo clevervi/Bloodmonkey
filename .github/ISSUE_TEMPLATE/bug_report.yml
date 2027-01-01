@@ -5,12 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        Gracias por el informe. Antes de enviarlo: si es un **problema de seguridad**, no lo publiques aquí — sigue [SECURITY.md](https://github.com/clevervi/Scriptdesk/blob/main/SECURITY.md).
+        Gracias por el informe. Antes de enviarlo: si es un **problema de seguridad**, no lo publiques aquí — sigue [SECURITY.md](https://github.com/clevervi/Bloodmonkey/blob/main/SECURITY.md).
   - type: input
     id: version
     attributes:
       label: Versión de Bloodmonkey
-      placeholder: "2.39.0"
+      placeholder: "2.40.0"
     validations:
       required: true
   - type: input

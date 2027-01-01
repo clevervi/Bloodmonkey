@@ -1001,8 +1001,8 @@ fn en_lookup(s: str) -> str {
     if s == "Incluir almacenamiento de scripts" {
         return "Include script storage".clone()
     }
-    if s == "Incluir configuración de Tampermonkey" {
-        return "Include Tampermonkey settings".clone()
+    if s == "Incluir configuración de Bloodmonkey" {
+        return "Include Bloodmonkey settings".clone()
     }
     if s == "Incluir recursos de scripts externos" {
         return "Include external script resources".clone()
@@ -1265,14 +1265,14 @@ fn en_lookup(s: str) -> str {
     if s == "Pega la URL en la barra si no se abrió" {
         return "Paste the URL in the address bar if it did not open".clone()
     }
-    if s == "Tampermonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
-        return "Tampermonkey: open {0} → Details → enable \"Allow User Scripts\" and reload the extension.".clone()
+    if s == "Bloodmonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
+        return "Bloodmonkey: open {0} → Details → enable \"Allow User Scripts\" and reload the extension.".clone()
     }
     if s == "Falta activar el permiso de user scripts." {
         return "The user scripts permission is not enabled.".clone()
     }
-    if s == "En brave://extensions → Detalles de Tampermonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
-        return "In brave://extensions → Tampermonkey details, enable «Allow User Scripts» and reload the extension.".clone()
+    if s == "En brave://extensions → Detalles de Bloodmonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
+        return "In brave://extensions → Bloodmonkey details, enable «Allow User Scripts» and reload the extension.".clone()
     }
     if s == "Abrir extensiones" {
         return "Open extensions".clone()
@@ -1313,8 +1313,8 @@ fn en_lookup(s: str) -> str {
     if s == "Abrir el panel de control (Studio)" {
         return "Open the dashboard (Studio)".clone()
     }
-    if s == "Instalar userscript · Tampermonkey" {
-        return "Install userscript · Tampermonkey".clone()
+    if s == "Instalar userscript · Bloodmonkey" {
+        return "Install userscript · Bloodmonkey".clone()
     }
     if s == "Descargando el userscript…" {
         return "Downloading userscript…".clone()
@@ -1397,8 +1397,8 @@ fn en_lookup(s: str) -> str {
     if s == "Instalado «{0}» v{1}." {
         return "Installed «{0}» v{1}.".clone()
     }
-    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey." {
-        return "«Allow User Scripts» is not enabled in brave://extensions → Tampermonkey details.".clone()
+    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Bloodmonkey." {
+        return "«Allow User Scripts» is not enabled in brave://extensions → Bloodmonkey details.".clone()
     }
     if s == "URL no válida." {
         return "Invalid URL.".clone()
@@ -1430,14 +1430,14 @@ fn en_lookup(s: str) -> str {
     if s == "Se actualizaron {0} userscripts" {
         return "{0} userscripts were updated".clone()
     }
-    if s == "Instalar userscript con Tampermonkey" {
-        return "Install userscript with Tampermonkey".clone()
+    if s == "Instalar userscript con Bloodmonkey" {
+        return "Install userscript with Bloodmonkey".clone()
     }
     if s == "Por favor, habilita la configuración de extensión «Permitir scripts de usuario»." {
         return "Please enable the extension setting «Allow User Scripts».".clone()
     }
-    if s == "Abre la página de extensiones → Detalles de Tampermonkey → activa el interruptor" {
-        return "Open the extensions page → Tampermonkey details → turn on".clone()
+    if s == "Abre la página de extensiones → Detalles de Bloodmonkey → activa el interruptor" {
+        return "Open the extensions page → Bloodmonkey details → turn on".clone()
     }
     if s == "Permitir secuencias de comandos del usuario" {
         return "Allow User Scripts".clone()
@@ -1535,8 +1535,8 @@ fn en_lookup(s: str) -> str {
     if s == ": los scripts habilitados se registran con chrome.userScripts y se ejecutan solos en las páginas que coinciden con sus @match/@include." {
         return ": enabled scripts are registered with chrome.userScripts and run automatically on pages matching their @match/@include patterns.".clone()
     }
-    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Tampermonkey." {
-        return ": scripts with @run-at context-menu are launched from the popup (Run on this page) or from the Tampermonkey context menu.".clone()
+    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Bloodmonkey." {
+        return ": scripts with @run-at context-menu are launched from the popup (Run on this page) or from the Bloodmonkey context menu.".clone()
     }
     if s == ": si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en brave://extensions." {
         return ": if «Allow User Scripts» is missing, the Studio and popup show a notice with instructions to enable it at brave://extensions.".clone()
@@ -1544,11 +1544,11 @@ fn en_lookup(s: str) -> str {
     if s == ": integración con asistentes de IA y sincronización de respaldos en Configuración." {
         return ": integration with AI assistants and backup sync in Settings.".clone()
     }
-    if s == "Tam - Tu bot de servicio" {
-        return "Tam - Your service bot".clone()
+    if s == "Bloo - Tu bot de servicio" {
+        return "Bloo - Your service bot".clone()
     }
-    if s == "¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?" {
-        return "Do you want to know how to allow Tampermonkey to access local file URIs?".clone()
+    if s == "¿Quieres saber cómo permitir que Bloodmonkey acceda a las URI de archivos locales?" {
+        return "Do you want to know how to allow Bloodmonkey to access local file URIs?".clone()
     }
     if s == "¿Necesitas ayuda para sincronizar todos tus scripts instalados con otro navegador?" {
         return "Do you need help syncing all your installed scripts with another browser?".clone()
@@ -1556,8 +1556,8 @@ fn en_lookup(s: str) -> str {
     if s == "¿Te gustaría saber cómo exportar e importar tus scripts?" {
         return "Would you like to know how to export and import your scripts?".clone()
     }
-    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Tampermonkey?" {
-        return "Do you need help finding the output of the Tampermonkey console?".clone()
+    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Bloodmonkey?" {
+        return "Do you need help finding the output of the Bloodmonkey console?".clone()
     }
     if s == "Desactivar" {
         return "Disable".clone()
@@ -1823,8 +1823,8 @@ fn en_lookup(s: str) -> str {
     if s == "Política gestionada activa" {
         return "Managed policy active".clone()
     }
-    if s == "Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
-        return "Tampermonkey is configured by your administrator (chrome.storage.managed). Settings and forced scripts are locked in the Studio.".clone()
+    if s == "Bloodmonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
+        return "Bloodmonkey is configured by your administrator (chrome.storage.managed). Settings and forced scripts are locked in the Studio.".clone()
     }
     if s == "Ajustes forzados: {0}" {
         return "Forced settings: {0}".clone()
@@ -1868,8 +1868,8 @@ fn en_lookup(s: str) -> str {
     if s == "Conectado (puerto {0})" {
         return "Connected (port {0})".clone()
     }
-    if s == "Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?" {
-        return "Tampermonkey will reload to apply the changes. Continue?".clone()
+    if s == "Se recargará Bloodmonkey para aplicar los cambios. ¿Continuar?" {
+        return "Bloodmonkey will reload to apply the changes. Continue?".clone()
     }
     if s == "Copiado ✓" {
         return "Copied ✓".clone()
@@ -1970,14 +1970,14 @@ fn en_lookup(s: str) -> str {
     if s == "Restablecer valores de fábrica" {
         return "Factory reset".clone()
     }
-    if s == "¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
-        return "Reset Tampermonkey to factory defaults? All scripts, settings and data will be deleted.".clone()
+    if s == "¿Restablecer Bloodmonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
+        return "Reset Bloodmonkey to factory defaults? All scripts, settings and data will be deleted.".clone()
     }
     if s == "No se pudo restablecer de fábrica: {0}" {
         return "Could not factory reset: {0}".clone()
     }
-    if s == "Tampermonkey restablecido de fábrica" {
-        return "Tampermonkey reset to factory defaults".clone()
+    if s == "Bloodmonkey restablecido de fábrica" {
+        return "Bloodmonkey reset to factory defaults".clone()
     }
     if s == "La política gestionada impide restablecer de fábrica." {
         return "The managed policy prevents a factory reset.".clone()
@@ -2964,8 +2964,8 @@ fn pt_lookup(s: str) -> str {
     if s == "Incluir almacenamiento de scripts" {
         return "Incluir armazenamento de scripts".clone()
     }
-    if s == "Incluir configuración de Tampermonkey" {
-        return "Incluir configuração do Tampermonkey".clone()
+    if s == "Incluir configuración de Bloodmonkey" {
+        return "Incluir configuração do Bloodmonkey".clone()
     }
     if s == "Incluir recursos de scripts externos" {
         return "Incluir recursos de scripts externos".clone()
@@ -3228,14 +3228,14 @@ fn pt_lookup(s: str) -> str {
     if s == "Pega la URL en la barra si no se abrió" {
         return "Cole a URL na barra se não abriu".clone()
     }
-    if s == "Tampermonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
-        return "Tampermonkey: abra {0} → Detalhes → ative \"Permitir sequências de comandos do usuário\" (no Chrome: \"Allow User Scripts\") e recarregue a extensão.".clone()
+    if s == "Bloodmonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
+        return "Bloodmonkey: abra {0} → Detalhes → ative \"Permitir sequências de comandos do usuário\" (no Chrome: \"Allow User Scripts\") e recarregue a extensão.".clone()
     }
     if s == "Falta activar el permiso de user scripts." {
         return "Falta ativar a permissão de user scripts.".clone()
     }
-    if s == "En brave://extensions → Detalles de Tampermonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
-        return "Em brave://extensions → Detalhes do Tampermonkey, ative «Permitir sequências de comandos do usuário» e recarregue a extensão.".clone()
+    if s == "En brave://extensions → Detalles de Bloodmonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
+        return "Em brave://extensions → Detalhes do Bloodmonkey, ative «Permitir sequências de comandos do usuário» e recarregue a extensão.".clone()
     }
     if s == "Abrir extensiones" {
         return "Abrir extensões".clone()
@@ -3276,8 +3276,8 @@ fn pt_lookup(s: str) -> str {
     if s == "Abrir el panel de control (Studio)" {
         return "Abrir o painel de controle (Studio)".clone()
     }
-    if s == "Instalar userscript · Tampermonkey" {
-        return "Instalar userscript · Tampermonkey".clone()
+    if s == "Instalar userscript · Bloodmonkey" {
+        return "Instalar userscript · Bloodmonkey".clone()
     }
     if s == "Descargando el userscript…" {
         return "Baixando o userscript…".clone()
@@ -3360,8 +3360,8 @@ fn pt_lookup(s: str) -> str {
     if s == "Instalado «{0}» v{1}." {
         return "Instalado «{0}» v{1}.".clone()
     }
-    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey." {
-        return "Falta ativar «Permitir sequências de comandos do usuário» em brave://extensions → Detalhes do Tampermonkey.".clone()
+    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Bloodmonkey." {
+        return "Falta ativar «Permitir sequências de comandos do usuário» em brave://extensions → Detalhes do Bloodmonkey.".clone()
     }
     if s == "URL no válida." {
         return "URL inválida.".clone()
@@ -3393,14 +3393,14 @@ fn pt_lookup(s: str) -> str {
     if s == "Se actualizaron {0} userscripts" {
         return "{0} userscripts foram atualizados".clone()
     }
-    if s == "Instalar userscript con Tampermonkey" {
-        return "Instalar userscript com Tampermonkey".clone()
+    if s == "Instalar userscript con Bloodmonkey" {
+        return "Instalar userscript com Bloodmonkey".clone()
     }
     if s == "Por favor, habilita la configuración de extensión «Permitir scripts de usuario»." {
         return "Por favor, ative a configuração de extensão «Permitir scripts de usuário».".clone()
     }
-    if s == "Abre la página de extensiones → Detalles de Tampermonkey → activa el interruptor" {
-        return "Abra a página de extensões → Detalhes do Tampermonkey → ative a chave".clone()
+    if s == "Abre la página de extensiones → Detalles de Bloodmonkey → activa el interruptor" {
+        return "Abra a página de extensões → Detalhes do Bloodmonkey → ative a chave".clone()
     }
     if s == "Permitir secuencias de comandos del usuario" {
         return "Permitir sequências de comandos do usuário".clone()
@@ -3498,8 +3498,8 @@ fn pt_lookup(s: str) -> str {
     if s == ": los scripts habilitados se registran con chrome.userScripts y se ejecutan solos en las páginas que coinciden con sus @match/@include." {
         return ": os scripts ativados são registrados com chrome.userScripts e são executados sozinhos nas páginas que correspondem aos seus @match/@include.".clone()
     }
-    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Tampermonkey." {
-        return ": os scripts com @run-at context-menu são executados pelo popup (Executar nesta página) ou pelo menu de contexto do Tampermonkey.".clone()
+    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Bloodmonkey." {
+        return ": os scripts com @run-at context-menu são executados pelo popup (Executar nesta página) ou pelo menu de contexto do Bloodmonkey.".clone()
     }
     if s == ": si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en brave://extensions." {
         return ": se faltar «Permitir sequências de comandos do usuário», o Studio e o popup mostram um aviso com instruções para ativá-lo em brave://extensions.".clone()
@@ -3507,11 +3507,11 @@ fn pt_lookup(s: str) -> str {
     if s == ": integración con asistentes de IA y sincronización de respaldos en Configuración." {
         return ": integração com assistentes de IA e sincronização de backups em Configurações.".clone()
     }
-    if s == "Tam - Tu bot de servicio" {
-        return "Tam - Seu bot de serviço".clone()
+    if s == "Bloo - Tu bot de servicio" {
+        return "Bloo - Seu bot de serviço".clone()
     }
-    if s == "¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?" {
-        return "Quer saber como permitir que o Tampermonkey acesse URIs de arquivos locais?".clone()
+    if s == "¿Quieres saber cómo permitir que Bloodmonkey acceda a las URI de archivos locales?" {
+        return "Quer saber como permitir que o Bloodmonkey acesse URIs de arquivos locais?".clone()
     }
     if s == "¿Necesitas ayuda para sincronizar todos tus scripts instalados con otro navegador?" {
         return "Precisa de ajuda para sincronizar todos os seus scripts instalados com outro navegador?".clone()
@@ -3519,8 +3519,8 @@ fn pt_lookup(s: str) -> str {
     if s == "¿Te gustaría saber cómo exportar e importar tus scripts?" {
         return "Gostaria de saber como exportar e importar seus scripts?".clone()
     }
-    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Tampermonkey?" {
-        return "Precisa de ajuda para encontrar a saída do console do Tampermonkey?".clone()
+    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Bloodmonkey?" {
+        return "Precisa de ajuda para encontrar a saída do console do Bloodmonkey?".clone()
     }
     if s == "Desactivar" {
         return "Desativar".clone()
@@ -3786,8 +3786,8 @@ fn pt_lookup(s: str) -> str {
     if s == "Política gestionada activa" {
         return "Política gerenciada ativa".clone()
     }
-    if s == "Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
-        return "O Tampermonkey está configurado pelo seu administrador (chrome.storage.managed). As configurações e os scripts forçados ficam bloqueados no Studio.".clone()
+    if s == "Bloodmonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
+        return "O Bloodmonkey está configurado pelo seu administrador (chrome.storage.managed). As configurações e os scripts forçados ficam bloqueados no Studio.".clone()
     }
     if s == "Ajustes forzados: {0}" {
         return "Configurações forçadas: {0}".clone()
@@ -3831,8 +3831,8 @@ fn pt_lookup(s: str) -> str {
     if s == "Conectado (puerto {0})" {
         return "Conectado (porta {0})".clone()
     }
-    if s == "Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?" {
-        return "O Tampermonkey será recarregado para aplicar as alterações. Continuar?".clone()
+    if s == "Se recargará Bloodmonkey para aplicar los cambios. ¿Continuar?" {
+        return "O Bloodmonkey será recarregado para aplicar as alterações. Continuar?".clone()
     }
     if s == "Copiado ✓" {
         return "Copiado ✓".clone()
@@ -3933,14 +3933,14 @@ fn pt_lookup(s: str) -> str {
     if s == "Restablecer valores de fábrica" {
         return "Restaurar padrões de fábrica".clone()
     }
-    if s == "¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
-        return "Restaurar o Tampermonkey para os padrões de fábrica? Todos os scripts, configurações e dados serão excluídos.".clone()
+    if s == "¿Restablecer Bloodmonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
+        return "Restaurar o Bloodmonkey para os padrões de fábrica? Todos os scripts, configurações e dados serão excluídos.".clone()
     }
     if s == "No se pudo restablecer de fábrica: {0}" {
         return "Não foi possível restaurar os padrões de fábrica: {0}".clone()
     }
-    if s == "Tampermonkey restablecido de fábrica" {
-        return "Tampermonkey restaurado para os padrões de fábrica".clone()
+    if s == "Bloodmonkey restablecido de fábrica" {
+        return "Bloodmonkey restaurado para os padrões de fábrica".clone()
     }
     if s == "La política gestionada impide restablecer de fábrica." {
         return "A política gerenciada impede restaurar os padrões de fábrica.".clone()
@@ -4927,8 +4927,8 @@ fn fr_lookup(s: str) -> str {
     if s == "Incluir almacenamiento de scripts" {
         return "Inclure le stockage des scripts".clone()
     }
-    if s == "Incluir configuración de Tampermonkey" {
-        return "Inclure les paramètres de Tampermonkey".clone()
+    if s == "Incluir configuración de Bloodmonkey" {
+        return "Inclure les paramètres de Bloodmonkey".clone()
     }
     if s == "Incluir recursos de scripts externos" {
         return "Inclure les ressources de scripts externes".clone()
@@ -5191,14 +5191,14 @@ fn fr_lookup(s: str) -> str {
     if s == "Pega la URL en la barra si no se abrió" {
         return "Collez l'URL dans la barre d'adresse si elle ne s'est pas ouverte".clone()
     }
-    if s == "Tampermonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
-        return "Tampermonkey: ouvrez {0} → Détails → activez \"Allow User Scripts\" et rechargez l'extension.".clone()
+    if s == "Bloodmonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
+        return "Bloodmonkey: ouvrez {0} → Détails → activez \"Allow User Scripts\" et rechargez l'extension.".clone()
     }
     if s == "Falta activar el permiso de user scripts." {
         return "L'autorisation des user scripts n'est pas activée.".clone()
     }
-    if s == "En brave://extensions → Detalles de Tampermonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
-        return "Dans brave://extensions → Détails de Tampermonkey, activez «Allow User Scripts» et rechargez l'extension.".clone()
+    if s == "En brave://extensions → Detalles de Bloodmonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
+        return "Dans brave://extensions → Détails de Bloodmonkey, activez «Allow User Scripts» et rechargez l'extension.".clone()
     }
     if s == "Abrir extensiones" {
         return "Ouvrir les extensions".clone()
@@ -5239,8 +5239,8 @@ fn fr_lookup(s: str) -> str {
     if s == "Abrir el panel de control (Studio)" {
         return "Ouvrir le tableau de bord (Studio)".clone()
     }
-    if s == "Instalar userscript · Tampermonkey" {
-        return "Installer userscript · Tampermonkey".clone()
+    if s == "Instalar userscript · Bloodmonkey" {
+        return "Installer userscript · Bloodmonkey".clone()
     }
     if s == "Descargando el userscript…" {
         return "Téléchargement du userscript…".clone()
@@ -5323,8 +5323,8 @@ fn fr_lookup(s: str) -> str {
     if s == "Instalado «{0}» v{1}." {
         return "Installé «{0}» v{1}.".clone()
     }
-    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey." {
-        return "«Allow User Scripts» n'est pas activé dans brave://extensions → Détails de Tampermonkey.".clone()
+    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Bloodmonkey." {
+        return "«Allow User Scripts» n'est pas activé dans brave://extensions → Détails de Bloodmonkey.".clone()
     }
     if s == "URL no válida." {
         return "URL non valide.".clone()
@@ -5356,14 +5356,14 @@ fn fr_lookup(s: str) -> str {
     if s == "Se actualizaron {0} userscripts" {
         return "{0} userscripts ont été mis à jour".clone()
     }
-    if s == "Instalar userscript con Tampermonkey" {
-        return "Installer le userscript avec Tampermonkey".clone()
+    if s == "Instalar userscript con Bloodmonkey" {
+        return "Installer le userscript avec Bloodmonkey".clone()
     }
     if s == "Por favor, habilita la configuración de extensión «Permitir scripts de usuario»." {
         return "Veuillez activer le paramètre d'extension «Allow User Scripts».".clone()
     }
-    if s == "Abre la página de extensiones → Detalles de Tampermonkey → activa el interruptor" {
-        return "Ouvrez la page des extensions → Détails de Tampermonkey → activez l'interrupteur".clone()
+    if s == "Abre la página de extensiones → Detalles de Bloodmonkey → activa el interruptor" {
+        return "Ouvrez la page des extensions → Détails de Bloodmonkey → activez l'interrupteur".clone()
     }
     if s == "Permitir secuencias de comandos del usuario" {
         return "Autoriser les scripts utilisateur".clone()
@@ -5461,8 +5461,8 @@ fn fr_lookup(s: str) -> str {
     if s == ": los scripts habilitados se registran con chrome.userScripts y se ejecutan solos en las páginas que coinciden con sus @match/@include." {
         return ": les scripts activés sont enregistrés avec chrome.userScripts et s'exécutent automatiquement sur les pages correspondant à leurs motifs @match/@include.".clone()
     }
-    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Tampermonkey." {
-        return ": les scripts avec @run-at context-menu se lancent depuis le popup (Exécuter sur cette page) ou depuis le menu contextuel de Tampermonkey.".clone()
+    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Bloodmonkey." {
+        return ": les scripts avec @run-at context-menu se lancent depuis le popup (Exécuter sur cette page) ou depuis le menu contextuel de Bloodmonkey.".clone()
     }
     if s == ": si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en brave://extensions." {
         return ": si «Allow User Scripts» est absent, le Studio et le popup affichent un avis avec les instructions pour l'activer sur brave://extensions.".clone()
@@ -5470,11 +5470,11 @@ fn fr_lookup(s: str) -> str {
     if s == ": integración con asistentes de IA y sincronización de respaldos en Configuración." {
         return ": intégration avec les assistants IA et synchronisation des sauvegardes dans Paramètres.".clone()
     }
-    if s == "Tam - Tu bot de servicio" {
-        return "Tam - Votre bot de service".clone()
+    if s == "Bloo - Tu bot de servicio" {
+        return "Bloo - Votre bot de service".clone()
     }
-    if s == "¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?" {
-        return "Vous voulez savoir comment autoriser Tampermonkey à accéder aux URI de fichiers locaux ?".clone()
+    if s == "¿Quieres saber cómo permitir que Bloodmonkey acceda a las URI de archivos locales?" {
+        return "Vous voulez savoir comment autoriser Bloodmonkey à accéder aux URI de fichiers locaux ?".clone()
     }
     if s == "¿Necesitas ayuda para sincronizar todos tus scripts instalados con otro navegador?" {
         return "Besoin d'aide pour synchroniser tous vos scripts installés avec un autre navigateur ?".clone()
@@ -5482,8 +5482,8 @@ fn fr_lookup(s: str) -> str {
     if s == "¿Te gustaría saber cómo exportar e importar tus scripts?" {
         return "Vous souhaitez savoir comment exporter et importer vos scripts ?".clone()
     }
-    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Tampermonkey?" {
-        return "Besoin d'aide pour trouver la sortie de la console de Tampermonkey ?".clone()
+    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Bloodmonkey?" {
+        return "Besoin d'aide pour trouver la sortie de la console de Bloodmonkey ?".clone()
     }
     if s == "Desactivar" {
         return "Désactiver".clone()
@@ -5749,8 +5749,8 @@ fn fr_lookup(s: str) -> str {
     if s == "Política gestionada activa" {
         return "Politique gérée active".clone()
     }
-    if s == "Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
-        return "Tampermonkey est configuré par votre administrateur (chrome.storage.managed). Les paramètres et les scripts forcés sont verrouillés dans le Studio.".clone()
+    if s == "Bloodmonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
+        return "Bloodmonkey est configuré par votre administrateur (chrome.storage.managed). Les paramètres et les scripts forcés sont verrouillés dans le Studio.".clone()
     }
     if s == "Ajustes forzados: {0}" {
         return "Paramètres forcés: {0}".clone()
@@ -5794,8 +5794,8 @@ fn fr_lookup(s: str) -> str {
     if s == "Conectado (puerto {0})" {
         return "Connecté (port {0})".clone()
     }
-    if s == "Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?" {
-        return "Tampermonkey va se recharger pour appliquer les modifications. Continuer ?".clone()
+    if s == "Se recargará Bloodmonkey para aplicar los cambios. ¿Continuar?" {
+        return "Bloodmonkey va se recharger pour appliquer les modifications. Continuer ?".clone()
     }
     if s == "Copiado ✓" {
         return "Copié ✓".clone()
@@ -5896,14 +5896,14 @@ fn fr_lookup(s: str) -> str {
     if s == "Restablecer valores de fábrica" {
         return "Rétablir les valeurs par défaut".clone()
     }
-    if s == "¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
-        return "Rétablir Tampermonkey aux valeurs par défaut ? Tous les scripts, paramètres et données seront supprimés.".clone()
+    if s == "¿Restablecer Bloodmonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
+        return "Rétablir Bloodmonkey aux valeurs par défaut ? Tous les scripts, paramètres et données seront supprimés.".clone()
     }
     if s == "No se pudo restablecer de fábrica: {0}" {
         return "Impossible de rétablir les valeurs par défaut: {0}".clone()
     }
-    if s == "Tampermonkey restablecido de fábrica" {
-        return "Tampermonkey rétabli aux valeurs par défaut".clone()
+    if s == "Bloodmonkey restablecido de fábrica" {
+        return "Bloodmonkey rétabli aux valeurs par défaut".clone()
     }
     if s == "La política gestionada impide restablecer de fábrica." {
         return "La stratégie gérée empêche le rétablissement des valeurs par défaut.".clone()
@@ -6890,8 +6890,8 @@ fn de_lookup(s: str) -> str {
     if s == "Incluir almacenamiento de scripts" {
         return "Script-Speicher einschließen".clone()
     }
-    if s == "Incluir configuración de Tampermonkey" {
-        return "Tampermonkey-Einstellungen einschließen".clone()
+    if s == "Incluir configuración de Bloodmonkey" {
+        return "Bloodmonkey-Einstellungen einschließen".clone()
     }
     if s == "Incluir recursos de scripts externos" {
         return "Externe Script-Ressourcen einschließen".clone()
@@ -7154,14 +7154,14 @@ fn de_lookup(s: str) -> str {
     if s == "Pega la URL en la barra si no se abrió" {
         return "URL in die Adressleiste einfügen, falls sie nicht geöffnet wurde".clone()
     }
-    if s == "Tampermonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
-        return "Tampermonkey: {0} öffnen → Details → \"Allow User Scripts\" aktivieren und die Erweiterung neu laden.".clone()
+    if s == "Bloodmonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
+        return "Bloodmonkey: {0} öffnen → Details → \"Allow User Scripts\" aktivieren und die Erweiterung neu laden.".clone()
     }
     if s == "Falta activar el permiso de user scripts." {
         return "Die Berechtigung für User Scripts ist nicht aktiviert.".clone()
     }
-    if s == "En brave://extensions → Detalles de Tampermonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
-        return "In brave://extensions → Tampermonkey-Details «Allow User Scripts» aktivieren und die Erweiterung neu laden.".clone()
+    if s == "En brave://extensions → Detalles de Bloodmonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
+        return "In brave://extensions → Bloodmonkey-Details «Allow User Scripts» aktivieren und die Erweiterung neu laden.".clone()
     }
     if s == "Abrir extensiones" {
         return "Erweiterungen öffnen".clone()
@@ -7202,8 +7202,8 @@ fn de_lookup(s: str) -> str {
     if s == "Abrir el panel de control (Studio)" {
         return "Dashboard öffnen (Studio)".clone()
     }
-    if s == "Instalar userscript · Tampermonkey" {
-        return "Userscript installieren · Tampermonkey".clone()
+    if s == "Instalar userscript · Bloodmonkey" {
+        return "Userscript installieren · Bloodmonkey".clone()
     }
     if s == "Descargando el userscript…" {
         return "Userscript wird heruntergeladen…".clone()
@@ -7286,8 +7286,8 @@ fn de_lookup(s: str) -> str {
     if s == "Instalado «{0}» v{1}." {
         return "»{0}« v{1} installiert.".clone()
     }
-    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey." {
-        return "»Benutzerskripte zulassen« ist in brave://extensions → Tampermonkey-Details nicht aktiviert.".clone()
+    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Bloodmonkey." {
+        return "»Benutzerskripte zulassen« ist in brave://extensions → Bloodmonkey-Details nicht aktiviert.".clone()
     }
     if s == "URL no válida." {
         return "Ungültige URL.".clone()
@@ -7319,14 +7319,14 @@ fn de_lookup(s: str) -> str {
     if s == "Se actualizaron {0} userscripts" {
         return "{0} userscripts wurden aktualisiert".clone()
     }
-    if s == "Instalar userscript con Tampermonkey" {
-        return "userscript mit Tampermonkey installieren".clone()
+    if s == "Instalar userscript con Bloodmonkey" {
+        return "userscript mit Bloodmonkey installieren".clone()
     }
     if s == "Por favor, habilita la configuración de extensión «Permitir scripts de usuario»." {
         return "Bitte die Erweiterungseinstellung »Benutzerskripte zulassen« aktivieren.".clone()
     }
-    if s == "Abre la página de extensiones → Detalles de Tampermonkey → activa el interruptor" {
-        return "Erweiterungsseite öffnen → Tampermonkey-Details → einschalten".clone()
+    if s == "Abre la página de extensiones → Detalles de Bloodmonkey → activa el interruptor" {
+        return "Erweiterungsseite öffnen → Bloodmonkey-Details → einschalten".clone()
     }
     if s == "Permitir secuencias de comandos del usuario" {
         return "Benutzerskripte zulassen".clone()
@@ -7424,8 +7424,8 @@ fn de_lookup(s: str) -> str {
     if s == ": los scripts habilitados se registran con chrome.userScripts y se ejecutan solos en las páginas que coinciden con sus @match/@include." {
         return ": aktivierte Scripts werden mit chrome.userScripts registriert und laufen automatisch auf Seiten, die ihren @match/@include-Mustern entsprechen.".clone()
     }
-    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Tampermonkey." {
-        return ": Scripts mit @run-at context-menu werden über das Popup (Auf dieser Seite ausführen) oder über das Kontextmenü von Tampermonkey gestartet.".clone()
+    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Bloodmonkey." {
+        return ": Scripts mit @run-at context-menu werden über das Popup (Auf dieser Seite ausführen) oder über das Kontextmenü von Bloodmonkey gestartet.".clone()
     }
     if s == ": si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en brave://extensions." {
         return ": fehlt «Allow User Scripts», zeigen Studio und Popup einen Hinweis mit Anleitung zum Aktivieren unter brave://extensions.".clone()
@@ -7433,11 +7433,11 @@ fn de_lookup(s: str) -> str {
     if s == ": integración con asistentes de IA y sincronización de respaldos en Configuración." {
         return ": Integration mit KI-Assistenten und Backup-Synchronisierung in den Einstellungen.".clone()
     }
-    if s == "Tam - Tu bot de servicio" {
-        return "Tam – Ihr Service-Bot".clone()
+    if s == "Bloo - Tu bot de servicio" {
+        return "Bloo – Ihr Service-Bot".clone()
     }
-    if s == "¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?" {
-        return "Möchten Sie wissen, wie Sie Tampermonkey den Zugriff auf lokale Datei-URIs erlauben?".clone()
+    if s == "¿Quieres saber cómo permitir que Bloodmonkey acceda a las URI de archivos locales?" {
+        return "Möchten Sie wissen, wie Sie Bloodmonkey den Zugriff auf lokale Datei-URIs erlauben?".clone()
     }
     if s == "¿Necesitas ayuda para sincronizar todos tus scripts instalados con otro navegador?" {
         return "Benötigen Sie Hilfe beim Synchronisieren aller installierten Scripts mit einem anderen Browser?".clone()
@@ -7445,8 +7445,8 @@ fn de_lookup(s: str) -> str {
     if s == "¿Te gustaría saber cómo exportar e importar tus scripts?" {
         return "Möchten Sie wissen, wie Sie Ihre Scripts exportieren und importieren?".clone()
     }
-    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Tampermonkey?" {
-        return "Benötigen Sie Hilfe beim Finden der Ausgabe der Tampermonkey-Konsole?".clone()
+    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Bloodmonkey?" {
+        return "Benötigen Sie Hilfe beim Finden der Ausgabe der Bloodmonkey-Konsole?".clone()
     }
     if s == "Desactivar" {
         return "Deaktivieren".clone()
@@ -7712,8 +7712,8 @@ fn de_lookup(s: str) -> str {
     if s == "Política gestionada activa" {
         return "Verwaltete Richtlinie aktiv".clone()
     }
-    if s == "Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
-        return "Tampermonkey wird von Ihrer Administration konfiguriert (chrome.storage.managed). Einstellungen und erzwungene Skripte sind im Studio gesperrt.".clone()
+    if s == "Bloodmonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
+        return "Bloodmonkey wird von Ihrer Administration konfiguriert (chrome.storage.managed). Einstellungen und erzwungene Skripte sind im Studio gesperrt.".clone()
     }
     if s == "Ajustes forzados: {0}" {
         return "Erzwungene Einstellungen: {0}".clone()
@@ -7757,8 +7757,8 @@ fn de_lookup(s: str) -> str {
     if s == "Conectado (puerto {0})" {
         return "Verbunden (Port {0})".clone()
     }
-    if s == "Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?" {
-        return "Tampermonkey wird neu geladen, um die Änderungen anzuwenden. Fortfahren?".clone()
+    if s == "Se recargará Bloodmonkey para aplicar los cambios. ¿Continuar?" {
+        return "Bloodmonkey wird neu geladen, um die Änderungen anzuwenden. Fortfahren?".clone()
     }
     if s == "Copiado ✓" {
         return "Kopiert ✓".clone()
@@ -7859,14 +7859,14 @@ fn de_lookup(s: str) -> str {
     if s == "Restablecer valores de fábrica" {
         return "Auf Werkseinstellungen zurücksetzen".clone()
     }
-    if s == "¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
-        return "Tampermonkey auf Werkseinstellungen zurücksetzen? Alle Scripts, Einstellungen und Daten werden gelöscht.".clone()
+    if s == "¿Restablecer Bloodmonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
+        return "Bloodmonkey auf Werkseinstellungen zurücksetzen? Alle Scripts, Einstellungen und Daten werden gelöscht.".clone()
     }
     if s == "No se pudo restablecer de fábrica: {0}" {
         return "Zurücksetzen auf Werkseinstellungen fehlgeschlagen: {0}".clone()
     }
-    if s == "Tampermonkey restablecido de fábrica" {
-        return "Tampermonkey auf Werkseinstellungen zurückgesetzt".clone()
+    if s == "Bloodmonkey restablecido de fábrica" {
+        return "Bloodmonkey auf Werkseinstellungen zurückgesetzt".clone()
     }
     if s == "La política gestionada impide restablecer de fábrica." {
         return "Die verwaltete Richtlinie verhindert das Zurücksetzen auf Werkseinstellungen.".clone()

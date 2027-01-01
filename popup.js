@@ -148,7 +148,7 @@
 
   function instructionsText() {
     return (
-      trFmtDyn('Tampermonkey: abre {0} → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.', extPageUrl())
+      trFmtDyn('Bloodmonkey: abre {0} → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.', extPageUrl())
     );
   }
 
@@ -590,7 +590,7 @@
         } else {
           input.checked = !want;
           setHint(trFmtDyn('Error: {0}', (res && res.error) || 'no se pudo cambiar'));
-          console.error('[Tampermonkey popup] toggle falló', res);
+          console.error('[Bloodmonkey popup] toggle falló', res);
         }
       });
 

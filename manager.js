@@ -402,7 +402,7 @@ body {
   }
 
   function instructionsText() {
-    return trFmt('Tampermonkey: abre {0} → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.', extPageUrl());
+    return trFmt('Bloodmonkey: abre {0} → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.', extPageUrl());
   }
 
   function toast(text, kind) {
@@ -808,7 +808,7 @@ body {
     const coreVersion = (state && state.core && state.core.version) || '';
     if (state && state.ok) {
       extensionVersion = state.extensionVersion || extensionVersion;
-      if (subtitleEl) subtitleEl.textContent = 'v5.5.1';
+      if (subtitleEl) { try { subtitleEl.textContent = 'v' + chrome.runtime.getManifest().version; } catch (_) { subtitleEl.textContent = 'v2.40.0'; } }
       coreBadgeEl.textContent = state.core && state.core.available ? 'Blood ' + coreVersion : tr('Blood no disponible');
     }
     aboutExtVersion.textContent = extensionVersion || '—';
@@ -2947,7 +2947,7 @@ body {
     h.textContent = tr('Política gestionada activa');
     const p = document.createElement('p');
     p.className = 'muted small';
-    p.textContent = tr('Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio.');
+    p.textContent = tr('Bloodmonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio.');
     managedBannerEl.append(h, p);
     const ul = document.createElement('ul');
     const items = [];
@@ -3218,7 +3218,7 @@ body {
   themeToggleBtn.addEventListener('click', () => applyTheme(effectiveTheme() === 'light' ? 'dark' : 'light'));
 
   reloadExtBtn.addEventListener('click', () => {
-    if (window.confirm(tr('Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?'))) chrome.runtime.reload();
+    if (window.confirm(tr('Se recargará Bloodmonkey para aplicar los cambios. ¿Continuar?'))) chrome.runtime.reload();
   });
 
   const openExtensionsPage = async () => {
@@ -3695,12 +3695,12 @@ body {
 
   if (restartExtBtn) {
     restartExtBtn.addEventListener('click', () => {
-      if (window.confirm(tr('Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?'))) chrome.runtime.reload();
+      if (window.confirm(tr('Se recargará Bloodmonkey para aplicar los cambios. ¿Continuar?'))) chrome.runtime.reload();
     });
   }
   if (factoryResetBtn) {
     factoryResetBtn.addEventListener('click', async () => {
-      if (!window.confirm(tr('¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos.'))) return;
+      if (!window.confirm(tr('¿Restablecer Bloodmonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos.'))) return;
       factoryResetBtn.disabled = true;
       const res = await send({ type: 'SD_FACTORY_RESET' });
       if (res && res.ok) {
@@ -3709,7 +3709,7 @@ body {
         } catch (_) {
           /* noop */
         }
-        toast(tr('Tampermonkey restablecido de fábrica'), 'ok');
+        toast(tr('Bloodmonkey restablecido de fábrica'), 'ok');
         setTimeout(() => location.reload(), 400);
         return;
       }
@@ -3953,10 +3953,10 @@ body {
   // Utilidades extra: bot de servicio (Tam), exportación ZIP y botones de Nube
   // ---------------------------------------------------------------------------
   const TAM_TIPS = [
-    '¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?',
+    '¿Quieres saber cómo permitir que Bloodmonkey acceda a las URI de archivos locales?',
     '¿Necesitas ayuda para sincronizar todos tus scripts instalados con otro navegador?',
     '¿Te gustaría saber cómo exportar e importar tus scripts?',
-    '¿Necesitas ayuda para encontrar la salida de la consola de Tampermonkey?'
+    '¿Necesitas ayuda para encontrar la salida de la consola de Bloodmonkey?'
   ];
 
   function initTamBot() {
@@ -4087,7 +4087,7 @@ body {
         toast('No hay scripts que exportar', 'error');
         return;
       }
-      downloadBlob('tampermonkey-scripts.zip', buildZipBlob(files));
+      downloadBlob('bloodmonkey-scripts.zip', buildZipBlob(files));
       toast(trFmt('ZIP exportado ({0} scripts)', files.length), 'ok');
     });
   }

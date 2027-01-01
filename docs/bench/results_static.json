@@ -1,14 +1,14 @@
 {
-  "at": "2027-01-01T22:26:17.282Z",
+  "at": "2027-01-01T22:59:14.984Z",
   "bm": {
     "root": "scriptdeck (archivos de extensión)",
     "files": 50,
-    "bytes": 2104242,
-    "gzipBytes": 636567,
+    "bytes": 2111325,
+    "gzipBytes": 644389,
     "groups": {
       "background.js": {
         "files": 1,
-        "bytes": 181098
+        "bytes": 181090
       },
       "bridge.js": {
         "files": 1,
@@ -16,23 +16,23 @@
       },
       "core.js": {
         "files": 1,
-        "bytes": 61442
+        "bytes": 61441
       },
       "gm-core.js": {
         "files": 1,
-        "bytes": 53651
+        "bytes": 53650
       },
       "install.css": {
         "files": 1,
-        "bytes": 6147
+        "bytes": 6325
       },
       "install.html": {
         "files": 1,
-        "bytes": 2934
+        "bytes": 2906
       },
       "install.js": {
         "files": 1,
-        "bytes": 12641
+        "bytes": 12639
       },
       "managed_schema.json": {
         "files": 1,
@@ -40,19 +40,19 @@
       },
       "manager.css": {
         "files": 1,
-        "bytes": 78697
+        "bytes": 79149
       },
       "manager.html": {
         "files": 1,
-        "bytes": 58365
+        "bytes": 57382
       },
       "manager.js": {
         "files": 1,
-        "bytes": 174750
+        "bytes": 174837
       },
       "manifest.json": {
         "files": 1,
-        "bytes": 1251
+        "bytes": 1270
       },
       "popup.css": {
         "files": 1,
@@ -60,11 +60,11 @@
       },
       "popup.html": {
         "files": 1,
-        "bytes": 6278
+        "bytes": 6248
       },
       "popup.js": {
         "files": 1,
-        "bytes": 30789
+        "bytes": 30787
       },
       "transport-main.js": {
         "files": 1,
@@ -76,7 +76,7 @@
       },
       "icons": {
         "files": 4,
-        "bytes": 4360
+        "bytes": 12499
       },
       "vendor": {
         "files": 28,
@@ -84,7 +84,7 @@
       },
       "wasm": {
         "files": 1,
-        "bytes": 900660
+        "bytes": 899923
       }
     }
   },
@@ -189,17 +189,17 @@
     }
   },
   "bmTop": [
-    "wasm/core.wasm 900660",
-    "background.js 181098",
-    "manager.js 174750",
+    "wasm/core.wasm 899923",
+    "background.js 181090",
+    "manager.js 174837",
     "vendor/codemirror/codemirror.min.js 170535",
     "vendor/acorn.js 116670",
     "vendor/codemirror/keymap/vim.min.js 82673",
-    "manager.css 78697",
-    "core.js 61442",
-    "manager.html 58365",
-    "gm-core.js 53651",
-    "popup.js 30789",
+    "manager.css 79149",
+    "core.js 61441",
+    "manager.html 57382",
+    "gm-core.js 53650",
+    "popup.js 30787",
     "vendor/codemirror/mode/css.min.js 27098"
   ]
 }

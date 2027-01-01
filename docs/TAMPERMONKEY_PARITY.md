@@ -1,21 +1,22 @@
-# Paridad con Tampermonkey 5.5.1 — estado en Bloodmonkey 2.39.0
+# Paridad con Tampermonkey 5.5.1 — estado en Bloodmonkey 2.40.0
 
-> Qué hace Tampermonkey 5.5.1, qué cubre ya Bloodmonkey y qué queda pendiente, con el estado real a 2.39.0.
+> Qué hace Tampermonkey 5.5.1, qué cubre ya Bloodmonkey y qué queda pendiente, con el estado real a 2.40.0.
 > La matriz se apoya en tres fuentes: la **suite de compatibilidad** de 21 pruebas ejecutada en Tampermonkey 5.5.1 y en
-> Bloodmonkey con el mismo Brave y la misma máquina ([COMPARATIVA.md](COMPARATIVA.md)), las **501 comprobaciones** de
+> Bloodmonkey con el mismo Brave y la misma máquina ([COMPARATIVA.md](COMPARATIVA.md)), las **508 comprobaciones** de
 > `tools/validate.mjs`, los **68 tests** del núcleo Blood y las suites E2E/UI del proyecto.
 >
 > Tampermonkey se ha tratado como **caja negra**: se ha medido su comportamiento y leído su documentación pública.
-> Bloodmonkey es una implementación propia; no copia código, CSS, JS, iconos ni textos de Tampermonkey.
-> La interfaz usa la marca Tampermonkey® como referencia de compatibilidad, igual que hacen la página de instalación y el popup.
+> Bloodmonkey es una implementación propia (licencia MIT, marca e iconos propios); no copia código, CSS, JS, iconos ni textos de Tampermonkey.
+> Tampermonkey® se menciona solo como referencia de compatibilidad; desde la 2.40.0 la interfaz usa la marca Bloodmonkey.
 
 Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · ➖ no aplica / descontinuado en Tampermonkey MV3
 
 ## 1. Resumen por área
 
-| Área | Tampermonkey 5.5.1 | Bloodmonkey 2.39.0 |
+| Área | Tampermonkey 5.5.1 | Bloodmonkey 2.40.0 |
 | :--- | :--- | :--- |
-| Ejecución dinámica de scripts (`chrome.userScripts`, sin scripts en el paquete) | ✅ | ✅ registro propio por script, mundo aislado `scriptdeck` y mundo `MAIN` con puente |
+| Ejecución dinámica de scripts (`chrome.userScripts`, sin scripts en el paquete) | ✅ | ✅ registro propio por script, mundo aislado propio por script (`scriptdeck-<id>`) y mundo `MAIN` con puente |
+| Marca e identidad | ™ de su autor | ✅ desde 2.40: Bloodmonkey, iconos, cabecera carmesí, textos y mascota propios; licencia MIT |
 | APIs `GM_*` y `GM.*` | ✅ | ✅ 21/21 pruebas de la suite; rendimiento de `GM_xmlhttpRequest` medido |
 | Directivas de cabecera | ✅ | ✅ incluidas `@sandbox`, `@unwrap`, `@run-in`, `@tag`, `@antifeature`, `@include` regex, `@run-at document-body|context-menu`, SRI |
 | Instalación, actualizaciones, papelera, export/import | ✅ | ✅ más detección de SRI incorrecto (TM 5.5.1 ejecuta el script; Bloodmonkey no lo instala) |
@@ -137,7 +138,7 @@ Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · �
 
 ## 9. Cómo se comprueba
 
-- `node tools/validate.mjs` → **501 comprobaciones** sobre el repositorio y el núcleo WASM.
+- `node tools/validate.mjs` → **508 comprobaciones** sobre el repositorio y el núcleo WASM.
 - `cd blood && blood check .` y `blood test --engine vm` → **68 tests**.
 - Suite E2E/UI del proyecto (instalación, editor, gestor, i18n, seguridad, WebDAV, MCP, …).
 - Banco comparativo con Tampermonkey 5.5.1 real: [COMPARATIVA.md](COMPARATIVA.md).

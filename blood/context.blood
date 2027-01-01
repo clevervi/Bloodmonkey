@@ -102,7 +102,7 @@ pub fn ctx_menu_plan_json(input: str) -> str {
     let commands_on = cx_flag(cx_field(flags, 2), true)
     let b = std.bytes.Bytes.new()
     b.push_byte('{')
-    push_kv_str(mut b, "root", "Tampermonkey")
+    push_kv_str(mut b, "root", "Bloodmonkey")
     b.push_byte(',')
     push_kv_bool(mut b, "enabled", enabled)
     b.push_str(",\"items\":[")
@@ -196,7 +196,7 @@ pub fn ctx_menu_plan_json(input: str) -> str {
         }
     }
     b.push_str("]}")
-    b.to_str() ?? "{\"root\":\"Tampermonkey\",\"enabled\":false,\"items\":[]}"
+    b.to_str() ?? "{\"root\":\"Bloodmonkey\",\"enabled\":false,\"items\":[]}"
 }
 
 // CSS Personalizado: quita caracteres de control (salvo tabulador y salto de línea), neutraliza
@@ -255,7 +255,7 @@ test "contexto: plan del menú contextual con grupos, comandos y scripts" {
     let off = "cmd${u}0${u}s2${u}Beta${u}t1:1:4${u}Apagado"
     let input = "${flags}${r}${c1}${r}${c2}${r}${c3}${r}${run1}${r}${off}"
     let out = ctx_menu_plan_json(input)
-    assert find_sub(out, "\"root\":\"Tampermonkey\"", 0).is_some()
+    assert find_sub(out, "\"root\":\"Bloodmonkey\"", 0).is_some()
     assert find_sub(out, "\"enabled\":true", 0).is_some()
     assert find_sub(out, "{\"id\":\"sd-ctx-grp:s1\",\"parent\":\"sd-menu-root\",\"kind\":\"group\",\"title\":\"Alfa\",\"scriptId\":\"s1\",\"key\":\"\"}", 0).is_some()
     assert find_sub(out, "{\"id\":\"sd-cmd:t1:1:1\",\"parent\":\"sd-ctx-grp:s1\",\"kind\":\"command\",\"title\":\"Hacer algo\",\"scriptId\":\"s1\",\"key\":\"t1:1:1\"}", 0).is_some()
