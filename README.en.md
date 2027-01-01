@@ -8,10 +8,10 @@
 UI, directives and APIs recreated from Tampermonkey 5.5.1, with all the logic in Blood compiled to WebAssembly.</strong></p>
 
 <p align="center">
-  <a href="manifest.json"><img alt="version" src="https://img.shields.io/badge/version-2.37.0-2f7d32?style=flat-square"></a>
-  <a href="blood/package.blood"><img alt="Blood core" src="https://img.shields.io/badge/Blood%20core-3.11.0-bc4c00?style=flat-square"></a>
+  <a href="manifest.json"><img alt="version" src="https://img.shields.io/badge/version-2.38.0-2f7d32?style=flat-square"></a>
+  <a href="blood/package.blood"><img alt="Blood core" src="https://img.shields.io/badge/Blood%20core-3.12.0-bc4c00?style=flat-square"></a>
   <a href="https://github.com/anomalyco/blood"><img alt="68 Blood tests" src="https://img.shields.io/badge/Blood%20tests-68%2F68-1f6feb?style=flat-square"></a>
-  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-494%20checks-1f6feb?style=flat-square"></a>
+  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-498%20checks-1f6feb?style=flat-square"></a>
   <a href="docs/GUIA.md"><img alt="languages" src="https://img.shields.io/badge/languages-ES%20%C2%B7%20EN%20%C2%B7%20PT%20%C2%B7%20FR%20%C2%B7%20DE-8250df?style=flat-square"></a>
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-333333?style=flat-square">
 </p>
@@ -29,8 +29,9 @@ It recreates what Tampermonkey 5.5.1 does by **measuring its behaviour** (no cod
   - `@run-at document-start`: the script runs at **~30 ms** while the page is still loading; Tampermonkey starts at ~80–95 ms on a page with a slow resource and at ~105 ms on an instant page (already loaded).
   - `@grant none` runs in the page world with no wrapper; scripts using `GM_*` go to a dedicated isolated world via `configureWorld({ messaging: true })`.
 - **Secure by default.** SRI on `@require`/`@resource` (a mismatch refuses the install), `@connect` with per-domain confirmation, page filter (whitelist/blacklist), script and `@require` blacklist, restricted local-file access and factory reset blocked by managed policy.
+- **Performance notices**: when a userscript takes longer than expected to run (`slowScriptMs`, 1 s by default), Bloodmonkey records it (max run time and count in the editor's Info tab) and shows a notification, at most once per script every 10 minutes.
 - **Everything in Blood.** Header parsing, URL matching, the planner, manager filters/sorting, security, i18n and UI logic live in `blood/*.blood` → `wasm/core.wasm`. JS is only the glue Chrome requires.
-- **5 languages** (Spanish, English, Brazilian Portuguese, French, German) with automatic detection and the catalogue (648 keys) in the core.
+- **5 languages** (Spanish, English, Brazilian Portuguese, French, German) with automatic detection and the catalogue (653 keys) in the core.
 - **TypeScript and SCSS** compiled to JS/CSS inside the core, no external dependencies.
 
 ## Screenshots
@@ -52,12 +53,12 @@ It recreates what Tampermonkey 5.5.1 does by **measuring its behaviour** (no cod
 
 > Chromium 138+ requires the switch from step 3 to expose `chrome.userScripts`. If it is missing, the Studio and the popup detect it and explain how to turn it on.
 
-## Benchmark summary (Bloodmonkey 2.37.0 vs Tampermonkey 5.5.1)
+## Benchmark summary (Bloodmonkey 2.38.0 vs Tampermonkey 5.5.1)
 
-| Measurement (Brave 158, same machine, clean profiles) | Tampermonkey 5.5.1 | Bloodmonkey 2.37.0 |
+| Measurement (Brave 158, same machine, clean profiles) | Tampermonkey 5.5.1 | Bloodmonkey 2.38.0 |
 | :--- | ---: | ---: |
 | Compatibility suite (21 tests) | 21/21 | 21/21 |
-| Extension package (uncompressed / gzip) | 5.21 MB / 1.70 MB | **2.07 MB / 0.63 MB** |
+| Extension package (uncompressed / gzip) | 5.21 MB / 1.70 MB | **2.09 MB / 0.63 MB** |
 | `GM_xmlhttpRequest`, 50 local requests | 7.37 s | **0.27 s** |
 | Page load with 200 scripts: first → last script | 0.84 s → 0.95 s | **0.05 s → 0.67 s** |
 | Page load with 500 scripts: `DOMContentLoaded` / last script | 0.29 s / **0.97 s** | **0.05 s** / 2.28 s |
@@ -89,7 +90,7 @@ Method, every number, side-by-side screenshots and limitations: [docs/COMPARATIV
 
 ```powershell
 # WASM core + repository checks (no clang needed)
-node tools\validate.mjs                  # 494 checks
+node tools\validate.mjs                  # 498 checks
 
 # Blood package
 cd blood

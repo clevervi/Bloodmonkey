@@ -1,0 +1,118 @@
+{
+  "at": "2027-01-01T17:02:57.699Z",
+  "phases": [
+    {
+      "name": "initial-import-499",
+      "importMs": 5802,
+      "sync": {
+        "registered": 499,
+        "removed": 0,
+        "total": 500,
+        "ms": 4217.7
+      },
+      "cacheKeys": 500
+    },
+    {
+      "name": "cold-sync-no-changes",
+      "sync": {
+        "registered": 0,
+        "removed": 0,
+        "total": 500,
+        "ms": 376
+      }
+    },
+    {
+      "name": "cold-save-small",
+      "ms": 809,
+      "calls": {
+        "reg": [
+          1
+        ],
+        "unreg": []
+      },
+      "sync": {
+        "registered": 1,
+        "removed": 0,
+        "total": 501,
+        "ms": 372
+      },
+      "ok": true
+    },
+    {
+      "name": "cold-import-big-300kb",
+      "ms": 1008,
+      "calls": {
+        "reg": [
+          1
+        ],
+        "unreg": []
+      },
+      "sync": {
+        "registered": 1,
+        "removed": 0,
+        "total": 502,
+        "ms": 353.6
+      },
+      "ok": true
+    },
+    {
+      "name": "cold-toggle-off",
+      "ms": 1472,
+      "calls": {
+        "reg": [
+          1
+        ],
+        "unreg": [
+          1
+        ]
+      },
+      "sync": {
+        "registered": 1,
+        "removed": 0,
+        "total": 502,
+        "ms": 775.7
+      },
+      "ok": true
+    },
+    {
+      "name": "cold-registry-lost-one",
+      "ms": 971,
+      "calls": {
+        "reg": [
+          1
+        ],
+        "unreg": []
+      },
+      "sync": {
+        "registered": 1,
+        "removed": 0,
+        "total": 502,
+        "ms": 727.6
+      }
+    },
+    {
+      "name": "cold-edit-source",
+      "ms": 1960,
+      "calls": {
+        "reg": [
+          1
+        ],
+        "unreg": [
+          1
+        ]
+      },
+      "sync": {
+        "registered": 1,
+        "removed": 0,
+        "total": 502,
+        "ms": 990.5
+      },
+      "ok": true,
+      "editedId": "bench-load-7"
+    },
+    {
+      "name": "cache-after",
+      "cacheKeys": 502
+    }
+  ]
+}

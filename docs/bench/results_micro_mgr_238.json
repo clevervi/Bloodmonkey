@@ -1,0 +1,68 @@
+{
+  "at": "2027-01-01T16:30:19.561Z",
+  "runs": [
+    {
+      "run": 0,
+      "reg": {
+        "importMs": 2042,
+        "total": 501,
+        "regs": 501
+      },
+      "readyMs": 1961,
+      "rows": 501,
+      "heap": {
+        "used": 3854048,
+        "total": 8962048
+      },
+      "ui": "{\"search\":{\"syncMs\":19.3,\"settleMs\":26.4,\"rows\":11},\"sortSize\":{\"syncMs\":69.5,\"settleMs\":183.6,\"rows\":501},\"sortName\":{\"syncMs\":76,\"settleMs\":182.4,\"rows\":501},\"filterOff\":{\"syncMs\":15.8,\"settleMs\":32.7,\"rows\":0},\"rowsAfter\":501}",
+      "editor": "{\"ok\":true,\"len\":307251,\"firstPaintMs\":225,\"settledMs\":239}",
+      "typing": "{\"syncMs\":5.1,\"settleMs\":18.3}",
+      "editorHeap": {
+        "used": 8008548,
+        "total": 15237120
+      }
+    },
+    {
+      "run": 1,
+      "reg": {
+        "importMs": 1738,
+        "total": 501,
+        "regs": 501
+      },
+      "readyMs": 1308,
+      "rows": 501,
+      "heap": {
+        "used": 3855292,
+        "total": 8962048
+      },
+      "ui": "{\"search\":{\"syncMs\":31.6,\"settleMs\":47.5,\"rows\":11},\"sortSize\":{\"syncMs\":130.6,\"settleMs\":280,\"rows\":501},\"sortName\":{\"syncMs\":118.9,\"settleMs\":266.4,\"rows\":501},\"filterOff\":{\"syncMs\":14.6,\"settleMs\":34.1,\"rows\":0},\"rowsAfter\":501}",
+      "editor": "{\"ok\":true,\"len\":307251,\"firstPaintMs\":668,\"settledMs\":693}",
+      "typing": "{\"syncMs\":8.4,\"settleMs\":30.5}",
+      "editorHeap": {
+        "used": 8463320,
+        "total": 14974976
+      }
+    },
+    {
+      "run": 2,
+      "reg": {
+        "importMs": 2096,
+        "total": 501,
+        "regs": 501
+      },
+      "readyMs": 1158,
+      "rows": 501,
+      "heap": {
+        "used": 3854220,
+        "total": 8437760
+      },
+      "ui": "{\"search\":{\"syncMs\":25.8,\"settleMs\":41.5,\"rows\":11},\"sortSize\":{\"syncMs\":94,\"settleMs\":299,\"rows\":501},\"sortName\":{\"syncMs\":115.4,\"settleMs\":300,\"rows\":501},\"filterOff\":{\"syncMs\":42.3,\"settleMs\":65.2,\"rows\":0},\"rowsAfter\":501}",
+      "editor": "{\"ok\":true,\"len\":307251,\"firstPaintMs\":333,\"settledMs\":368}",
+      "typing": "{\"syncMs\":69,\"settleMs\":142.6}",
+      "editorHeap": {
+        "used": 7984652,
+        "total": 15499264
+      }
+    }
+  ]
+}

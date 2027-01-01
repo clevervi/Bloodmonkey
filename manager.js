@@ -160,6 +160,8 @@ body {
   const sfCtxCommands = $('sfCtxCommands');
   const sfSilentUpdate = $('sfSilentUpdate');
   const sfHideAfter = $('sfHideAfter');
+  const sfSlowNotify = $('sfSlowNotify');
+  const sfSlowMs = $('sfSlowMs');
   const sfPageFilter = $('sfPageFilter');
   const sfPageWhitelist = $('sfPageWhitelist');
   const sfPageBlacklist = $('sfPageBlacklist');
@@ -306,7 +308,8 @@ body {
   let cm = null;
   let syncingCm = false;
   let previewTimer = null;
-  let lastListSig = '';
+  let lastListContentSig = ''; // firma del contenido de las filas (sin orden ni selección)
+  const rowCache = new Map(); // id de script -> <li> de su fila (para reordenar/filtrar sin reconstruir)
 
   const prefs = {
     theme: 'light',
@@ -1677,29 +1680,59 @@ body {
       sidebarEmptyEl.append(r1, r2);
     }
     const list = filteredScripts();
-    // Firma de todo lo que afecta a las filas: si no cambia, no se reconstruye el DOM (menos repintados).
+    // Firma del contenido de las filas (independiente del orden, la búsqueda, el filtro o la selección):
+    // si no cambia, se reutilizan los <li> existentes y solo se reordenan/filtran; con cientos de scripts
+    // ordenar o buscar deja de reconstruir el DOM (mucho más rápido que crear 500 filas nuevas).
     const updSig = updates.map((u) => u.id + ':' + u.version).join(',');
-    const sig = JSON.stringify([
-      list.map((s) => [s.id, s.name, s.enabled, s.version, s.size, s.updatedAt, s.description, s.homepage, s.website, s.tags, s.grants, s.matches, s.includes, s.connects, s.requires && s.requires.length, s.update, s.download, s.managed, s.localModified, s.runAt, s.regexIncludes, s.kind, s.world, s.language]),
-      list.map((s) => (stats[s.id] && stats[s.id].runs) || 0),
-      selectedId,
-      detailOpen,
-      Array.from(selectedIds).sort(),
+    const allSorted = scripts.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const contentSig = JSON.stringify([
+      allSorted.map((s) => [s.id, s.name, s.enabled, s.version, s.size, s.updatedAt, s.description, s.homepage, s.website, s.tags, s.grants, s.matches, s.includes, s.connects, s.requires && s.requires.length, s.update, s.download, s.managed, s.localModified, s.runAt, s.regexIncludes, s.kind, s.world, s.language]),
+      allSorted.map((s) => (stats[s.id] && stats[s.id].runs) || 0),
       updSig,
+      managed.active ? '1' : '0',
+      managed.disableScriptDelete ? '1' : '0',
       scripts.length
     ]);
-    if (sig === lastListSig && scriptListEl.childElementCount > 0) {
-      updateListChrome();
-      return;
-    }
-    lastListSig = sig;
-    scriptListEl.textContent = '';
-    if (scripts.length && !list.length) {
+    const emptyFilterRow = () => {
       const p = document.createElement('li');
       p.className = 'tm-list-empty';
       p.textContent = tr('Ningún script coincide con el filtro de búsqueda.');
       scriptListEl.append(p);
       updateListChrome();
+    };
+    if (contentSig === lastListContentSig && rowCache.size > 0) {
+      // Reordenar / filtrar reutilizando los <li> ya creados (conservan sus listeners y su estado).
+      scriptListEl.textContent = '';
+      if (scripts.length && !list.length) {
+        emptyFilterRow();
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      let rn = 0;
+      for (const s of list) {
+        const li = rowCache.get(s.id);
+        if (!li) continue;
+        rn += 1;
+        const on = selectedIds.has(s.id);
+        li.classList.toggle('is-selected', on);
+        li.classList.toggle('active', s.id === selectedId && detailOpen);
+        if (li._sdSel && li._sdSel.checked !== on) li._sdSel.checked = on;
+        if (li._sdNum && li._sdNum.textContent !== String(rn)) li._sdNum.textContent = String(rn);
+        frag.append(li);
+      }
+      scriptListEl.append(frag);
+      updateListChrome();
+      return;
+    }
+    lastListContentSig = contentSig;
+    rowCache.clear();
+    scriptListEl.textContent = '';
+    if (!scripts.length) {
+      updateListChrome();
+      return;
+    }
+    if (scripts.length && !list.length) {
+      emptyFilterRow();
       return;
     }
     const updIds = new Map(updates.map((u) => [u.id, u]));
@@ -1943,6 +1976,9 @@ body {
           selectScript(s.id);
         }
       });
+      li._sdSel = sel;
+      li._sdNum = numEl;
+      rowCache.set(s.id, li);
       rowsFrag.append(li);
     }
     scriptListEl.append(rowsFrag);
@@ -2328,7 +2364,7 @@ body {
       [tr('Tamaño:'), summary ? fmtSize(summary.size) : '—'],
       [tr('Última actualización:'), summary && summary.updatedAt ? fmtDate(summary.updatedAt) : '—'],
       [tr('UUID:'), draft.id || '—'],
-      [tr('Ejecuciones:'), st && st.runs ? String(st.runs) + ' · última: ' + fmtDate(st.lastRun) : '0 (aún no se ha ejecutado)']
+      [tr('Ejecuciones:'), (st && st.runs ? String(st.runs) + ' · última: ' + fmtDate(st.lastRun) : '0 (aún no se ha ejecutado)') + (st && st.maxMs ? ' · ' + trFmt('Tiempo máx. de ejecución: {0} s', (st.maxMs / 1000).toFixed(1)) : '') + (st && st.slow ? ' · ' + tr('Script lento') + ' ×' + st.slow : '')]
     ];
     if (draft.sourceUrl) rows.push([tr('Origen:'), draft.sourceUrl]);
     if (summary && summary.localModified) rows.push([tr('Aviso:'), '⚠ Modificado localmente: se sobrescribirá si aplicas una actualización.']);
@@ -3035,6 +3071,8 @@ body {
     if (sfCtxScripts) sfCtxScripts.checked = settings.contextMenuScripts !== false;
     if (sfCtxCommands) sfCtxCommands.checked = settings.contextMenuCommands !== false;
     if (sfSilentUpdate) sfSilentUpdate.checked = settings.silentScriptUpdate !== false;
+    if (sfSlowNotify) sfSlowNotify.checked = settings.slowScriptNotify !== false;
+    if (sfSlowMs && document.activeElement !== sfSlowMs) sfSlowMs.value = String(Math.min(60000, Math.max(100, Number(settings.slowScriptMs) || 1000)));
     if (sfHideAfter) sfHideAfter.value = String([0, 15000, 30000, 60000, 300000, 3600000].indexOf(Number(settings.updateHideAfter)) !== -1 ? Number(settings.updateHideAfter) : 60000);
     // Seguridad (estilo Tampermonkey 5.5.1)
     if (sfPageFilter) sfPageFilter.value = ['off', 'black', 'white', 'black+white'].indexOf(settings.pageFilterMode) !== -1 ? settings.pageFilterMode : 'black';
@@ -3085,6 +3123,8 @@ body {
           updateNotification: prefUpdateNotify ? prefUpdateNotify.value : 'changelog',
           updateHideAfter: sfHideAfter ? Number(sfHideAfter.value) || 0 : 60000,
           silentScriptUpdate: sfSilentUpdate ? sfSilentUpdate.checked : true,
+      slowScriptNotify: sfSlowNotify ? sfSlowNotify.checked : true,
+      slowScriptMs: sfSlowMs ? Number(sfSlowMs.value) || 1000 : 1000,
           contextMenuEnabled: sfCtxEnabled ? sfCtxEnabled.checked : true,
           contextMenuScripts: sfCtxScripts ? sfCtxScripts.checked : true,
           contextMenuCommands: sfCtxCommands ? sfCtxCommands.checked : true,

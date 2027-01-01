@@ -110,6 +110,8 @@ en `USER_SCRIPT` con `chrome.runtime.sendMessage`/`onUserScriptMessage`, y `tran
 - `GM_xmlhttpRequest` y `GM_download` se ejecutan en el service worker (`fetch` sin CORS y `chrome.downloads`). En `MAIN` pasan por `bridge.js`; en `USER_SCRIPT` van directos por mensajería de user scripts.
 - `GM_info.scriptHandler` es `Bloodmonkey` y `scriptHandlerVersion` es la versión de la extensión.
 
+- **Aviso de «script lento»**: el código inyectado mide el tiempo síncrono de cada userscript (dos marcas de `performance.now()` alrededor del código del usuario, sin envolverlo). Si supera el umbral configurable (`slowScriptMs`, 1000 ms por defecto, 100–60000), el script cuenta como lento: se anota en sus estadísticas (pestaña Info del editor: «Tiempo máx. de ejecución», «Script lento ×N») y se muestra una notificación, como máximo una vez por script cada 10 minutos. Se configura en Configuración > Actualización de Userscript (modo avanzado): casilla «Avisar si un userscript tarda demasiado en ejecutarse» y campo «Umbral de «script lento» (ms)».
+
 ## Lenguajes soportados
 
 El núcleo Blood registra los lenguajes y compila los que necesitan transformación:

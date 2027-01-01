@@ -3,7 +3,7 @@ namespace scriptdeck;
 // Traducciones de la interfaz (i18n) en el nucleo Blood: la clave es el texto original en espanol.
 // OP_I18N (24): entrada idioma + 0x1f + texto -> texto traducido (es y textos sin traduccion devuelven el original).
 // Idiomas: en (ingles), pt / pt-br / pt_br (portugues de Brasil), fr / fr-fr (frances) y de / de-de (aleman).
-// Generado por tools/i18n/gen_i18n.py a partir de tools/i18n/translations_*.json; no editar a mano.
+// Generado a partir del diccionario es->en/pt-BR y los catalogos fr/de; no editar a mano.
 
 pub fn translate_text(input: str) -> str {
     let .Some(sep) = find_byte(input, 0x1f, 0) else { return input.clone() }
@@ -1985,6 +1985,21 @@ fn en_lookup(s: str) -> str {
     if s == "error" {
         return "error".clone()
     }
+    if s == "Avisar si un userscript tarda demasiado en ejecutarse (notificación)" {
+        return "Notify when a userscript takes too long to run (notification)".clone()
+    }
+    if s == "Umbral de «script lento» (ms):" {
+        return "Slow script threshold (ms):".clone()
+    }
+    if s == "Script lento" {
+        return "Slow script".clone()
+    }
+    if s == "El userscript «{0}» ha tardado {1} s en ejecutarse en esta página." {
+        return "The userscript «{0}» took {1} s to run on this page.".clone()
+    }
+    if s == "Tiempo máx. de ejecución: {0} s" {
+        return "Max. run time: {0} s".clone()
+    }
     "".clone()
 }
 
@@ -3932,6 +3947,21 @@ fn pt_lookup(s: str) -> str {
     }
     if s == "error" {
         return "erro".clone()
+    }
+    if s == "Avisar si un userscript tarda demasiado en ejecutarse (notificación)" {
+        return "Avisar se um userscript demorar muito para executar (notificação)".clone()
+    }
+    if s == "Umbral de «script lento» (ms):" {
+        return "Limite de «script lento» (ms):".clone()
+    }
+    if s == "Script lento" {
+        return "Script lento".clone()
+    }
+    if s == "El userscript «{0}» ha tardado {1} s en ejecutarse en esta página." {
+        return "O userscript «{0}» levou {1} s para executar nesta página.".clone()
+    }
+    if s == "Tiempo máx. de ejecución: {0} s" {
+        return "Tempo máx. de execução: {0} s".clone()
     }
     "".clone()
 }
@@ -5881,6 +5911,21 @@ fn fr_lookup(s: str) -> str {
     if s == "error" {
         return "erreur".clone()
     }
+    if s == "Avisar si un userscript tarda demasiado en ejecutarse (notificación)" {
+        return "Avertir si un userscript met trop de temps à s'exécuter (notification)".clone()
+    }
+    if s == "Umbral de «script lento» (ms):" {
+        return "Seuil de « script lent » (ms):".clone()
+    }
+    if s == "Script lento" {
+        return "Script lent".clone()
+    }
+    if s == "El userscript «{0}» ha tardado {1} s en ejecutarse en esta página." {
+        return "Le userscript « {0} » a mis {1} s à s'exécuter sur cette page.".clone()
+    }
+    if s == "Tiempo máx. de ejecución: {0} s" {
+        return "Temps d'exécution max.: {0} s".clone()
+    }
     "".clone()
 }
 
@@ -7828,6 +7873,21 @@ fn de_lookup(s: str) -> str {
     }
     if s == "error" {
         return "Fehler".clone()
+    }
+    if s == "Avisar si un userscript tarda demasiado en ejecutarse (notificación)" {
+        return "Benachrichtigen, wenn ein Userscript zu lange zur Ausführung braucht (Benachrichtigung)".clone()
+    }
+    if s == "Umbral de «script lento» (ms):" {
+        return "Schwellenwert für „langsames Skript“ (ms):".clone()
+    }
+    if s == "Script lento" {
+        return "Langsames Skript".clone()
+    }
+    if s == "El userscript «{0}» ha tardado {1} s en ejecutarse en esta página." {
+        return "Das Userscript „{0}“ hat auf dieser Seite {1} s zur Ausführung gebraucht.".clone()
+    }
+    if s == "Tiempo máx. de ejecución: {0} s" {
+        return "Max. Ausführungszeit: {0} s".clone()
     }
     "".clone()
 }

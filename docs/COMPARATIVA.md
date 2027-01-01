@@ -1,15 +1,17 @@
-# Comparativa medida: Bloodmonkey 2.37.0 frente a Tampermonkey 5.5.1
+# Comparativa medida: Bloodmonkey frente a Tampermonkey 5.5.1
 
 > Banco de pruebas reproducible con el mismo Brave, la misma máquina y perfiles limpios para los dos gestores.
 > Tampermonkey se ha tratado como **caja negra**: se ha medido lo que hace su extensión real 5.5.1.
 > Resultados en bruto: [`docs/bench/`](bench/README.md). Fecha de las medidas: 1 de enero de 2027.
+>
+> Las tablas de las secciones 1 a 5 se midieron con Bloodmonkey **2.37.0**; la sección **6.1** recoge lo medido después en **2.38.0** (firmas de registro persistidas, lista del gestor reutilizable y aviso de «script lento»). Lo que cambia de tamaño en 2.38.0 (el paquete) ya está actualizado en su tabla.
 
 ## 1. Veredicto en una tabla
 
-| Aspecto | Tampermonkey 5.5.1 | Bloodmonkey 2.37.0 | Ventaja |
+| Aspecto | Tampermonkey 5.5.1 | Bloodmonkey 2.38.0 | Ventaja |
 | :--- | :--- | :--- | :--- |
 | Suite de compatibilidad (21 pruebas de APIs y directivas) | 21/21 | 21/21 | empate |
-| Tamaño del paquete (sin comprimir / gzip -9) | 5,21 MB / 1,70 MB (85 archivos) | 2,07 MB / 0,63 MB (50 archivos) | **Bloodmonkey** (2,5× / 2,7× más pequeño) |
+| Tamaño del paquete (sin comprimir / gzip -9) | 5,21 MB / 1,70 MB (85 archivos) | **2,09 MB / 0,63 MB** (50 archivos) | **Bloodmonkey** (2,5× / 2,7× más pequeño) |
 | `GM_xmlhttpRequest`, 50 peticiones locales | 7.369 ms (147 ms por petición) | 274 ms (5,5 ms por petición) | **Bloodmonkey** (27×) |
 | `GM_getValue` / `GM_getValues` (200 ops) | 1,4 ms / 2,2 ms | 0,3 ms / 0,7 ms | **Bloodmonkey** |
 | `GM_setValue` / `GM_getValue+delete` síncronos (200 ciclos) | 24,9 ms / 35,6 ms | 70,0 ms / 138,5 ms | Tampermonkey |
@@ -19,7 +21,7 @@
 | Carga con 500 scripts: DCL / 1.er script / último script | 294 / 676 / 968 ms | 45 / 166 / 2.278 ms | mixto: Bloodmonkey arranca antes y no frena la página; Tampermonkey termina antes |
 | Alta de 500 scripts | 709 s instalando uno a uno con su diálogo (1,4 s c/u) | 1,90 s importando en lote (2.36: 85,9 s) | **Bloodmonkey** (vías distintas, ver §4.2) |
 | Gestor con ~500 scripts: carga | 1,64 s | 1,30–1,80 s (mediana 1,75 s) | empate |
-| Gestor con 500 scripts: buscar / ordenar | no medido (sin campo de texto en el DOM del dashboard nuevo) | 24–72 ms / 0,44–1,55 s | — |
+| Gestor con 500 scripts: buscar / ordenar | no medido (sin campo de texto en el DOM del dashboard nuevo) | 24–72 ms / **0,18–0,30 s** (filas reutilizadas en 2.38.0) | — |
 | Editor, abrir script de 300 KB | 607 ms (pestaña nueva) | 487 ms (mediana; en la misma pestaña) | empate |
 | Editor, escribir con el script de 300 KB abierto | 22,8 ms | 10–17 ms | **Bloodmonkey** |
 | Heap del service worker tras 500 scripts | 37,6 MiB usados / 77,9 MiB totales | 15,2 MiB usados / 19,4 MiB totales | **Bloodmonkey** |
@@ -39,7 +41,7 @@ Lectura rápida: **la compatibilidad es la misma (21/21)**; Bloodmonkey gana cla
 | Navegador | Brave **158.1.100.59** (Chromium 158), modo `--headless=new` |
 | Sistema | Windows 11 Pro, Intel Core i3-1115G4 (4 hilos), **3,7 GB de RAM** (un portátil pequeño: la máquina se comparte con el navegador del usuario, de ahí el ruido entre pasadas) |
 | Tampermonkey® | **5.5.1** unpacked (ID `mmdjmciajknpildgdcpfiifcoodmgggj`), perfil nuevo por prueba |
-| Bloodmonkey | **2.36.0** (referencia) y **2.37.0** (código de este repositorio), ID `dfjdhjmfjoklbghlkmegfahpmeholgob`, perfil nuevo por prueba |
+| Bloodmonkey | **2.36.0** (referencia), **2.37.0** y **2.38.0** (código de este repositorio), ID `dfjdhjmfjoklbghlkmegfahpmeholgob`, perfil nuevo por prueba |
 | Servidor | Node local en `127.0.0.1` con páginas de prueba, `/echo`, `/req.js`, `/res.txt` y los userscripts de prueba |
 | Control | Chrome DevTools Protocol por WebSocket: navegación, `Runtime.evaluate`, `Runtime.getHeapUsage`, `Page.captureScreenshot` |
 
@@ -66,13 +68,13 @@ El resto del tráfico de red del navegador se bloquea (`--host-resolver-rules=MA
 
 ## 3. Tamaño del paquete
 
-| | Bloodmonkey 2.36.0 | **Bloodmonkey 2.37.0** | Tampermonkey 5.5.1 |
-| :--- | ---: | ---: | ---: |
-| Archivos de la extensión | 50 | **50** | 85 |
-| Bytes sin comprimir | 1.880.533 (1,8 MiB) | **2.074.706 (2,0 MiB)** | 5.205.612 (5,0 MiB) |
-| gzip -9 | 564.076 | **626.494 (0,6 MiB)** | 1.695.972 (1,6 MiB) |
+| | Bloodmonkey 2.36.0 | Bloodmonkey 2.37.0 | **Bloodmonkey 2.38.0** | Tampermonkey 5.5.1 |
+| :--- | ---: | ---: | ---: | ---: |
+| Archivos de la extensión | 50 | 50 | **50** | 85 |
+| Bytes sin comprimir | 1.880.533 (1,8 MiB) | 2.074.706 (2,0 MiB) | **2.087.593 (2,0 MiB)** | 5.205.612 (5,0 MiB) |
+| gzip -9 | 564.076 | 626.494 (0,6 MiB) | **630.993 (0,6 MiB)** | 1.695.972 (1,6 MiB) |
 
-- En Bloodmonkey 2.37.0 el mayor peso es el núcleo (`wasm/core.wasm`, 896.739 B: es donde viven ahora los 4 catálogos i18n), seguido de `manager.js` (172 KB), CodeMirror 5.65.16 vendorizado (170 KB + 83 KB del keymap Vim) y `background.js` (169 KB).
+- En Bloodmonkey 2.38.0 el mayor peso es el núcleo (`wasm/core.wasm`, 900.660 B: es donde viven los 4 catálogos i18n), seguido de `manager.js` (176 KB), CodeMirror 5.65.16 vendorizado (170 KB + 83 KB del keymap Vim) y `background.js` (172 KB).
 - En Tampermonkey destacan `background.js` (615 KB), `extension.js` (535 KB), `editor.js` (410 KB), `style.css` (435 KB) y `vendor/eslint/eslint.js` (1,5 MB).
 - La comparación de tamaño es entre paquetes instalados; ninguno de los dos incluye userscripts (ambos los guardan en el navegador).
 
@@ -120,7 +122,7 @@ Referencia de Bloodmonkey 2.36.0 (mismas condiciones, mediana en caliente): 50 s
 - **No es una comparación 1:1**: Bloodmonkey registra los 500 en una importación de respaldo sin diálogo (JSON), mientras que Tampermonkey los instala de uno en uno pasando por su página de confirmación (abrir el `.user.js`, esperar `ask.html`, pulsar Instalar). Los ~1,4 s por script de Tampermonkey son casi todo ida y vuelta de su interfaz; no miden su almacenamiento. Aun así, es la forma real de instalar 500 scripts en Tampermonkey y de importarlos en Bloodmonkey.
 - El coste de Bloodmonkey 2.36.0 era **cuadrático** (cada llamada a `chrome.userScripts.register` con un solo script reescribe el registro completo): 12,7 → 68 → 172 ms por script. En 2.37.0 se compilan los códigos y se registran en bloques de 50 con una sola llamada por bloque (si un bloque falla se cae a registro individual), lo que deja el coste en 1,9–3,8 ms por script: **45× más rápido** con 500.
 - En estado estable, añadir un script de 300 KB a un registro de 503 tarda 0,84 s (de ellos 0,14 s de sincronización).
-- Tras reiniciarse el service worker, la primera sincronización debe reconciliar el registro (las firmas viven en memoria): con 500 scripts pequeños ya registrados y uno nuevo de 300 KB tardó 25–31 s en 2.37.0 (baja los 500 con `unregister`, los vuelve a registrar en lotes y suma el grande); desde un registro vacío, 500 scripts con el de 300 KB tardan 2,6–8,4 s. En 2.36.0 ese mismo caso era aún peor (registro individual). Es el siguiente candidato a optimizar (persistir las firmas).
+- Tras reiniciarse el service worker en 2.37.0, la primera sincronización tenía que reconciliar el registro (las firmas vivían en memoria): con 500 scripts pequeños ya registrados y uno nuevo de 300 KB tardó 25–31 s (bajaba los 500 con `unregister`, los volvía a registrar en lotes y sumaba el grande); desde un registro vacío, 500 scripts con el de 300 KB tardaban 2,6–8,4 s. **Resuelto en 2.38.0** con las firmas persistidas: ver §6.1.
 
 ### 4.3 APIs `GM_*` / `GM.*`
 
@@ -151,12 +153,12 @@ Tiempos de 200 operaciones (100 en las de promesa), en milisegundos, dentro de u
 | Heap JS del gestor | 10,4 MiB usados / 23,5 MiB totales | 22,4 MiB / 37,2 MiB |
 | Buscar «Bench Load 49» (sincronizar + pintar) | 24–72 ms (mediana 35 ms; 501 → 11 filas) | no medido |
 | Filtrar desactivados | 27–138 ms (mediana 45 ms) | no medido |
-| Ordenar por tamaño (501 filas), hasta pintar | 401–1.553 ms (mediana 788 ms), síncrono 191–820 ms | no medido |
+| Ordenar por tamaño (501 filas), hasta pintar | **0,18–0,30 s** (mediana 0,28 s; 2.38.0), síncrono 70–131 ms; en 2.37.0: 0,40–1,55 s (mediana 0,79 s) | no medido |
 | Abrir el script de 300 KB en el editor | **487 ms** (mediana de 3; rango 480–874 ms) | 607 ms (abre en pestaña nueva) |
 | Escribir en la línea 1 del editor (síncrono / pintado) | **10–17 ms** / 24–33 ms | 22,8 ms / 24 ms |
 | Heap de la página del editor | 12,0–17,2 MiB | 7,5 MiB (pestaña dedicada) |
 
-- Ordenar 500 filas es la operación más lenta del gestor de Bloodmonkey (reconstruye la lista en un `DocumentFragment` y la inserta de una vez). La dispersión entre pasadas es alta por la carga de la máquina y no permite afirmar mejora en 2.37.0 (en 2.36.0, una sola pasada: 635 ms hasta pintar).
+- Ordenar 500 filas era la operación más lenta del gestor de Bloodmonkey (en 2.37.0 reconstruía las 500 filas `li` en cada cambio; en 2.36.0, 635 ms en una pasada). En 2.38.0 las filas se reutilizan al ordenar, buscar o filtrar: **0,28 s** de mediana hasta pintar (rango 0,18–0,30 s), sin reconstruir el DOM.
 - En Tampermonkey no se pudo medir la búsqueda ni el orden de su dashboard nuevo (sin campo de texto en el DOM y con su filtro multiselect). Su carga inicial con 508 filas sí es comparable.
 
 ### 4.5 Memoria del service worker y exportación
@@ -216,7 +218,7 @@ Otras sondas:
 
 Sobre `document-start`: en una página instantánea el script de Tampermonkey llega cuando la página ya ha terminado de cargar (`readyState=complete`) porque su puesta en marcha tarda ~60–80 ms más que Bloodmonkey; en la página lenta se ve que **ninguno de los dos espera al `load`**: ambos ejecutan con la página a medias (`loading`, sin `<body>`). Es decir, los dos cumplen `document-start`; Bloodmonkey arranca algo antes.
 
-## 6. Qué se ha mejorado en 2.37.0 a raíz de los datos
+## 6. Qué se ha mejorado a raíz de los datos (2.37.0 y 2.38.0)
 
 | | 2.36.0 | 2.37.0 | Mejora |
 | :--- | ---: | ---: | :--- |
@@ -227,6 +229,21 @@ Sobre `document-start`: en una página instantánea el script de Tampermonkey ll
 | Gestor con 500 scripts: ordenar hasta pintar | 635 ms (1 pasada) | 401–1.553 ms (3 pasadas) | sin mejora concluyente |
 
 El registro en lote (bloques de 50 en una llamada a `chrome.userScripts.register`, con caída a registro individual si un bloque falla) elimina el comportamiento cuadrático. El resto de cambios de 2.37.0 son idiomas (fr/de, Blood 3.11.0) y la lista del gestor en un `DocumentFragment` (sin mejora medible, se mantiene por ser más limpio).
+
+### 6.1 Actualización 2.38.0 (medido después de las tablas anteriores)
+
+| Prueba | Antes (2.37.0) | Ahora (2.38.0) |
+| :--- | :--- | :--- |
+| Reiniciar el service worker con 500 scripts y no cambiar nada | se re-registraban los 501 (hasta 25–31 s sobre un registro existente) | **0 registros** (~0,4 s: reconciliar con `getScripts()` y comprobar las firmas guardadas) |
+| Igual, guardando 1 script pequeño o importando uno de 300 KB | 1 llamada de 1 tras re-registrar todo lo demás | **1 llamada de 1** (0,8–1,0 s en total con la máquina cargada) |
+| Igual, desactivando / reactivando / editando / borrando un script | — | solo ese script (1 `unregister` o 1 `register` de 1) |
+| Chrome pierde un registro (p. ej. tras reiniciar el navegador) | — | la siguiente sincronización vuelve a registrar solo ese; un `Duplicate script ID` de Chrome se adopta sin error |
+| Ordenar 501 filas hasta pintar (3 pasadas, mediana) | 0,79 s (0,40–1,55 s) | **0,28 s** (0,18–0,30 s) |
+| Buscar / filtrar (mediana hasta pintar) | 35 / 45 ms | 41 / 34 ms (igual: ya se reconstruía poco) |
+| Aviso de «script lento» (overhead) | — | ~440 caracteres más de código inyectado por script (dos `performance.now()` y una comprobación); la carga con 500 scripts sigue en el rango de 2,3–2,6 s (sin cambio apreciable) |
+| Paquete | 2,07 MB / 626.494 B gzip | 2,09 MB / 630.993 B gzip (+4,5 KB: cadenas i18n y código nuevo) |
+
+Resultados en bruto: `docs/bench/results_bm_persist.json` (firmas en frío), `docs/bench/results_micro_mgr_238.json` (3 pasadas de gestor y editor con reutilización de filas), `docs/bench/results_bm_238.json` (banco completo con 2.38.0) y `docs/bench/results_bm_238_note.txt`.
 
 ## 7. Capturas lado a lado
 
@@ -244,5 +261,5 @@ Mismos 9 userscripts de demostración en perfiles limpios, misma ventana (1400×
 
 - **Compatibilidad**: empate medido (21/21) con una diferencia de enfoque: Bloodmonkey pone `@grant unsafeWindow` en el mundo de la página y Tampermonkey lo deja en su sandbox con proxy; Bloodmonkey rechaza un SRI incorrecto y pregunta por `@connect` por defecto, Tampermonkey no.
 - **Rendimiento**: Bloodmonkey es mucho más rápido en `GM_xmlhttpRequest`, en tamaño, en memoria del service worker, en `GM_getValue`/`GM_getValues`, en `document-start` y en no penalizar la carga de la página; Tampermonkey es más rápido en `GM_setValue` síncrono y en el coste marginal por script cuando hay cientos. El registro en lote de la 2.37.0 deja la importación de 500 scripts en menos de 2 s.
-- **Lo que queda por optimizar** (según estos datos): persistir las firmas de registro para no re-registrar todo tras reiniciar el service worker (25–31 s con 500 scripts) y el ordenado de la lista del gestor (0,4–1,5 s con 500 filas).
-- **Lo que queda por implementar** para igualar a Tampermonkey 5.5.1: ver [TAMPERMONKEY_PARITY.md](TAMPERMONKEY_PARITY.md) (editor externo VS Code, avisos de script lento, nubes OAuth, Firefox).
+- **Optimizaciones aplicadas en 2.38.0** a partir de estos datos: firmas de registro persistidas (sin re-registrar todo tras reiniciar el service worker) y lista del gestor con reutilización de filas (ordenar 500 filas: 0,28 s de mediana).
+- **Lo que queda por implementar** para igualar a Tampermonkey 5.5.1: ver [TAMPERMONKEY_PARITY.md](TAMPERMONKEY_PARITY.md) (editor externo VS Code, nubes OAuth, Firefox). El aviso de «script lento» ya está implementado en 2.38.0.

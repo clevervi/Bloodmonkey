@@ -19,6 +19,7 @@ const STORE_STATS = 'stats';
 const STORE_MCP_STATUS = 'mcpStatus';
 const STORE_GM_VALUES = 'gmValues';
 const STORE_MANAGED = 'managedState';
+const STORE_REG_SIGS = 'regSigs'; // firmas (hash) de los userScripts registrados; sobreviven al reinicio del service worker
 const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
 const DEFAULT_ICON = 'icons/icon128.png';
 // Lista blanca de extensiones por defecto para GM_download (misma idea que Tampermonkey: regex /.../ y .ext).
@@ -62,6 +63,8 @@ const DEFAULT_SETTINGS = {
   updateNotification: 'changelog',
   updateHideAfter: 60000,
   silentScriptUpdate: true,
+  slowScriptNotify: true,
+  slowScriptMs: 1000,
   contextMenuEnabled: true,
   contextMenuScripts: true,
   contextMenuCommands: true,
@@ -82,6 +85,13 @@ const DEFAULT_SETTINGS = {
   uiLang: 'es'
 };
 const UPDATE_ALARM = 'sd-update-check';
+// Aviso de «script lento»: umbral configurable (slowScriptMs, 100-60000 ms) y como máximo una
+// notificación por script cada 10 minutos.
+const SLOW_NOTIFY_COOLDOWN_MS = 10 * 60 * 1000;
+const slowNotifyAt = new Map(); // id de script -> última notificación de «script lento»
+function slowScriptMsOf(settings) {
+  return Math.min(60000, Math.max(100, Number(settings && settings.slowScriptMs) || 1000));
+}
 
 // Puente MCP (WebSocket local contra tools/scriptdeck-mcp.mjs)
 let mcpSocket = null;
@@ -574,6 +584,8 @@ async function saveSettingsNow(patch) {
       next.updateNotification = no.updateNotification;
       next.updateHideAfter = Number(no.updateHideAfter) || 0;
       next.silentScriptUpdate = !!no.silentScriptUpdate;
+  next.slowScriptNotify = !(next.slowScriptNotify === false || next.slowScriptNotify === 0 || next.slowScriptNotify === '0' || next.slowScriptNotify === 'false');
+  next.slowScriptMs = Math.min(60000, Math.max(100, Number(next.slowScriptMs) || 1000));
       next.contextMenuEnabled = !!no.contextMenuEnabled;
       next.contextMenuScripts = !!no.contextMenuScripts;
       next.contextMenuCommands = !!no.contextMenuCommands;
@@ -1228,6 +1240,21 @@ async function setStats(map) {
   await chrome.storage.local.set({ [STORE_STATS]: map || {} });
 }
 
+// Actualiza el mapa de estadísticas de forma serializada: varios SD_SCRIPT_RUN / SD_SCRIPT_TIME de la
+// misma carga de página pueden llegar a la vez y, sin cola, la última escritura pisaría a las demás.
+let statsWriteChain = Promise.resolve();
+function updateStats(mutator) {
+  statsWriteChain = statsWriteChain
+    .then(async () => {
+      const stats = await getStats();
+      const res = mutator(stats);
+      await setStats(stats);
+      return res;
+    })
+    .catch(() => null);
+  return statsWriteChain;
+}
+
 async function getGmValues() {
   try {
     const data = await chrome.storage.local.get(STORE_GM_VALUES);
@@ -1516,6 +1543,12 @@ function wrapPageGate(gate, body) {
   return gate + '\nif (!__sdPageSkip) {\n' + body + '\n}\n';
 }
 
+// Medición del tiempo síncrono del userscript para el aviso de «script lento»: se marca el inicio justo antes
+// del código del usuario y al terminar se informa al service worker si ha tardado 50 ms o más (el umbral y
+// la notificación se deciden allí, según slowScriptMs / slowScriptNotify).
+const SCRIPT_TIME_START_JS = '__SCRIPTDECK_META__.t0=(typeof performance!=="undefined"&&performance.now?performance.now():Date.now());\n';
+const SCRIPT_TIME_END_JS = '(function(){try{var m=__SCRIPTDECK_META__;if(!m||typeof m.t0!=="number")return;var n=(typeof performance!=="undefined"&&performance.now?performance.now():Date.now());var d=n-m.t0;if(!(d>=50))return;var a=globalThis.__SCRIPTDECK_ADAPTER__;if(!a||typeof a.send!=="function")return;a.send("SD_SCRIPT_TIME",{ms:Math.round(d*10)/10,url:String(location.href||"").slice(0,300)});}catch(e){}})();\n';
+
 function buildCode(s, shims, handlerVersion, pageGate) {
   const metaJs = 'var __SCRIPTDECK_META__ = ' + JSON.stringify(metaForScript(s, handlerVersion)) + ';\n';
   const safeName = String(s.id).replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -1524,7 +1557,7 @@ function buildCode(s, shims, handlerVersion, pageGate) {
   }
   const transport = s.world === 'MAIN' ? shims.main : shims.user;
   const requires = s.requiresCode ? s.requiresCode + '\n;\n' : '';
-  let body = transport + '\n;\n' + requires + String(s.code || '');
+  let body = transport + '\n;\n' + requires + SCRIPT_TIME_START_JS + String(s.code || '') + '\n;\n' + SCRIPT_TIME_END_JS;
   if (effectiveRunAt(s) === 'document_body') body = wrapDocumentBody(body);
   const gated = buildRegexGate(s, body);
   return metaJs + wrapPageGate(pageGate || '', gated || body) + '\n//# sourceURL=scriptdeck://' + safeName + '/script.js\n';
@@ -1539,7 +1572,62 @@ let lastBridgeSig = '';
 let lastMenuSig = '';
 let worldConfigured = false;
 let knownRegIds = null; // Set de ids 'sd-*' registrados actualmente (null = hay que reconciliar con chrome.userScripts.getScripts)
-const lastRegSigs = new Map(); // id de registro -> firma del último registro correcto (registro incremental)
+const lastRegSigs = new Map(); // id de registro -> firma (hash) del último registro correcto (registro incremental)
+let regSigsLoaded = false; // ¿se han cargado ya las firmas persistidas en storage.local?
+let regSigsDirty = false; // hay cambios en lastRegSigs pendientes de guardar
+
+// Hash rápido de la firma de registro (dos FNV-1a de 32 bits + longitud): permite persistir las firmas
+// sin duplicar el JSON de cada script y reutilizarlas tras reiniciar el service worker (antes se
+// re-registraban todos los scripts en la primera sincronización tras cada reinicio).
+function hashRegSig(str) {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b);
+  }
+  return (h1 >>> 0).toString(36) + '-' + (h2 >>> 0).toString(36) + '-' + str.length.toString(36);
+}
+
+function regSigFor(s, handlerVersion, pageGate) {
+  return handlerVersion + '|' + pageGate + '|' + hashRegSig(JSON.stringify(s));
+}
+
+// Al arrancar el navegador, Chrome carga su registro persistido de userScripts de forma asíncrona:
+// getScripts() puede devolver una lista parcial. Si un script que ya existía se intenta registrar otra
+// vez, Chrome responde «Duplicate script ID»: se adopta como registrado en lugar de dar error.
+function isDuplicateRegError(e) {
+  return /duplicate script id/i.test(String((e && e.message) || e || ''));
+}
+
+async function loadRegSigs() {
+  if (regSigsLoaded) return;
+  regSigsLoaded = true;
+  try {
+    const data = await chrome.storage.local.get(STORE_REG_SIGS);
+    const saved = data && data[STORE_REG_SIGS];
+    if (saved && typeof saved === 'object') {
+      for (const id of Object.keys(saved)) {
+        if (!lastRegSigs.has(id)) lastRegSigs.set(id, String(saved[id]));
+      }
+    }
+  } catch (_) {
+    /* noop */
+  }
+}
+
+async function saveRegSigsIfDirty() {
+  if (!regSigsDirty) return;
+  regSigsDirty = false;
+  try {
+    const out = {};
+    for (const [id, sig] of lastRegSigs) out[id] = sig;
+    await chrome.storage.local.set({ [STORE_REG_SIGS]: out });
+  } catch (_) {
+    regSigsDirty = true;
+  }
+}
 // Última sincronización (diagnóstico de rendimiento y pruebas): cuántos scripts se registraron/retiraron y cuánto tardó.
 let syncRunCount = 0;
 let lastSyncInfo = { at: 0, ms: 0, registered: 0, removed: 0, total: 0, runs: 0, apiAvailable: false };
@@ -1575,6 +1663,7 @@ async function doSyncAll() {
   } catch (_) {
     /* noop */
   }
+  await loadRegSigs();
   const scripts = await getScriptsMap();
   const settingsSync = await getSettings();
   const pageGate = pageGateFor(settingsSync);
@@ -1642,6 +1731,7 @@ async function doSyncAll() {
       plan = [];
     }
     const handlerVersion = chrome.runtime.getManifest().version;
+    regSigsDirty = true;
     // Registro incremental: solo se (des)registran los scripts nuevos, cambiados o eliminados.
     // Evita desregistrar y reinyectar TODOS los scripts cuando solo cambia uno; knownRegIds evita
     // además pedir chrome.userScripts.getScripts() (que devuelve el código de todos) en cada sincronización.
@@ -1661,7 +1751,7 @@ async function doSyncAll() {
       for (const reg of plan) {
         const s = byRegId[reg.id];
         if (!s) continue;
-        const sig = handlerVersion + '|' + pageGate + '|' + JSON.stringify(s);
+        const sig = regSigFor(s, handlerVersion, pageGate);
         if (lastRegSigs.get(reg.id) === sig && knownRegIds.has(reg.id)) continue;
         toRegister.push({ reg, s, sig });
       }
@@ -1721,9 +1811,15 @@ async function doSyncAll() {
                 lastRegSigs.set(p.reg.id, p.sig);
                 if (knownRegIds) knownRegIds.add(p.reg.id);
               } catch (e) {
-                lastRegSigs.delete(p.reg.id);
-                runtime.errors[p.s.id] = errText(e);
-                console.error('[Bloodmonkey] No se pudo registrar', p.s.id, e);
+                if (isDuplicateRegError(e)) {
+                  lastRegSigs.set(p.reg.id, p.sig);
+                  if (knownRegIds) knownRegIds.add(p.reg.id);
+                  delete runtime.errors[p.s.id];
+                } else {
+                  lastRegSigs.delete(p.reg.id);
+                  runtime.errors[p.s.id] = errText(e);
+                  console.error('[Bloodmonkey] No se pudo registrar', p.s.id, e);
+                }
               }
             }
           }
@@ -1753,11 +1849,17 @@ async function doSyncAll() {
             const code = buildCode(s, shims, handlerVersion, pageGate);
             await us.register([Object.assign({}, reg, { js: [{ code }] })]);
             regCount++;
-            lastRegSigs.set(reg.id, handlerVersion + '|' + pageGate + '|' + JSON.stringify(s));
+            lastRegSigs.set(reg.id, regSigFor(s, handlerVersion, pageGate));
             knownRegIds.add(reg.id);
           } catch (e2) {
-            runtime.errors[s.id] = errText(e2);
-            console.error('[Bloodmonkey] No se pudo registrar', s.id, e2);
+            if (isDuplicateRegError(e2)) {
+              lastRegSigs.set(reg.id, regSigFor(s, handlerVersion, pageGate));
+              knownRegIds.add(reg.id);
+              delete runtime.errors[s.id];
+            } else {
+              runtime.errors[s.id] = errText(e2);
+              console.error('[Bloodmonkey] No se pudo registrar', s.id, e2);
+            }
           }
         }
       }
@@ -1814,6 +1916,7 @@ async function doSyncAll() {
     runs: syncRunCount,
     apiAvailable: !!us
   };
+  await saveRegSigsIfDirty();
   await chrome.storage.local.set({ [STORE_RUNTIME]: runtime });
   await updateBadgeForActiveTab();
   // El menú contextual solo se reconstruye si cambian sus casillas o los scripts @run-at context-menu.
@@ -3894,15 +3997,62 @@ const HANDLERS = {
     if (!id) return { ok: false };
     const scripts = await getScriptsMap();
     if (!scripts[id]) return { ok: false };
-    const stats = await getStats();
-    const cur = stats[id] || { runs: 0, lastRun: 0 };
-    cur.runs = (cur.runs || 0) + 1;
-    cur.lastRun = Date.now();
-    if (msg.url) cur.lastUrl = String(msg.url);
-    stats[id] = cur;
-    await setStats(stats);
+    await updateStats((stats) => {
+      const cur = stats[id] || { runs: 0, lastRun: 0 };
+      cur.runs = (cur.runs || 0) + 1;
+      cur.lastRun = Date.now();
+      if (msg.url) cur.lastUrl = String(msg.url);
+      stats[id] = cur;
+    });
     await updateBadgeForActiveTab();
     return { ok: true };
+  },
+
+  SD_SCRIPT_TIME: async (msg) => {
+    const id = String(msg.sdScriptId || '');
+    const ms = Math.round(Math.max(0, Math.min(600000, Number(msg.ms) || 0)) * 10) / 10;
+    if (!id || !(ms >= 50)) return { ok: false };
+    const scripts = await getScriptsMap();
+    const s = scripts[id];
+    if (!s) return { ok: false };
+    const settings = await getSettings();
+    const threshold = slowScriptMsOf(settings);
+    const slow = ms >= threshold;
+    let notify = false;
+    await updateStats((stats) => {
+      const cur = stats[id] || { runs: 0, lastRun: 0 };
+      cur.lastMs = ms;
+      if (!(cur.maxMs >= ms)) {
+        cur.maxMs = ms;
+        cur.maxMsAt = Date.now();
+      }
+      if (slow) {
+        cur.slow = (cur.slow || 0) + 1;
+        cur.lastSlowAt = Date.now();
+        cur.lastSlowMs = ms;
+        const lastNotified = slowNotifyAt.get(id) || 0;
+        if (settings.slowScriptNotify !== false && Date.now() - lastNotified >= SLOW_NOTIFY_COOLDOWN_MS) {
+          slowNotifyAt.set(id, Date.now());
+          notify = true;
+        }
+      }
+      stats[id] = cur;
+    });
+    if (notify) {
+      try {
+        await showTimedNotification(
+          'sd-slow-' + id + '-' + Date.now(),
+          {
+            title: trSw('Script lento'),
+            message: trSwFmt('El userscript «{0}» ha tardado {1} s en ejecutarse en esta página.', s.name || id, (ms / 1000).toFixed(1))
+          },
+          Number(settings.updateHideAfter) || 0
+        );
+      } catch (_) {
+        /* noop */
+      }
+    }
+    return { ok: true, ms, slow };
   },
 
   SD_SAVE_SETTINGS: async (msg) => {

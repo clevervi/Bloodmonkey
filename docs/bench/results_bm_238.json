@@ -1,0 +1,783 @@
+{
+  "meta": {
+    "ext": "Bloodmonkey",
+    "version": "2.38.0",
+    "at": "2027-01-01T17:00:31.065Z",
+    "httpPort": 18091,
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "platform": "Win32",
+    "hardwareConcurrency": 4,
+    "defaultSettings": {
+      "connectMode": "ask",
+      "includeMode": "default",
+      "sandboxMode": "default",
+      "pageFilterMode": "black",
+      "fileAccess": "externals",
+      "globalEnabled": true
+    }
+  },
+  "phases": {
+    "setup": {
+      "out": [
+        {
+          "k": "gm_bench",
+          "ok": true,
+          "id": "bench-gm-api-ak51p",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "GM_getValue",
+            "GM_setValue",
+            "GM_deleteValue",
+            "GM_listValues",
+            "GM_getValues",
+            "GM_setValues",
+            "GM_deleteValues",
+            "GM_xmlhttpRequest"
+          ],
+          "connects": [
+            "127.0.0.1"
+          ],
+          "world": "USER_SCRIPT",
+          "runAt": "document_idle"
+        },
+        {
+          "k": "suite",
+          "ok": true,
+          "id": "bench-suite-fqw77",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "GM_getValue",
+            "GM_setValue",
+            "GM_deleteValue",
+            "GM_listValues",
+            "GM_getValues",
+            "GM_setValues",
+            "GM_deleteValues",
+            "GM_addStyle",
+            "GM_addElement",
+            "GM_registerMenuCommand",
+            "GM_unregisterMenuCommand",
+            "GM_notification",
+            "GM_xmlhttpRequest",
+            "GM_getResourceText",
+            "GM_getResourceURL",
+            "GM_addValueChangeListener",
+            "GM_removeValueChangeListener",
+            "GM_setClipboard",
+            "GM_log",
+            "GM_download",
+            "GM_openInTab"
+          ],
+          "connects": [
+            "127.0.0.1"
+          ],
+          "world": "USER_SCRIPT",
+          "runAt": "document_idle"
+        },
+        {
+          "k": "unsafewin",
+          "ok": true,
+          "id": "bench-unsafewindow-c0ed4",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "unsafeWindow"
+          ],
+          "connects": [],
+          "world": "MAIN",
+          "runAt": "document_idle"
+        },
+        {
+          "k": "runat",
+          "ok": true,
+          "id": "bench-runatstart-vmhek",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "none"
+          ],
+          "connects": [],
+          "world": "MAIN",
+          "runAt": "document_start"
+        },
+        {
+          "k": "match_hit",
+          "ok": true,
+          "id": "bench-matchincpath-vikph",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "none"
+          ],
+          "connects": [],
+          "world": "MAIN",
+          "runAt": "document_idle"
+        },
+        {
+          "k": "incregex",
+          "ok": true,
+          "id": "bench-includeregex-vrzmn",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "none"
+          ],
+          "connects": [],
+          "world": "MAIN",
+          "runAt": "document_idle"
+        },
+        {
+          "k": "match_miss",
+          "ok": true,
+          "id": "bench-matchmiss-sfd50",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "none"
+          ],
+          "connects": [],
+          "world": "MAIN",
+          "runAt": "document_idle"
+        },
+        {
+          "k": "big",
+          "ok": true,
+          "id": "editor-big-300kb-jl977",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "none"
+          ],
+          "connects": [],
+          "world": "MAIN",
+          "runAt": "document_idle"
+        },
+        {
+          "k": "connect_probe",
+          "ok": true,
+          "id": "bench-connectnogrant-a9nrr",
+          "errors": null,
+          "warnings": [],
+          "grants": [
+            "GM_xmlhttpRequest"
+          ],
+          "connects": [],
+          "world": "USER_SCRIPT",
+          "runAt": "document_idle"
+        },
+        {
+          "k": "bad_sri",
+          "ok": false,
+          "errors": [
+            "@require SRI de http://127.0.0.1:18091/req.js: hash sha256 no coincide"
+          ],
+          "warnings": []
+        }
+      ],
+      "tSync": 59,
+      "regErrors": [],
+      "apiAvailable": true,
+      "regCount": 9,
+      "regWorlds": [
+        {
+          "id": "sd-bench-connectnogrant-a9nrr",
+          "world": "USER_SCRIPT",
+          "worldId": "scriptdeck",
+          "runAt": "document_idle",
+          "matches": [
+            "http://127.0.0.1/*"
+          ]
+        },
+        {
+          "id": "sd-bench-gm-api-ak51p",
+          "world": "USER_SCRIPT",
+          "worldId": "scriptdeck",
+          "runAt": "document_idle",
+          "matches": [
+            "http://127.0.0.1/*"
+          ]
+        },
+        {
+          "id": "sd-bench-includeregex-vrzmn",
+          "world": "MAIN",
+          "worldId": null,
+          "runAt": "document_idle",
+          "matches": [
+            "*://*/*"
+          ]
+        },
+        {
+          "id": "sd-bench-matchincpath-vikph",
+          "world": "MAIN",
+          "worldId": null,
+          "runAt": "document_idle",
+          "matches": [
+            "http://127.0.0.1/inc/*"
+          ]
+        },
+        {
+          "id": "sd-bench-matchmiss-sfd50",
+          "world": "MAIN",
+          "worldId": null,
+          "runAt": "document_idle",
+          "matches": [
+            "http://example.invalid/*"
+          ]
+        },
+        {
+          "id": "sd-bench-runatstart-vmhek",
+          "world": "MAIN",
+          "worldId": null,
+          "runAt": "document_start",
+          "matches": [
+            "http://127.0.0.1/*"
+          ]
+        },
+        {
+          "id": "sd-bench-suite-fqw77",
+          "world": "USER_SCRIPT",
+          "worldId": "scriptdeck",
+          "runAt": "document_idle",
+          "matches": [
+            "http://127.0.0.1/*"
+          ]
+        },
+        {
+          "id": "sd-bench-unsafewindow-c0ed4",
+          "world": "MAIN",
+          "worldId": null,
+          "runAt": "document_idle",
+          "matches": [
+            "http://127.0.0.1/*"
+          ]
+        },
+        {
+          "id": "sd-editor-big-300kb-jl977",
+          "world": "MAIN",
+          "worldId": null,
+          "runAt": "document_idle",
+          "matches": [
+            "http://127.0.0.1/*"
+          ]
+        }
+      ]
+    },
+    "swHeap": {
+      "used": 6336660,
+      "total": 10084352,
+      "embedder": 1673640
+    },
+    "connect_default": "error:connect_not_allowed:127.0.0.1",
+    "connect_default_prompt": "[{\"at\":1798822840122,\"host\":\"127.0.0.1\",\"id\":\"c:myd8oaii:u210\",\"pageUrl\":\"http://127.0.0.1:18091/page?conn=default\",\"scriptId\":\"bench-connectnogrant-a9nrr\",\"scriptName\":\"Bench ConnectNoGrant\",\"url\":\"http://127.0.0.1:18091/echo?noconnect=1\"}]",
+    "connect_default_tabs": [
+      "http://127.0.0.1:18091/page?conn=default2",
+      "http://127.0.0.1:18091/page?conn=default",
+      "about:blank"
+    ],
+    "grant": {
+      "bench-gm-api-ak51p": {
+        "all": true
+      },
+      "bench-suite-fqw77": {
+        "all": true
+      },
+      "bench-connectnogrant-a9nrr": {
+        "all": true
+      }
+    },
+    "page_main": {
+      "unsafeWin": "set",
+      "pageUnsafe": 1,
+      "pageSandboxProp": 1,
+      "gm": {
+        "ok": true,
+        "K": 200,
+        "has": {
+          "setValues": "function",
+          "getValues": "function",
+          "listValues": "function",
+          "GMpromises": "yes"
+        },
+        "done": true,
+        "setValueK": 341.10000002384186,
+        "getValueK": 0.30000001192092896,
+        "getValuesK": 0.9000000357627869,
+        "listValuesK": 29.099999964237213,
+        "setPlusDeleteK": 308.4000000357628,
+        "gmSetAsync100": 2.600000023841858,
+        "gmGetAsync100": 0.19999998807907104,
+        "xhrLegacy50": 3168.5,
+        "gmXhrPromise50": 411.80000001192093,
+        "fetch50": 185,
+        "xhrN": 50
+      },
+      "suite": {
+        "done": true,
+        "tests": {
+          "dom_attr": "ok",
+          "require_global": "42",
+          "gm_info": "ok",
+          "resource_text": "ok",
+          "resource_url": "ok",
+          "gm_set_get_delete": "ok",
+          "gm_setValues_getValues_deleteValues": "ok",
+          "gm_addStyle": "ok",
+          "gm_addElement": "ok",
+          "menu_command": "ok",
+          "notification_call": "ok",
+          "gm_log": "ok",
+          "gm_setClipboard": "ok",
+          "unsafeWindow_not_granted": "present:object",
+          "download_present": "ok",
+          "openInTab_present": "ok",
+          "value_change_listener_api": "ok",
+          "gm_promises": "ok",
+          "vcl_fires": "ok",
+          "xhr_get": "ok",
+          "xhr_post_json": "ok",
+          "gm_xhr_promise": "ok"
+        }
+      },
+      "runatStart": "{\"rs\":\"loading\",\"body\":false,\"at\":43.1}",
+      "matchInc": null,
+      "includeRegex": null,
+      "matchMiss": null,
+      "connect": "loaded:200",
+      "badSriRan": null,
+      "bigRan": "1",
+      "waited": 4598,
+      "ready": true
+    },
+    "page_miss": {
+      "unsafeWin": "set",
+      "pageUnsafe": 1,
+      "pageSandboxProp": 1,
+      "gm": null,
+      "suite": {
+        "done": true,
+        "tests": {
+          "dom_attr": "ok",
+          "require_global": "42",
+          "gm_info": "ok",
+          "resource_text": "ok",
+          "resource_url": "ok",
+          "gm_set_get_delete": "ok",
+          "gm_setValues_getValues_deleteValues": "ok",
+          "gm_addStyle": "ok",
+          "gm_addElement": "ok",
+          "menu_command": "ok",
+          "notification_call": "ok",
+          "gm_log": "ok",
+          "gm_setClipboard": "ok",
+          "unsafeWindow_not_granted": "present:object",
+          "download_present": "ok",
+          "openInTab_present": "ok",
+          "value_change_listener_api": "ok",
+          "gm_promises": "ok",
+          "vcl_fires": "ok",
+          "xhr_get": "ok",
+          "xhr_post_json": "ok",
+          "gm_xhr_promise": "ok"
+        }
+      },
+      "runatStart": "{\"rs\":\"loading\",\"body\":false,\"at\":152.9}",
+      "matchInc": null,
+      "includeRegex": null,
+      "matchMiss": null,
+      "connect": "loaded:200",
+      "badSriRan": null,
+      "bigRan": "1"
+    },
+    "page_inc": {
+      "unsafeWin": "set",
+      "pageUnsafe": 1,
+      "pageSandboxProp": 1,
+      "gm": null,
+      "suite": {
+        "done": true,
+        "tests": {
+          "dom_attr": "ok",
+          "require_global": "42",
+          "gm_info": "ok",
+          "resource_text": "ok",
+          "resource_url": "ok",
+          "gm_set_get_delete": "ok",
+          "gm_setValues_getValues_deleteValues": "ok",
+          "gm_addStyle": "ok",
+          "gm_addElement": "ok",
+          "menu_command": "ok",
+          "notification_call": "ok",
+          "gm_log": "ok",
+          "gm_setClipboard": "ok",
+          "unsafeWindow_not_granted": "present:object",
+          "download_present": "ok",
+          "openInTab_present": "ok",
+          "value_change_listener_api": "ok",
+          "gm_promises": "ok",
+          "vcl_fires": "ok",
+          "xhr_get": "ok",
+          "xhr_post_json": "ok",
+          "gm_xhr_promise": "ok"
+        }
+      },
+      "runatStart": "{\"rs\":\"loading\",\"body\":false,\"at\":25.6}",
+      "matchInc": "1",
+      "includeRegex": null,
+      "matchMiss": null,
+      "connect": "loaded:200",
+      "badSriRan": null,
+      "bigRan": "1"
+    },
+    "page_regexp": {
+      "unsafeWin": "set",
+      "pageUnsafe": 1,
+      "pageSandboxProp": 1,
+      "gm": null,
+      "suite": {
+        "done": true,
+        "tests": {
+          "dom_attr": "ok",
+          "require_global": "42",
+          "gm_info": "ok",
+          "resource_text": "ok",
+          "resource_url": "ok",
+          "gm_set_get_delete": "ok",
+          "gm_setValues_getValues_deleteValues": "ok",
+          "gm_addStyle": "ok",
+          "gm_addElement": "ok",
+          "menu_command": "ok",
+          "notification_call": "ok",
+          "gm_log": "ok",
+          "gm_setClipboard": "ok",
+          "unsafeWindow_not_granted": "present:object",
+          "download_present": "ok",
+          "openInTab_present": "ok",
+          "value_change_listener_api": "ok",
+          "gm_promises": "ok",
+          "vcl_fires": "ok",
+          "xhr_get": "ok",
+          "xhr_post_json": "ok",
+          "gm_xhr_promise": "ok"
+        }
+      },
+      "runatStart": "{\"rs\":\"loading\",\"body\":false,\"at\":25.2}",
+      "matchInc": null,
+      "includeRegex": "1",
+      "matchMiss": null,
+      "connect": "loaded:200",
+      "badSriRan": null,
+      "bigRan": "1"
+    },
+    "load_50": {
+      "N": 50,
+      "tmplId": "bench-load-0-333q5",
+      "registry": {
+        "importMs": 116.79999995231628,
+        "imp": {
+          "ok": true,
+          "imported": 49
+        },
+        "total": 50,
+        "exportMs": 5.200000047683716,
+        "exportBytes": 101296,
+        "regs": 50,
+        "sampleMap": {
+          "bench-load-0": null,
+          "bench-load-1": {
+            "name": "Bench Load 1",
+            "world": "MAIN",
+            "worldAuto": "MAIN",
+            "runAt": "document_idle",
+            "matches": [
+              "http://127.0.0.1/*"
+            ],
+            "enabled": true,
+            "size": 337
+          },
+          "bench-load-49": {
+            "name": "Bench Load 49",
+            "world": "MAIN",
+            "worldAuto": "MAIN",
+            "runAt": "document_idle",
+            "matches": [
+              "http://127.0.0.1/*"
+            ],
+            "enabled": true,
+            "size": 339
+          }
+        }
+      },
+      "loads": [
+        {
+          "count": 50,
+          "first": 171,
+          "last": 295.9,
+          "dcl": 121.19999998807907,
+          "loadEnd": 322.10000002384186,
+          "wallMs": 324.6,
+          "waited": 302,
+          "ready": true
+        },
+        {
+          "count": 50,
+          "first": 152.9,
+          "last": 319.7,
+          "dcl": 141.80000001192093,
+          "loadEnd": 344.60000002384186,
+          "wallMs": 348.7,
+          "waited": 350,
+          "ready": true
+        },
+        {
+          "count": 50,
+          "first": 35.2,
+          "last": 236.7,
+          "dcl": 21.399999976158142,
+          "loadEnd": 263,
+          "wallMs": 263.7,
+          "waited": 248,
+          "ready": true
+        },
+        {
+          "count": 50,
+          "first": 44.7,
+          "last": 241.5,
+          "dcl": 29.599999964237213,
+          "loadEnd": 268.5,
+          "wallMs": 269.4,
+          "waited": 252,
+          "ready": true
+        }
+      ],
+      "swHeap": {
+        "used": 18729804,
+        "total": 29622272,
+        "embedder": 4460392
+      }
+    },
+    "load_200": {
+      "N": 200,
+      "tmplId": "bench-load-0-e8u7t",
+      "registry": {
+        "importMs": 536.1000000238419,
+        "imp": {
+          "ok": true,
+          "imported": 199
+        },
+        "total": 200,
+        "exportMs": 27.399999976158142,
+        "exportBytes": 401296,
+        "regs": 200,
+        "sampleMap": {
+          "bench-load-0": null,
+          "bench-load-1": {
+            "name": "Bench Load 1",
+            "world": "MAIN",
+            "worldAuto": "MAIN",
+            "runAt": "document_idle",
+            "matches": [
+              "http://127.0.0.1/*"
+            ],
+            "enabled": true,
+            "size": 337
+          },
+          "bench-load-199": {
+            "name": "Bench Load 199",
+            "world": "MAIN",
+            "worldAuto": "MAIN",
+            "runAt": "document_idle",
+            "matches": [
+              "http://127.0.0.1/*"
+            ],
+            "enabled": true,
+            "size": 341
+          }
+        }
+      },
+      "loads": [
+        {
+          "count": 200,
+          "first": 187.1,
+          "last": 1084.7,
+          "dcl": 107.90000003576279,
+          "loadEnd": 1525.1000000238419,
+          "wallMs": 1533.3,
+          "waited": 1452,
+          "ready": true
+        },
+        {
+          "count": 200,
+          "first": 80.2,
+          "last": 1023.3,
+          "dcl": 32.60000002384186,
+          "loadEnd": 1425.6000000238419,
+          "wallMs": 1426.5,
+          "waited": 1096,
+          "ready": true
+        },
+        {
+          "count": 200,
+          "first": 74.6,
+          "last": 1104.3,
+          "dcl": 34.5,
+          "loadEnd": 1560.8999999761581,
+          "wallMs": 1562,
+          "waited": 1111,
+          "ready": true
+        },
+        {
+          "count": 200,
+          "first": 89.8,
+          "last": 1599.9,
+          "dcl": 36.19999998807907,
+          "loadEnd": 2009.6000000238419,
+          "wallMs": 2010.6,
+          "waited": 1900,
+          "ready": true
+        }
+      ],
+      "swHeap": {
+        "used": 7408584,
+        "total": 14155776,
+        "embedder": 1715208
+      }
+    },
+    "load_500": {
+      "N": 500,
+      "tmplId": "bench-load-0-usxt5",
+      "registry": {
+        "importMs": 5966.5,
+        "imp": {
+          "ok": true,
+          "imported": 499
+        },
+        "total": 500,
+        "exportMs": 24.399999976158142,
+        "exportBytes": 1001896,
+        "regs": 500,
+        "sampleMap": {
+          "bench-load-0": null,
+          "bench-load-1": {
+            "name": "Bench Load 1",
+            "world": "MAIN",
+            "worldAuto": "MAIN",
+            "runAt": "document_idle",
+            "matches": [
+              "http://127.0.0.1/*"
+            ],
+            "enabled": true,
+            "size": 337
+          },
+          "bench-load-499": {
+            "name": "Bench Load 499",
+            "world": "MAIN",
+            "worldAuto": "MAIN",
+            "runAt": "document_idle",
+            "matches": [
+              "http://127.0.0.1/*"
+            ],
+            "enabled": true,
+            "size": 341
+          }
+        }
+      },
+      "loads": [
+        {
+          "count": 500,
+          "first": 1044.3,
+          "last": 3366.6,
+          "dcl": 546.1000000238419,
+          "loadEnd": 5793.100000023842,
+          "wallMs": 5799.7,
+          "waited": 3434,
+          "ready": true
+        },
+        {
+          "count": 500,
+          "first": 200.1,
+          "last": 2580,
+          "dcl": 41.700000047683716,
+          "loadEnd": 5485.5,
+          "wallMs": 5494.1,
+          "waited": 3420,
+          "ready": true
+        },
+        {
+          "count": 500,
+          "first": 191.8,
+          "last": 2528.3,
+          "dcl": 39.90000003576279,
+          "loadEnd": 5271.800000011921,
+          "wallMs": 5283.1,
+          "waited": 3394,
+          "ready": true
+        },
+        {
+          "count": 500,
+          "first": 153.8,
+          "last": 2504.6,
+          "dcl": 36.5,
+          "loadEnd": 4861,
+          "wallMs": 4863.1,
+          "waited": 3930,
+          "ready": true
+        }
+      ],
+      "swHeap": {
+        "used": 15957308,
+        "total": 21413888,
+        "embedder": 2778048
+      },
+      "addBig": {
+        "ok": true,
+        "importMs": 2204.199999988079,
+        "imp": {
+          "ok": true,
+          "imported": 1
+        },
+        "total": 501,
+        "exportMs": 101.60000002384186,
+        "exportBytes": 1643208,
+        "regs": 501,
+        "sampleMap": {
+          "bench-load-0": null,
+          "bench-load-1": {
+            "name": "Bench Load 1",
+            "world": "MAIN",
+            "worldAuto": "MAIN",
+            "runAt": "document_idle",
+            "matches": [
+              "http://127.0.0.1/*"
+            ],
+            "enabled": true,
+            "size": 337
+          }
+        }
+      },
+      "swHeap501": {
+        "used": 66690644,
+        "total": 85315584,
+        "embedder": 607512
+      },
+      "manager": {
+        "rows": 501,
+        "readyMs": 2293,
+        "heap": {
+          "used": 10727296,
+          "total": 21544960,
+          "embedder": 37937504
+        },
+        "ui": "{\"search\":{\"syncMs\":69.1,\"settleMs\":144.6,\"rows\":11},\"sort\":{\"syncMs\":167,\"settleMs\":517.4,\"rows\":501,\"first\":\"1BBench Load 0bench load127.0.0.1·Página\"},\"filterOff\":{\"syncMs\":27.8,\"settleMs\":86,\"rows\":0},\"rowsAfter\":501}"
+      },
+      "editor": "{\"ok\":true,\"len\":307251,\"firstPaintMs\":636,\"settledMs\":948,\"cmClass\":\"CodeMirror cm-s-default\",\"heap\":{\"used\":16751349,\"total\":42797973}}",
+      "editorHeap": {
+        "used": 16884684,
+        "total": 41566208,
+        "embedder": 62297592
+      },
+      "editorTyping": "{\"syncMs\":13,\"settleMs\":22.3}"
+    }
+  }
+}

@@ -8,10 +8,10 @@
 Interfaz, directivas y APIs recreadas a partir de Tampermonkey 5.5.1, con toda la lógica en Blood compilado a WebAssembly.</strong></p>
 
 <p align="center">
-  <a href="manifest.json"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-2.37.0-2f7d32?style=flat-square"></a>
-  <a href="blood/package.blood"><img alt="núcleo Blood" src="https://img.shields.io/badge/n%C3%BAcleo%20Blood-3.11.0-bc4c00?style=flat-square"></a>
+  <a href="manifest.json"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-2.38.0-2f7d32?style=flat-square"></a>
+  <a href="blood/package.blood"><img alt="núcleo Blood" src="https://img.shields.io/badge/n%C3%BAcleo%20Blood-3.12.0-bc4c00?style=flat-square"></a>
   <a href="https://github.com/anomalyco/blood"><img alt="68 tests Blood" src="https://img.shields.io/badge/tests%20Blood-68%2F68-1f6feb?style=flat-square"></a>
-  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-494%20comprobaciones-1f6feb?style=flat-square"></a>
+  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-498%20comprobaciones-1f6feb?style=flat-square"></a>
   <a href="docs/GUIA.md"><img alt="idiomas" src="https://img.shields.io/badge/idiomas-ES%20%C2%B7%20EN%20%C2%B7%20PT%20%C2%B7%20FR%20%C2%B7%20DE-8250df?style=flat-square"></a>
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-333333?style=flat-square">
 </p>
@@ -29,8 +29,9 @@ Se ha reconstruido todo lo que hace Tampermonkey 5.5.1 **midiendo su comportamie
   - `@run-at document-start`: el script corre a **~30 ms** con la página aún cargando; Tampermonkey arranca a ~80–95 ms en una página con un recurso lento y a ~105 ms en una página instantánea (ya cargada).
   - `@grant none` se ejecuta en el mundo de la página sin envoltorios; los scripts con `GM_*` van a un mundo aislado propio con `configureWorld({ messaging: true })`.
 - **Seguridad por defecto.** SRI en `@require`/`@resource` (si el hash no coincide no se instala), `@connect` con confirmación por dominio, filtro de páginas (lista blanca/negra), lista negra de scripts y de `@require`, acceso a archivos locales restringido y «reset de fábrica» bloqueado por política gestionada.
+- **Avisos de rendimiento**: si un userscript tarda más de lo normal (`slowScriptMs`, 1 s por defecto) en ejecutarse, queda anotado (tiempo máximo y nº de veces en la pestaña Info del editor) y avisa con una notificación, como máximo una vez por script cada 10 minutos.
 - **Todo en Blood.** Parseo de cabeceras, matching de URLs, planificador, filtros y orden del gestor, seguridad, i18n y lógica de UI viven en `blood/*.blood` → `wasm/core.wasm`. El JS es solo la glue que necesita Chrome.
-- **5 idiomas** (español, English, português do Brasil, français, Deutsch) con detección automática y el catálogo (648 claves) en el núcleo.
+- **5 idiomas** (español, English, português do Brasil, français, Deutsch) con detección automática y el catálogo (653 claves) en el núcleo.
 - **TypeScript y SCSS** compilados a JS/CSS en el propio núcleo, sin dependencias externas.
 
 ## Capturas
@@ -52,12 +53,12 @@ Se ha reconstruido todo lo que hace Tampermonkey 5.5.1 **midiendo su comportamie
 
 > Chromium 138+ exige el interruptor del paso 3 para exponer `chrome.userScripts`. Si falta, el Studio y el popup lo detectan y explican cómo activarlo.
 
-## Resumen de la comparativa (Bloodmonkey 2.37.0 vs Tampermonkey 5.5.1)
+## Resumen de la comparativa (Bloodmonkey 2.38.0 vs Tampermonkey 5.5.1)
 
-| Dato medido (Brave 158, misma máquina, perfiles limpios) | Tampermonkey 5.5.1 | Bloodmonkey 2.37.0 |
+| Dato medido (Brave 158, misma máquina, perfiles limpios) | Tampermonkey 5.5.1 | Bloodmonkey 2.38.0 |
 | :--- | ---: | ---: |
 | Suite de compatibilidad (21 pruebas) | 21/21 | 21/21 |
-| Paquete de la extensión (sin comprimir / gzip) | 5,21 MB / 1,70 MB | **2,07 MB / 0,63 MB** |
+| Paquete de la extensión (sin comprimir / gzip) | 5,21 MB / 1,70 MB | **2,09 MB / 0,63 MB** |
 | `GM_xmlhttpRequest`, 50 peticiones locales | 7,37 s | **0,27 s** |
 | Carga con 200 scripts: 1.er script → último | 0,84 s → 0,95 s | **0,05 s → 0,67 s** |
 | Carga con 500 scripts: `DOMContentLoaded` / último script | 0,29 s / **0,97 s** | **0,05 s** / 2,28 s |
@@ -90,7 +91,7 @@ Metodología, todas las cifras, capturas lado a lado y limitaciones: [docs/COMPA
 
 ```powershell
 # Núcleo WASM + comprobaciones del repositorio (no necesita clang)
-node tools\validate.mjs                  # 494 comprobaciones
+node tools\validate.mjs                  # 498 comprobaciones
 
 # Paquete Blood
 cd blood

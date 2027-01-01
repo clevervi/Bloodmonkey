@@ -1,8 +1,8 @@
-# Paridad con Tampermonkey 5.5.1 — estado en Bloodmonkey 2.37.0
+# Paridad con Tampermonkey 5.5.1 — estado en Bloodmonkey 2.38.0
 
-> Qué hace Tampermonkey 5.5.1, qué cubre ya Bloodmonkey y qué queda pendiente, con el estado real a 2.37.0.
+> Qué hace Tampermonkey 5.5.1, qué cubre ya Bloodmonkey y qué queda pendiente, con el estado real a 2.38.0.
 > La matriz se apoya en tres fuentes: la **suite de compatibilidad** de 21 pruebas ejecutada en Tampermonkey 5.5.1 y en
-> Bloodmonkey con el mismo Brave y la misma máquina ([COMPARATIVA.md](COMPARATIVA.md)), las **494 comprobaciones** de
+> Bloodmonkey con el mismo Brave y la misma máquina ([COMPARATIVA.md](COMPARATIVA.md)), las **498 comprobaciones** de
 > `tools/validate.mjs`, los **68 tests** del núcleo Blood y las suites E2E/UI del proyecto.
 >
 > Tampermonkey se ha tratado como **caja negra**: se ha medido su comportamiento y leído su documentación pública.
@@ -13,7 +13,7 @@ Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · �
 
 ## 1. Resumen por área
 
-| Área | Tampermonkey 5.5.1 | Bloodmonkey 2.37.0 |
+| Área | Tampermonkey 5.5.1 | Bloodmonkey 2.38.0 |
 | :--- | :--- | :--- |
 | Ejecución dinámica de scripts (`chrome.userScripts`, sin scripts en el paquete) | ✅ | ✅ registro propio por script, mundo aislado `scriptdeck` y mundo `MAIN` con puente |
 | APIs `GM_*` y `GM.*` | ✅ | ✅ 21/21 pruebas de la suite; rendimiento de `GM_xmlhttpRequest` medido |
@@ -69,7 +69,7 @@ Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · �
 | Visor/editor del almacenamiento GM de cada script | ✅ | |
 | Estadísticas de ejecución (nº de ejecuciones, última vez) | ✅ | El contador lo mantiene el service worker |
 | Recarga automática de pestañas al activar/desactivar | ✅ | Ajuste global |
-| «El script ralentiza la página» | ❌ | Pendiente |
+| «El script ralentiza la página» | ✅ | `slowScriptMs` (1000 ms por defecto, 100–60000): el código inyectado mide el tiempo síncrono y cuenta como lento lo que lo supera; notificación con límite de una por script cada 10 min (`slowScriptNotify`) y tiempo máximo / nº de veces en la pestaña Info. Tampermonkey avisa cuando la evaluación de sus patrones tarda más de 1 s |
 | «Restart Tampermonkey» / «Factory reset» | ✅ | Con confirmación y bloqueo del reset si hay política gestionada |
 
 ## 4. Editor
@@ -93,7 +93,7 @@ Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · �
 | Etiquetas `@tag`, etiquetas de usuario y etiquetas del sistema | ✅ | |
 | Modos de configuración (Novato / Principiante / Avanzado) | ✅ | |
 | Temas claro / oscuro / automático y tamaño de fuente | ✅ | |
-| Idioma (es, en, pt-BR, fr, de) con detección automática del navegador | ✅ | Catálogo en Blood (`translate_text`, 648 claves por idioma) |
+| Idioma (es, en, pt-BR, fr, de) con detección automática del navegador | ✅ | Catálogo en Blood (`translate_text`, 653 claves por idioma) |
 | Seguridad: verificación de `@connect`, filtro de página (lista blanca/negra, glob y regex), lista negra de usuarioscripts y `@require`, acceso a archivos locales, modo sandbox, modo de inclusión de `@include` | ✅ | Reglas en Blood (`security.blood`) |
 | Badge configurable (modo, color, texto) | ✅ | `badgeMode`, `badgeColor`, texto en Blood |
 | Menú contextual configurable, notificaciones de actualización, CSS personalizado | ✅ | |
@@ -125,14 +125,15 @@ Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · �
 ## 8. Brechas priorizadas
 
 1. **Editor externo VS Code** (web/local) — la única pieza de edición que falta para igualar del todo a Tampermonkey 5.5.1.
-2. **Aviso «el script ralentiza la página»** — telemetría de ejecución ya disponible (`stats`), falta el umbral y el aviso.
-3. **Nubes OAuth** (Drive/Dropbox/OneDrive/Yandex) — coste alto (registro de apps, secretos); WebDAV ya cubre el uso técnico.
-4. **Firefox / Safari** — requiere una capa de compatibilidad (`browser.userScripts`, `cloneInto`, …) y no hay navegador de pruebas en el entorno actual.
-5. **Detección del motivo de fallo de un script** (errores capturados de userscript, consola por script) — Tampermonkey muestra errores por script; Bloodmonkey registra el error de registro y los `console.error` con prefijo.
+2. **Nubes OAuth** (Drive/Dropbox/OneDrive/Yandex) — coste alto (registro de apps, secretos); WebDAV ya cubre el uso técnico.
+3. **Firefox / Safari** — requiere una capa de compatibilidad (`browser.userScripts`, `cloneInto`, …) y no hay navegador de pruebas en el entorno actual.
+4. **Detección del motivo de fallo de un script** (errores capturados de userscript, consola por script) — Tampermonkey muestra errores por script; Bloodmonkey registra el error de registro y los `console.error` con prefijo.
+
+> El aviso de «script lento» (antes en esta lista) está implementado desde 2.38.0: ver la fila correspondiente en §3.
 
 ## 9. Cómo se comprueba
 
-- `node tools/validate.mjs` → **494 comprobaciones** sobre el repositorio y el núcleo WASM.
+- `node tools/validate.mjs` → **498 comprobaciones** sobre el repositorio y el núcleo WASM.
 - `cd blood && blood check .` y `blood test --engine vm` → **68 tests**.
 - Suite E2E/UI del proyecto (instalación, editor, gestor, i18n, seguridad, WebDAV, MCP, …).
 - Banco comparativo con Tampermonkey 5.5.1 real: [COMPARATIVA.md](COMPARATIVA.md).

@@ -1,0 +1,12 @@
+Nota sobre results_bm_238.json
+==============================
+
+El banco completo de Bloodmonkey 2.38.0 se ejecutó con la máquina más cargada que el de 2.37.0
+(el navegador de escritorio del usuario estaba consumiendo CPU), así que sus tiempos absolutos de
+GM_xmlhttpRequest (3.168 ms en vez de ~274 ms para 50 peticiones), de carga de página y de gestor
+están inflados por la carga y NO sustituyen a las tablas de COMPARATIVA.md (medidas con 2.37.0 en
+mejores condiciones). Se conserva como registro de que, con 2.38.0, la suite de compatibilidad sigue
+en 21/21 y el registro de 500 scripts sigue siendo rápido (importMs 5.967 ms con la máquina cargada).
+
+Las cifras propias de 2.38.0 (firmas de registro persistidas y reutilización de filas del gestor)
+están en results_bm_persist.json y results_micro_mgr_238.json, y se resumen en COMPARATIVA.md §6.1.

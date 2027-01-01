@@ -11,6 +11,9 @@ Datos que acompañan a [`../COMPARATIVA.md`](../COMPARATIVA.md). Los genera el *
 | `results_tm_editor.json` | Tampermonkey: apertura del script de 300 KB en su editor (pestaña nueva) y escritura. |
 | `results_micro_mgr.json` | Bloodmonkey 2.37.0: 3 pasadas de gestor (500 scripts + 300 KB) y editor, para ver la dispersión. |
 | `results_tm_sri.json` | Tampermonkey: comportamiento con un `@require` de SRI incorrecto. |
+| `results_bm_238.json` | Bloodmonkey 2.38.0: banco completo (con la máquina más cargada; ver `results_bm_238_note.txt`). |
+| `results_bm_persist.json` | Bloodmonkey 2.38.0: escenarios de reinicio en frío del service worker con 500 scripts (sin cambios, guardar 1, importar 1 de 300 KB, perder un registro, editar). |
+| `results_micro_mgr_238.json` | Bloodmonkey 2.38.0: las mismas 3 pasadas con la lista del gestor reutilizando filas. |
 | `results_static.json` | Tamaño de los archivos de extensión de cada gestor (bytes y gzip -9). |
 | `summary.json` | Resumen calculado (medianas en caliente, compatibilidad) que alimenta las tablas de `COMPARATIVA.md`. |
 
