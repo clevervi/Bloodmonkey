@@ -12,6 +12,12 @@ const STORE_CONNECT_GRANTS = 'connectGrants';
 const STORE_CONNECT_PROMPTS = 'connectPrompts';
 const BRIDGE_ID = 'sd-bridge';
 const USER_WORLD_ID = 'scriptdeck';
+// Cada script en USER_SCRIPT se registra en su propio mundo aislado (scriptdeck-<id>): no comparte
+// objeto global ni funciones GM_* con otros scripts (antes todos compartían «scriptdeck» y el
+// último en ejecutarse pisaba las funciones GM_* de los demás y se veían sus globales).
+function scriptWorldId(regId) {
+  return USER_WORLD_ID + '-' + String(regId || '').replace(/^sd-/, '').replace(/[^A-Za-z0-9_-]/g, '_');
+}
 const STORE_SETTINGS = 'settings';
 const STORE_TRASH = 'trash';
 const STORE_UPDATES = 'updates';
@@ -19,6 +25,7 @@ const STORE_STATS = 'stats';
 const STORE_MCP_STATUS = 'mcpStatus';
 const STORE_GM_VALUES = 'gmValues';
 const STORE_MANAGED = 'managedState';
+const STORE_REG_SECRET = 'regSecret'; // secreto local para firmar (sdToken) los mensajes de los userscripts
 const STORE_REG_SIGS = 'regSigs'; // firmas (hash) de los userScripts registrados; sobreviven al reinicio del service worker
 const INSTALLABLE_LANGS = ['javascript', 'typescript', 'css', 'scss'];
 const DEFAULT_ICON = 'icons/icon128.png';
@@ -432,21 +439,35 @@ let scriptsCache = null;
 let settingsCache = null;
 let connectGrantsCache = null;
 
+// Claves que nunca pueden ser ids de script (evitan polución de prototipos en mapas indexados por id).
+const RESERVED_SCRIPT_IDS = ['__proto__', 'constructor', 'prototype'];
+// Los mapas de scripts se guardan en objetos sin prototipo: así un id como «constructor» o
+// «__proto__» (por ejemplo desde un respaldo importado) nunca resuelve a propiedades heredadas.
+function safeScriptsMap(map) {
+  const out = Object.create(null);
+  if (map && typeof map === 'object') {
+    for (const k of Object.keys(map)) {
+      if (RESERVED_SCRIPT_IDS.indexOf(k) === -1) out[k] = map[k];
+    }
+  }
+  return out;
+}
+
 async function getScriptsMap() {
   if (scriptsCache) return scriptsCache;
   try {
     const data = await chrome.storage.local.get(STORE_SCRIPTS);
-    const map = data && data[STORE_SCRIPTS];
-    scriptsCache = map && typeof map === 'object' ? map : {};
+    scriptsCache = safeScriptsMap(data && data[STORE_SCRIPTS]);
     return scriptsCache;
   } catch (_) {
-    return {};
+    return safeScriptsMap(null);
   }
 }
 
 async function setScriptsMap(map) {
-  scriptsCache = map && typeof map === 'object' ? map : {};
-  await chrome.storage.local.set({ [STORE_SCRIPTS]: map });
+  const safe = safeScriptsMap(map);
+  scriptsCache = safe;
+  await chrome.storage.local.set({ [STORE_SCRIPTS]: safe });
 }
 
 async function getRuntime() {
@@ -1255,16 +1276,19 @@ function updateStats(mutator) {
   return statsWriteChain;
 }
 
+let gmValuesCache = null; // espejo de los valores GM por script (para el visor, respaldos y META.gmLegacy)
 async function getGmValues() {
   try {
     const data = await chrome.storage.local.get(STORE_GM_VALUES);
-    return data && data[STORE_GM_VALUES] && typeof data[STORE_GM_VALUES] === 'object' ? data[STORE_GM_VALUES] : {};
+    gmValuesCache = data && data[STORE_GM_VALUES] && typeof data[STORE_GM_VALUES] === 'object' ? data[STORE_GM_VALUES] : {};
+    return gmValuesCache;
   } catch (_) {
-    return {};
+    return gmValuesCache || {};
   }
 }
 
 async function setGmValues(map) {
+  gmValuesCache = map && typeof map === 'object' ? map : {};
   await chrome.storage.local.set({ [STORE_GM_VALUES]: map || {} });
 }
 
@@ -1445,6 +1469,7 @@ function loadShimTexts() {
 function metaForScript(s, handlerVersion) {
   return {
     id: s.id,
+    token: scriptTokenFor(s.id),
     name: s.name,
     namespace: s.namespace || 'scriptdeck',
     version: s.version || '0.0.0',
@@ -1478,6 +1503,7 @@ function metaForScript(s, handlerVersion) {
     sandbox: s.sandbox || '',
     world: s.world || 'USER_SCRIPT',
     rawHeader: s.rawHeader || '',
+    gmLegacy: (gmValuesCache && gmValuesCache[s.id]) || {},
     handlerVersion: handlerVersion || '0.0.0'
   };
 }
@@ -1571,6 +1597,7 @@ let lastRuntime = null;
 let lastBridgeSig = '';
 let lastMenuSig = '';
 let worldConfigured = false;
+const configuredWorlds = new Set(); // worldIds de USER_SCRIPT ya configurados (messaging) en esta sesión del SW
 let knownRegIds = null; // Set de ids 'sd-*' registrados actualmente (null = hay que reconciliar con chrome.userScripts.getScripts)
 const lastRegSigs = new Map(); // id de registro -> firma (hash) del último registro correcto (registro incremental)
 let regSigsLoaded = false; // ¿se han cargado ya las firmas persistidas en storage.local?
@@ -1590,8 +1617,52 @@ function hashRegSig(str) {
   return (h1 >>> 0).toString(36) + '-' + (h2 >>> 0).toString(36) + '-' + str.length.toString(36);
 }
 
+// Secreto local (128 bits) para firmar los mensajes que envían los userscripts: el transporte añade
+// sdToken = hash(secreto + '|' + id) a cada mensaje y el service worker solo acepta mensajes no internos
+// de los tipos permitidos y con el token del script correcto. Así una página que forje mensajes por el
+// puente MAIN o un userscript que se haga pasar por otro no pueden usar APIs ajenas ni las de gestión.
+let regSecret = '';
+let regSecretLoading = null;
+function newRegSecret() {
+  try {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
+  } catch (_) {
+    return 's' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+}
+async function ensureRegSecret() {
+  if (regSecret) return regSecret;
+  if (!regSecretLoading) {
+    regSecretLoading = (async () => {
+      try {
+        const data = await chrome.storage.local.get(STORE_REG_SECRET);
+        let sec = data && data[STORE_REG_SECRET];
+        if (!sec || typeof sec !== 'string' || sec.length < 16) {
+          sec = newRegSecret();
+          await chrome.storage.local.set({ [STORE_REG_SECRET]: sec });
+        }
+        regSecret = sec;
+      } catch (_) {
+        /* sin secreto: los mensajes de userscripts sin token se rechazan */
+      }
+      return regSecret;
+    })().finally(() => {
+      regSecretLoading = null;
+    });
+  }
+  return regSecretLoading;
+}
+function scriptTokenFor(id) {
+  return regSecret ? hashRegSig(regSecret + '|' + String(id || '')) : '';
+}
+
 function regSigFor(s, handlerVersion, pageGate) {
-  return handlerVersion + '|' + pageGate + '|' + hashRegSig(JSON.stringify(s));
+  // El secreto local entra en la firma: si cambiara (p. ej. tras vaciar storage), todos los scripts se
+  // vuelven a registrar con tokens nuevos de forma automática.
+  const body = handlerVersion + '|' + pageGate + '|' + JSON.stringify(s);
+  return handlerVersion + '|' + hashRegSig((regSecret ? regSecret + '#' : '') + body);
 }
 
 // Al arrancar el navegador, Chrome carga su registro persistido de userScripts de forma asíncrona:
@@ -1615,6 +1686,7 @@ async function loadRegSigs() {
   } catch (_) {
     /* noop */
   }
+  await ensureRegSecret();
 }
 
 async function saveRegSigsIfDirty() {
@@ -1697,14 +1769,6 @@ async function doSyncAll() {
   // Los scripts @run-at context-menu no se registran: se ejecutan a mano desde el popup o el menú.
   const effective = effectiveAll.filter((s) => s.runAt !== 'context-menu');
   if (us) {
-    if (!worldConfigured) {
-      try {
-        await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
-        worldConfigured = true;
-      } catch (e) {
-        console.error('[Bloodmonkey] configureWorld falló', e);
-      }
-    }
     let plan = [];
     try {
       plan = ScriptDeckCore.plan(
@@ -1729,6 +1793,22 @@ async function doSyncAll() {
     } catch (e) {
       console.error('[Bloodmonkey] plan Blood falló', e);
       plan = [];
+    }
+    // Un mundo aislado por script en USER_SCRIPT (worldId propio = scriptdeck-<id>): el planificador de
+    // Blood emite «scriptdeck» como mundo común y aquí se particulariza por registro.
+    for (const reg of plan) {
+      if (reg.world === 'USER_SCRIPT') reg.worldId = scriptWorldId(reg.id);
+    }
+    try {
+      for (const reg of plan) {
+        if (reg.world !== 'USER_SCRIPT' || !reg.worldId) continue;
+        if (configuredWorlds.has(reg.worldId)) continue;
+        await us.configureWorld({ messaging: true, worldId: reg.worldId });
+        configuredWorlds.add(reg.worldId);
+      }
+      worldConfigured = true;
+    } catch (e) {
+      console.error('[Bloodmonkey] configureWorld falló', e);
     }
     const handlerVersion = chrome.runtime.getManifest().version;
     regSigsDirty = true;
@@ -1770,6 +1850,11 @@ async function doSyncAll() {
       }
       if (toRegister.length) {
         const shims = await loadShimTexts();
+        try {
+          await getGmValues(); // calienta el espejo para META.gmLegacy (migración de valores GM en claro ≤ 2.38)
+        } catch (_) {
+          /* noop */
+        }
         // Registro en lote: chrome.userScripts.register() reescribe el registro completo en cada llamada,
         // así que N llamadas individuales cuestan O(n²) (con 500 scripts, ~85 s). Se compilan todos los
         // códigos y se registran en bloques; si un bloque falla, se registra uno a uno para aislar el culpable.
@@ -2419,9 +2504,10 @@ async function runContextMenuScript(id, tabId) {
     injection.world = 'MAIN';
   } else {
     injection.world = 'USER_SCRIPT';
-    injection.worldId = USER_WORLD_ID;
+    const wid = scriptWorldId('sd-' + s.id);
+    injection.worldId = wid;
     try {
-      await us.configureWorld({ messaging: true, worldId: USER_WORLD_ID });
+      await us.configureWorld({ messaging: true, worldId: wid });
     } catch (_) {
       /* noop */
     }
@@ -2885,6 +2971,9 @@ async function factoryReset() {
   connectGrantsCache = null;
   knownRegIds = null;
   lastRegSigs.clear();
+  regSigsLoaded = false;
+  regSecret = '';
+  regSecretLoading = null;
   try {
     menuCommands.clear();
   } catch (_) {
@@ -2926,7 +3015,7 @@ async function importAll(data) {
       }
       if (blocked) continue;
     }
-    let id = typeof rec.id === 'string' && rec.id ? rec.id : null;
+    let id = typeof rec.id === 'string' && rec.id && RESERVED_SCRIPT_IDS.indexOf(rec.id) === -1 ? rec.id : null;
     if (!id || scripts[id]) {
       // si el id existe, sobrescribe; si no hay id, genera uno nuevo
       if (!id) {
@@ -2966,6 +3055,7 @@ async function importAll(data) {
   if (data.gmValues && typeof data.gmValues === 'object') {
     const cur = await getGmValues();
     for (const sid of Object.keys(data.gmValues)) {
+      if (RESERVED_SCRIPT_IDS.indexOf(sid) !== -1) continue;
       const origins = data.gmValues[sid];
       if (!origins || typeof origins !== 'object') continue;
       cur[sid] = Object.assign({}, cur[sid] || {}, origins);
@@ -4296,12 +4386,73 @@ function scheduleMenuRebuild() {
   rebuildContextMenus().catch(() => {});
 }
 
+// Autorización de mensajes:
+//  - Internos (páginas de la extensión: manager, popup, install): sender.id es el de la extensión y
+//    sender.url empieza por chrome-extension://<id>/. Pueden usar cualquier handler.
+//  - Userscripts (mundo USER_SCRIPT o puente MAIN, que comparten URL de la página): solo los tipos de
+//    USERSCRIPT_MESSAGE_TYPES y con el sdToken del script (si no, { ok: false, error: 'forbidden' }).
+//    Cualquier otro tipo (SD_SAVE_SETTINGS, SD_EXPORT_ALL, SD_SAVE_SCRIPT, SD_WEBDAV_*, ...) se rechaza.
+const USERSCRIPT_MESSAGE_TYPES = new Set([
+  'SD_AUDIO_ADD_LISTENER',
+  'SD_AUDIO_GET_STATE',
+  'SD_AUDIO_REMOVE_LISTENER',
+  'SD_AUDIO_SET_MUTE',
+  'SD_COOKIE_LIST',
+  'SD_COOKIE_SET',
+  'SD_COOKIE_DELETE',
+  'SD_DOWNLOAD',
+  'SD_DOWNLOAD_ABORT',
+  'SD_GM_SYNC',
+  'SD_MENU_REGISTER',
+  'SD_MENU_UNREGISTER',
+  'SD_MSG_DIRECT',
+  'SD_MSG_PUBLISH',
+  'SD_MSG_REGISTER',
+  'SD_NOTIFY',
+  'SD_OPEN_TAB',
+  'SD_SCRIPT_RUN',
+  'SD_SCRIPT_TIME',
+  'SD_TAB_CLOSE',
+  'SD_TAB_CLOSE_BY_OWNER',
+  'SD_TAB_FOCUS',
+  'SD_TAB_GET',
+  'SD_TAB_GET_ALL',
+  'SD_TAB_SAVE',
+  'SD_XHR',
+  'SD_XHR_ABORT'
+]);
+
+function isInternalSender(sender) {
+  try {
+    if (!sender || sender.id !== chrome.runtime.id) return false;
+    const base = chrome.runtime.getURL('');
+    return typeof sender.url === 'string' && sender.url.indexOf(base) === 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function authorizeMessage(msg, sender) {
+  if (isInternalSender(sender)) return true;
+  if (!USERSCRIPT_MESSAGE_TYPES.has(msg.type)) return false;
+  const sid = typeof msg.sdScriptId === 'string' ? msg.sdScriptId : '';
+  if (!sid) return false;
+  await ensureRegSecret();
+  const expected = scriptTokenFor(sid);
+  if (!expected) return false;
+  return typeof msg.sdToken === 'string' && msg.sdToken === expected;
+}
+
 function dispatchMessage(msg, sender, sendResponse) {
   if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return false;
   const handler = HANDLERS[msg.type];
   if (!handler) return false;
   Promise.resolve()
-    .then(() => handler(msg, sender || {}))
+    .then(async () => {
+      const allowed = await authorizeMessage(msg, sender);
+      if (!allowed) return { ok: false, error: 'forbidden' };
+      return handler(msg, sender || {});
+    })
     .then(
       (result) => {
         try {
@@ -4514,7 +4665,7 @@ try {
     if (area !== 'local' || !changes) return;
     if (changes[STORE_SCRIPTS]) {
       const nv = changes[STORE_SCRIPTS].newValue;
-      scriptsCache = nv && typeof nv === 'object' ? nv : null;
+      scriptsCache = nv && typeof nv === 'object' ? safeScriptsMap(nv) : null;
     }
     if (changes[STORE_CONNECT_GRANTS]) {
       const nv = changes[STORE_CONNECT_GRANTS].newValue;

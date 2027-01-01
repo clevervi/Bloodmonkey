@@ -4,11 +4,11 @@
 > Tampermonkey se ha tratado como **caja negra**: se ha medido lo que hace su extensión real 5.5.1.
 > Resultados en bruto: [`docs/bench/`](bench/README.md). Fecha de las medidas: 1 de enero de 2027.
 >
-> Las tablas de las secciones 1 a 5 se midieron con Bloodmonkey **2.37.0**; la sección **6.1** recoge lo medido después en **2.38.0** (firmas de registro persistidas, lista del gestor reutilizable y aviso de «script lento»). Lo que cambia de tamaño en 2.38.0 (el paquete) ya está actualizado en su tabla.
+> Las tablas de las secciones 1 a 5 se midieron con Bloodmonkey **2.37.0**; la sección **6.1** recoge lo medido después en **2.38.0** (firmas de registro persistidas, lista del gestor reutilizable y aviso de «script lento») y los cambios de **2.39.0** (correcciones de seguridad sin coste apreciable: mismo rendimiento, +16 KB de paquete).
 
 ## 1. Veredicto en una tabla
 
-| Aspecto | Tampermonkey 5.5.1 | Bloodmonkey 2.38.0 | Ventaja |
+| Aspecto | Tampermonkey 5.5.1 | Bloodmonkey 2.39.0 | Ventaja |
 | :--- | :--- | :--- | :--- |
 | Suite de compatibilidad (21 pruebas de APIs y directivas) | 21/21 | 21/21 | empate |
 | Tamaño del paquete (sin comprimir / gzip -9) | 5,21 MB / 1,70 MB (85 archivos) | **2,09 MB / 0,63 MB** (50 archivos) | **Bloodmonkey** (2,5× / 2,7× más pequeño) |
@@ -41,7 +41,7 @@ Lectura rápida: **la compatibilidad es la misma (21/21)**; Bloodmonkey gana cla
 | Navegador | Brave **158.1.100.59** (Chromium 158), modo `--headless=new` |
 | Sistema | Windows 11 Pro, Intel Core i3-1115G4 (4 hilos), **3,7 GB de RAM** (un portátil pequeño: la máquina se comparte con el navegador del usuario, de ahí el ruido entre pasadas) |
 | Tampermonkey® | **5.5.1** unpacked (ID `mmdjmciajknpildgdcpfiifcoodmgggj`), perfil nuevo por prueba |
-| Bloodmonkey | **2.36.0** (referencia), **2.37.0** y **2.38.0** (código de este repositorio), ID `dfjdhjmfjoklbghlkmegfahpmeholgob`, perfil nuevo por prueba |
+| Bloodmonkey | **2.36.0** (referencia), **2.37.0**, **2.38.0** y **2.39.0** (código de este repositorio), ID `dfjdhjmfjoklbghlkmegfahpmeholgob`, perfil nuevo por prueba |
 | Servidor | Node local en `127.0.0.1` con páginas de prueba, `/echo`, `/req.js`, `/res.txt` y los userscripts de prueba |
 | Control | Chrome DevTools Protocol por WebSocket: navegación, `Runtime.evaluate`, `Runtime.getHeapUsage`, `Page.captureScreenshot` |
 
@@ -241,7 +241,17 @@ El registro en lote (bloques de 50 en una llamada a `chrome.userScripts.register
 | Ordenar 501 filas hasta pintar (3 pasadas, mediana) | 0,79 s (0,40–1,55 s) | **0,28 s** (0,18–0,30 s) |
 | Buscar / filtrar (mediana hasta pintar) | 35 / 45 ms | 41 / 34 ms (igual: ya se reconstruía poco) |
 | Aviso de «script lento» (overhead) | — | ~440 caracteres más de código inyectado por script (dos `performance.now()` y una comprobación); la carga con 500 scripts sigue en el rango de 2,3–2,6 s (sin cambio apreciable) |
-| Paquete | 2,07 MB / 626.494 B gzip | 2,09 MB / 630.993 B gzip (+4,5 KB: cadenas i18n y código nuevo) |
+| Paquete | 2,07 MB / 626.494 B gzip | 2,10 MB / 636.567 B gzip (2.39.0; +9,5 KB sobre 2.37.0: i18n, aviso de script lento y seguridad) |
+
+### 6.2 Actualización 2.39.0 (seguridad, sin cambios de rendimiento)
+
+La 2.39.0 es una revisión de seguridad y robustez (ver [AUDITORIA.md](AUDITORIA.md)): autorización de los mensajes del service worker con lista blanca de tipos y token por script, un mundo aislado por script (`worldId: scriptdeck-<id>`) y valores GM cifrados en reposo. No se ha vuelto a pasar el banco completo: el trabajo añadido por ejecución de script es una comprobación de prefijo `sdg1:` y un descifrado SHA-256-CTR + MAC sólo al leer/escribir valores GM (el registro y la carga de página no cambian de diseño); el coste medible es de tamaño.
+
+| Dato | 2.38.0 | 2.39.0 |
+| :--- | :--- | :--- |
+| Paquete de la extensión (sin comprimir / gzip) | 2.074.706 B / 626.494 B | **2.104.242 B / 636.567 B** (+29,5 KB / +10 KB gzip) |
+| `background.js` / `gm-core.js` / `bridge.js` | 168.441 / 44.667 / 2.508 B | 181.098 / 53.651 / 3.817 B |
+| Núcleo Blood (`wasm/core.wasm`, 3.12.0) | 900.660 B | 900.660 B (sin cambios) |
 
 Resultados en bruto: `docs/bench/results_bm_persist.json` (firmas en frío), `docs/bench/results_micro_mgr_238.json` (3 pasadas de gestor y editor con reutilización de filas), `docs/bench/results_bm_238.json` (banco completo con 2.38.0) y `docs/bench/results_bm_238_note.txt`.
 

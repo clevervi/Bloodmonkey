@@ -1,0 +1,38 @@
+name: Idea o mejora
+description: Propón una función, una mejora de paridad o de rendimiento
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qué problema resuelve
+      value: |
+        **Situación actual:**
+
+        **Qué te gustaría que pasara:**
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Tipo
+      options:
+        - Paridad con Tampermonkey 5.5.1
+        - API GM_* / GM.* o directiva
+        - Rendimiento / memoria
+        - Gestor, editor, popup o instalación
+        - Seguridad
+        - Documentación o pruebas
+        - Otro
+    validations:
+      required: true
+  - type: textarea
+    id: tm
+    attributes:
+      label: Cómo se comporta Tampermonkey 5.5.1 (si aplica)
+      description: Qué hace la extensión real y cómo lo has comprobado.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Contexto adicional
+      description: Enlaces, capturas, ejemplos de userscripts reales que lo necesiten, etc.

@@ -10,11 +10,11 @@ En Manifest V3 los content scripts de `chrome.scripting` tienen que ser ficheros
 
 1. **Los scripts viven en `chrome.storage.local`** (no en el paquete): código fuente, código compilado, metadatos, patrones, `@require` descargados, estado activado/desactivado…
 2. **El service worker pide el plan al núcleo Blood** (`OP_PLAN`) y registra cada script habilitado con `chrome.userScripts.register`:
-   - **Mundo `USER_SCRIPT`** (aislado) con `worldId: "scriptdeck"` y `configureWorld({ messaging: true, worldId: "scriptdeck" })`: es el modo por defecto para scripts con APIs `GM_*`. El mundo aislado recibe `chrome.runtime.sendMessage/onMessage` y sus mensajes llegan al SW por `chrome.runtime.onUserScriptMessage`.
+   - **Mundo `USER_SCRIPT`** (aislado), **uno por script** desde 2.39: `worldId: "scriptdeck-<id>"` y `configureWorld({ messaging: true, worldId })` para cada mundo (una vez por sesión del service worker). Es el modo por defecto para scripts con APIs `GM_*`; así dos scripts no comparten objeto global ni funciones `GM_*`. El mundo aislado recibe `chrome.runtime.sendMessage/onMessage` y sus mensajes llegan al SW por `chrome.runtime.onUserScriptMessage`.
    - **Mundo `MAIN`** (página): para scripts con `@grant none`/`unsafeWindow` o `@world main`. En MAIN no hay `chrome.runtime`, así que se registra un puente fijo `bridge.js` (content script aislado, solo mientras haya scripts MAIN activos) que reenvía por `window.postMessage` las peticiones `GM_xmlhttpRequest`/`GM_download`/`GM_openInTab`.
    - **Estilos (CSS/SCSS)**: se registran en `USER_SCRIPT` con un inyector que añade un `<style data-scriptdeck="…">` al `document_start`.
 3. **Permiso de user scripts**: Chromium 138+ exige activar **«Permitir secuencias de comandos del usuario»** en la tarjeta de la extensión (Chrome: **Allow User Scripts**); en versiones anteriores basta el Modo desarrollador. Sin ese interruptor `chrome.userScripts` no existe y Bloodmonkey lo indica en el popup y en el Studio con instrucciones y un botón para recargar la extensión.
-4. **Varios scripts coexisten** sin colisión: cada script lleva su `id` en los metadatos inyectados (`__SCRIPTDECK_META__`), en el canal del puente y en las claves de almacenamiento GM.
+4. **Varios scripts coexisten** sin colisión ni interferencias: cada script lleva su `id` en los metadatos inyectados (`__SCRIPTDECK_META__`), en el canal del puente, en las claves de almacenamiento GM y en su propio mundo aislado. Solo los scripts en `MAIN` comparten el contexto de la página (es inherente a ejecutarse en ella).
 
 ## Instalación en Brave / Chromium
 
@@ -106,9 +106,10 @@ en `USER_SCRIPT` con `chrome.runtime.sendMessage`/`onUserScriptMessage`, y `tran
   `@unwrap`, `@run-in`, `@copyright`, `@icon64`, `@website`, `@source`, `@grant window.close|window.focus|window.onurlchange`.
 - **Permisos**: se añaden `notifications`, `cookies`, `alarms` y `contextMenus`.
 
-- El almacenamiento GM es síncrono y usa `localStorage` del origen con prefijo `__scriptdeck_gm__:<id>:`; el mismo formato en ambos mundos (mismo comportamiento que Tampermonkey cuando no hay almacenamiento privilegiado).
+- El almacenamiento GM es síncrono y usa `localStorage` del origen con prefijo `__scriptdeck_gm__:<id>:`. Desde 2.39 el valor se guarda **cifrado** (`sdg1:<nonce>:<mac>:<base64>`, SHA-256 CTR + MAC con el token del script): la página no puede leerlo ni falsificarlo y un valor alterado se ignora. Los valores en claro de versiones anteriores se migran solos al iniciar el script usando el espejo del service worker. El service worker refleja los valores para el visor y los respaldos.
 - `GM_xmlhttpRequest` y `GM_download` se ejecutan en el service worker (`fetch` sin CORS y `chrome.downloads`). En `MAIN` pasan por `bridge.js`; en `USER_SCRIPT` van directos por mensajería de user scripts.
 - `GM_info.scriptHandler` es `Bloodmonkey` y `scriptHandlerVersion` es la versión de la extensión.
+- **Seguridad (2.39)**: los mensajes del service worker solo atienden handlers de gestión a las páginas internas de la extensión; los userscripts y el puente `MAIN` solo pueden usar las APIs de script y deben presentar el `sdToken` de su script. Más detalles en [SECURITY.md](../SECURITY.md) y [AUDITORIA.md](AUDITORIA.md).
 
 - **Aviso de «script lento»**: el código inyectado mide el tiempo síncrono de cada userscript (dos marcas de `performance.now()` alrededor del código del usuario, sin envolverlo). Si supera el umbral configurable (`slowScriptMs`, 1000 ms por defecto, 100–60000), el script cuenta como lento: se anota en sus estadísticas (pestaña Info del editor: «Tiempo máx. de ejecución», «Script lento ×N») y se muestra una notificación, como máximo una vez por script cada 10 minutos. Se configura en Configuración > Actualización de Userscript (modo avanzado): casilla «Avisar si un userscript tarda demasiado en ejecutarse» y campo «Umbral de «script lento» (ms)».
 

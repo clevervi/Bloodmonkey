@@ -1,18 +1,18 @@
 {
-  "at": "2027-01-01T15:34:11.668Z",
+  "at": "2027-01-01T22:26:17.282Z",
   "bm": {
     "root": "scriptdeck (archivos de extensión)",
     "files": 50,
-    "bytes": 2074706,
-    "gzipBytes": 626494,
+    "bytes": 2104242,
+    "gzipBytes": 636567,
     "groups": {
       "background.js": {
         "files": 1,
-        "bytes": 168441
+        "bytes": 181098
       },
       "bridge.js": {
         "files": 1,
-        "bytes": 2508
+        "bytes": 3817
       },
       "core.js": {
         "files": 1,
@@ -20,7 +20,7 @@
       },
       "gm-core.js": {
         "files": 1,
-        "bytes": 44667
+        "bytes": 53651
       },
       "install.css": {
         "files": 1,
@@ -44,11 +44,11 @@
       },
       "manager.html": {
         "files": 1,
-        "bytes": 58042
+        "bytes": 58365
       },
       "manager.js": {
         "files": 1,
-        "bytes": 172546
+        "bytes": 174750
       },
       "manifest.json": {
         "files": 1,
@@ -68,11 +68,11 @@
       },
       "transport-main.js": {
         "files": 1,
-        "bytes": 2064
+        "bytes": 2133
       },
       "transport-user.js": {
         "files": 1,
-        "bytes": 2069
+        "bytes": 2138
       },
       "icons": {
         "files": 4,
@@ -84,7 +84,7 @@
       },
       "wasm": {
         "files": 1,
-        "bytes": 896739
+        "bytes": 900660
       }
     }
   },
@@ -189,16 +189,16 @@
     }
   },
   "bmTop": [
-    "wasm/core.wasm 896739",
-    "manager.js 172546",
+    "wasm/core.wasm 900660",
+    "background.js 181098",
+    "manager.js 174750",
     "vendor/codemirror/codemirror.min.js 170535",
-    "background.js 168441",
     "vendor/acorn.js 116670",
     "vendor/codemirror/keymap/vim.min.js 82673",
     "manager.css 78697",
     "core.js 61442",
-    "manager.html 58042",
-    "gm-core.js 44667",
+    "manager.html 58365",
+    "gm-core.js 53651",
     "popup.js 30789",
     "vendor/codemirror/mode/css.min.js 27098"
   ]

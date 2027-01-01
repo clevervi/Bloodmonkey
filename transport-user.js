@@ -39,6 +39,7 @@
         msg.id = 'r:' + META.id + ':' + Date.now().toString(36) + ':' + ++seq;
       }
       msg.sdScriptId = META.id;
+      if (msg.sdToken === undefined) msg.sdToken = META.token || '';
       if (msg.sdInstance === undefined) msg.sdInstance = INSTANCE;
       if (!rt || typeof rt.sendMessage !== 'function') {
         resolve({ ok: false, error: 'sin_mensajeria' });

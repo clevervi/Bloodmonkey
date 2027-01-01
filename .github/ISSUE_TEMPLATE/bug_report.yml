@@ -1,0 +1,80 @@
+name: Informe de error
+description: Algo no funciona como debería
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por el informe. Antes de enviarlo: si es un **problema de seguridad**, no lo publiques aquí — sigue [SECURITY.md](https://github.com/clevervi/Scriptdesk/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Bloodmonkey
+      placeholder: "2.39.0"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Navegador y versión
+      placeholder: "Brave 158 / Chrome 158 / Edge 158"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Userscripts / ejecución (mundo, @run-at, @require…)
+        - APIs GM_* / GM.*
+        - Gestor
+        - Popup
+        - Página de instalación
+        - Actualizaciones / WebDAV / MCP
+        - Seguridad (@connect, SRI, lista negra…)
+        - Núcleo Blood (WASM) / CLI
+        - Documentación / instalación
+        - Otro
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasa y qué esperabas
+      value: |
+        **Qué pasa:**
+
+        **Qué esperabas:**
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Cargar la extensión en un perfil limpio
+        2. Instalar este script (pégalo o enlázalo)
+        3. Abrir la página …
+    validations:
+      required: true
+  - type: textarea
+    id: script
+    attributes:
+      label: Userscript o código implicado
+      description: Cabecera y código mínimo que reproduce el problema (o enlace).
+      render: javascript
+  - type: textarea
+    id: logs
+    attributes:
+      label: Capturas, consola o grafo de storage
+      description: Consola de la página, del service worker (brave://extensions → Inspeccionar) o de la extensión; salida de `node tools/validate.mjs` si aplica.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones
+      options:
+        - label: He probado con la última versión y en un perfil limpio
+          required: true
+        - label: He buscado si ya hay un issue abierto con el mismo problema
+          required: true

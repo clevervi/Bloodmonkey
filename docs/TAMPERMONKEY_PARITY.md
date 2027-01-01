@@ -1,8 +1,8 @@
-# Paridad con Tampermonkey 5.5.1 — estado en Bloodmonkey 2.38.0
+# Paridad con Tampermonkey 5.5.1 — estado en Bloodmonkey 2.39.0
 
-> Qué hace Tampermonkey 5.5.1, qué cubre ya Bloodmonkey y qué queda pendiente, con el estado real a 2.38.0.
+> Qué hace Tampermonkey 5.5.1, qué cubre ya Bloodmonkey y qué queda pendiente, con el estado real a 2.39.0.
 > La matriz se apoya en tres fuentes: la **suite de compatibilidad** de 21 pruebas ejecutada en Tampermonkey 5.5.1 y en
-> Bloodmonkey con el mismo Brave y la misma máquina ([COMPARATIVA.md](COMPARATIVA.md)), las **498 comprobaciones** de
+> Bloodmonkey con el mismo Brave y la misma máquina ([COMPARATIVA.md](COMPARATIVA.md)), las **501 comprobaciones** de
 > `tools/validate.mjs`, los **68 tests** del núcleo Blood y las suites E2E/UI del proyecto.
 >
 > Tampermonkey se ha tratado como **caja negra**: se ha medido su comportamiento y leído su documentación pública.
@@ -13,7 +13,7 @@ Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · �
 
 ## 1. Resumen por área
 
-| Área | Tampermonkey 5.5.1 | Bloodmonkey 2.38.0 |
+| Área | Tampermonkey 5.5.1 | Bloodmonkey 2.39.0 |
 | :--- | :--- | :--- |
 | Ejecución dinámica de scripts (`chrome.userScripts`, sin scripts en el paquete) | ✅ | ✅ registro propio por script, mundo aislado `scriptdeck` y mundo `MAIN` con puente |
 | APIs `GM_*` y `GM.*` | ✅ | ✅ 21/21 pruebas de la suite; rendimiento de `GM_xmlhttpRequest` medido |
@@ -42,6 +42,9 @@ Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · �
 | `GM_audio.setMute/getState/addStateChangeListener/removeStateChangeListener` | ✅ | |
 | `window.onurlchange`, `window.close`, `window.focus` (con `@grant`) | ✅ | |
 | Mensajería entre userscripts (canal entre frames y pestañas) | ✅ | `GM_*` de mensajería + evento `tampermonkey:message`; enrutado en el service worker |
+| Aislamiento entre scripts instalados | ✅ | ✅ desde 2.39: un mundo aislado por script (`worldId: scriptdeck-<id>`), sin globales ni `GM_*` compartidas; mensajes firmados con un token por script |
+| Almacenamiento GM privado | ✅ | ✅ desde 2.39: valores cifrados en reposo en `localStorage` (`sdg1:` con SHA-256 CTR + MAC); la página no puede leerlos ni falsificarlos |
+| Ocultar las funciones `GM_*` no declaradas en `@grant` | ✅ | 🟡 `gm-core.js` expone todas las funciones en el mundo del script; las restricciones reales (`@connect`, cookies, privacidad) se aplican en el service worker con los metadatos y el token del script |
 | `GM_xmlhttpRequest` | ✅ | `responseType` text/json/arraybuffer/blob/document, `onprogress`, `onloadstart`, `onreadystatechange`, `abort`, `redirect`, `nocache`, `user`/`password`, body JSON/`Blob`/`ArrayBuffer`/`URLSearchParams` |
 | `GM_download` | ✅ | Modo de descarga configurable (predeterminado / desactivado / nativo / API del navegador) con lista blanca de extensiones |
 | `GM_info` | ✅ | `scriptHandler`, `scriptHandlerVersion`, `script`, `scriptMetaStr`, `sandboxMode`, `downloadMode`, `userAgentData` y más |
@@ -125,15 +128,16 @@ Leyenda: ✅ completo · 🟡 parcial o con matices · ❌ no implementado · �
 ## 8. Brechas priorizadas
 
 1. **Editor externo VS Code** (web/local) — la única pieza de edición que falta para igualar del todo a Tampermonkey 5.5.1.
-2. **Nubes OAuth** (Drive/Dropbox/OneDrive/Yandex) — coste alto (registro de apps, secretos); WebDAV ya cubre el uso técnico.
-3. **Firefox / Safari** — requiere una capa de compatibilidad (`browser.userScripts`, `cloneInto`, …) y no hay navegador de pruebas en el entorno actual.
-4. **Detección del motivo de fallo de un script** (errores capturados de userscript, consola por script) — Tampermonkey muestra errores por script; Bloodmonkey registra el error de registro y los `console.error` con prefijo.
+2. **Filtrar las funciones `GM_*` según `@grant`** — `gm-core.js` expone todas; Tampermonkey solo deja las declaradas (ver [AUDITORIA.md](AUDITORIA.md), A-8).
+3. **Nubes OAuth** (Drive/Dropbox/OneDrive/Yandex) — coste alto (registro de apps, secretos); WebDAV ya cubre el uso técnico.
+4. **Firefox / Safari** — requiere una capa de compatibilidad (`browser.userScripts`, `cloneInto`, …) y no hay navegador de pruebas en el entorno actual.
+5. **Detección del motivo de fallo de un script** (errores capturados de userscript, consola por script) — Tampermonkey muestra errores por script; Bloodmonkey registra el error de registro y los `console.error` con prefijo.
 
 > El aviso de «script lento» (antes en esta lista) está implementado desde 2.38.0: ver la fila correspondiente en §3.
 
 ## 9. Cómo se comprueba
 
-- `node tools/validate.mjs` → **498 comprobaciones** sobre el repositorio y el núcleo WASM.
+- `node tools/validate.mjs` → **501 comprobaciones** sobre el repositorio y el núcleo WASM.
 - `cd blood && blood check .` y `blood test --engine vm` → **68 tests**.
 - Suite E2E/UI del proyecto (instalación, editor, gestor, i18n, seguridad, WebDAV, MCP, …).
 - Banco comparativo con Tampermonkey 5.5.1 real: [COMPARATIVA.md](COMPARATIVA.md).

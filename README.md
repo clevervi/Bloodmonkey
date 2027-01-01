@@ -1,3 +1,5 @@
+<p align="center"><strong>Español</strong> · <a href="README.en.md">English</a></p>
+
 <div align="center">
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos con núcleo Blood (WASM) para navegadores Chromium" width="100%">
 </div>
@@ -8,17 +10,25 @@
 Interfaz, directivas y APIs recreadas a partir de Tampermonkey 5.5.1, con toda la lógica en Blood compilado a WebAssembly.</strong></p>
 
 <p align="center">
-  <a href="manifest.json"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-2.38.0-2f7d32?style=flat-square"></a>
+  <a href="manifest.json"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-2.39.0-2f7d32?style=flat-square"></a>
   <a href="blood/package.blood"><img alt="núcleo Blood" src="https://img.shields.io/badge/n%C3%BAcleo%20Blood-3.12.0-bc4c00?style=flat-square"></a>
   <a href="https://github.com/anomalyco/blood"><img alt="68 tests Blood" src="https://img.shields.io/badge/tests%20Blood-68%2F68-1f6feb?style=flat-square"></a>
-  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-498%20comprobaciones-1f6feb?style=flat-square"></a>
+  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-501%20comprobaciones-1f6feb?style=flat-square"></a>
   <a href="docs/GUIA.md"><img alt="idiomas" src="https://img.shields.io/badge/idiomas-ES%20%C2%B7%20EN%20%C2%B7%20PT%20%C2%B7%20FR%20%C2%B7%20DE-8250df?style=flat-square"></a>
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-333333?style=flat-square">
+  <a href="SECURITY.md"><img alt="seguridad" src="https://img.shields.io/badge/seguridad-auditada%20(2.39.0)-2f7d32?style=flat-square"></a>
+  <a href="https://github.com/clevervi/Scriptdesk/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/clevervi/Scriptdesk/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 </p>
 
 **Bloodmonkey** no trae scripts de fábrica: es un gestor completo. Guarda los userscripts en `chrome.storage.local`, los registra en caliente con `chrome.userScripts` y ejecuta cada uno en su mundo (aislado `USER_SCRIPT` o página `MAIN`), con `document-start` real, sin publicar una versión nueva de la extensión por cada script.
 
 Se ha reconstruido todo lo que hace Tampermonkey 5.5.1 **midiendo su comportamiento** (sin copiar su código, CSS ni textos) y, donde los datos lo demuestran, se ha mejorado.
+
+## Demo
+
+<p align="center"><img src="docs/capturas/demo.gif" alt="Demo de Bloodmonkey: gestor, búsqueda, editor, configuración y tema oscuro" width="820"></p>
+
+*Grabación real del gestor y el editor (Brave 158 headless, perfil limpio).*
 
 ## Por qué Bloodmonkey
 
@@ -28,7 +38,7 @@ Se ha reconstruido todo lo que hace Tampermonkey 5.5.1 **midiendo su comportamie
   - Paquete: **~2,1 MB** (50 archivos) frente a **~5,2 MB** (85 archivos).
   - `@run-at document-start`: el script corre a **~30 ms** con la página aún cargando; Tampermonkey arranca a ~80–95 ms en una página con un recurso lento y a ~105 ms en una página instantánea (ya cargada).
   - `@grant none` se ejecuta en el mundo de la página sin envoltorios; los scripts con `GM_*` van a un mundo aislado propio con `configureWorld({ messaging: true })`.
-- **Seguridad por defecto.** SRI en `@require`/`@resource` (si el hash no coincide no se instala), `@connect` con confirmación por dominio, filtro de páginas (lista blanca/negra), lista negra de scripts y de `@require`, acceso a archivos locales restringido y «reset de fábrica» bloqueado por política gestionada.
+- **Seguridad auditada.** Un mundo aislado por script (`scriptdeck-<id>`), mensajes del service worker firmados con un token por script y lista blanca de tipos, valores GM cifrados en reposo (la página no puede leerlos ni falsificarlos), SRI en `@require`/`@resource`, `@connect` con confirmación por dominio, filtro de páginas, listas negras, acceso a archivos locales restringido y «reset de fábrica» bloqueado por política gestionada. Detalles en [SECURITY.md](SECURITY.md) y [docs/AUDITORIA.md](docs/AUDITORIA.md).
 - **Avisos de rendimiento**: si un userscript tarda más de lo normal (`slowScriptMs`, 1 s por defecto) en ejecutarse, queda anotado (tiempo máximo y nº de veces en la pestaña Info del editor) y avisa con una notificación, como máximo una vez por script cada 10 minutos.
 - **Todo en Blood.** Parseo de cabeceras, matching de URLs, planificador, filtros y orden del gestor, seguridad, i18n y lógica de UI viven en `blood/*.blood` → `wasm/core.wasm`. El JS es solo la glue que necesita Chrome.
 - **5 idiomas** (español, English, português do Brasil, français, Deutsch) con detección automática y el catálogo (653 claves) en el núcleo.
@@ -53,12 +63,12 @@ Se ha reconstruido todo lo que hace Tampermonkey 5.5.1 **midiendo su comportamie
 
 > Chromium 138+ exige el interruptor del paso 3 para exponer `chrome.userScripts`. Si falta, el Studio y el popup lo detectan y explican cómo activarlo.
 
-## Resumen de la comparativa (Bloodmonkey 2.38.0 vs Tampermonkey 5.5.1)
+## Resumen de la comparativa (Bloodmonkey 2.39.0 vs Tampermonkey 5.5.1)
 
-| Dato medido (Brave 158, misma máquina, perfiles limpios) | Tampermonkey 5.5.1 | Bloodmonkey 2.38.0 |
+| Dato medido (Brave 158, misma máquina, perfiles limpios) | Tampermonkey 5.5.1 | Bloodmonkey 2.39.0 |
 | :--- | ---: | ---: |
 | Suite de compatibilidad (21 pruebas) | 21/21 | 21/21 |
-| Paquete de la extensión (sin comprimir / gzip) | 5,21 MB / 1,70 MB | **2,09 MB / 0,63 MB** |
+| Paquete de la extensión (sin comprimir / gzip) | 5,21 MB / 1,70 MB | **2,10 MB / 0,64 MB** |
 | `GM_xmlhttpRequest`, 50 peticiones locales | 7,37 s | **0,27 s** |
 | Carga con 200 scripts: 1.er script → último | 0,84 s → 0,95 s | **0,05 s → 0,67 s** |
 | Carga con 500 scripts: `DOMContentLoaded` / último script | 0,29 s / **0,97 s** | **0,05 s** / 2,28 s |
@@ -73,7 +83,7 @@ Metodología, todas las cifras, capturas lado a lado y limitaciones: [docs/COMPA
 
 1. **Los scripts viven en `chrome.storage.local`**: fuente, código compilado, metadatos, patrones, `@require`/`@resource`, valores GM.
 2. **El service worker pide el plan al núcleo Blood** (`OP_PLAN`) y registra cada script habilitado con `chrome.userScripts.register`, por lotes y de forma incremental (para cada sincronización solo se registran los scripts nuevos o cambiados).
-3. **Mundo `USER_SCRIPT`** con `worldId: "scriptdeck"` y `configureWorld({ messaging: true })` para scripts con `GM_*`; **mundo `MAIN`** para `@grant none`/`@grant unsafeWindow`, con un puente fijo (`bridge.js`) solo si hay scripts en `MAIN`.
+3. **Mundo `USER_SCRIPT`** propio para cada script con `GM_*` (`worldId: "scriptdeck-<id>"` y `configureWorld({ messaging: true })` por mundo); **mundo `MAIN`** para `@grant none`/`@grant unsafeWindow`, con un puente fijo (`bridge.js`) solo si hay scripts en `MAIN`.
 4. **Las APIs `GM_*` / `GM.*`** viven en `gm-core.js`; [guía de uso y referencia](docs/GUIA.md) con directivas, lenguajes y ciclo de vida.
 
 ## Documentación
@@ -83,6 +93,9 @@ Metodología, todas las cifras, capturas lado a lado y limitaciones: [docs/COMPA
 | [docs/GUIA.md](docs/GUIA.md) | Guía de uso: instalación, Studio, cabeceras, APIs `GM_*`/`GM.*`, lenguajes, arquitectura y desarrollo |
 | [docs/COMPARATIVA.md](docs/COMPARATIVA.md) | Banco de pruebas reproducible, resultados y veredicto frente a Tampermonkey 5.5.1 |
 | [docs/TAMPERMONKEY_PARITY.md](docs/TAMPERMONKEY_PARITY.md) | Matriz de paridad, brechas y lo que no conviene copiar |
+| [SECURITY.md](SECURITY.md) | Modelo de seguridad, versiones con soporte y cómo reportar vulnerabilidades |
+| [docs/AUDITORIA.md](docs/AUDITORIA.md) | Auditoría 2.39.0: hallazgos, correcciones, pruebas y riesgos residuales |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Entorno, reglas del proyecto, pruebas y estilo de commits |
 | [CHANGELOG.md](CHANGELOG.md) | Historial de versiones |
 | [docs/MANAGED_POLICY.md](docs/MANAGED_POLICY.md) | Aprovisionamiento gestionado (`chrome.storage.managed`) |
 | [README.en.md](README.en.md) | English version |
@@ -91,7 +104,7 @@ Metodología, todas las cifras, capturas lado a lado y limitaciones: [docs/COMPA
 
 ```powershell
 # Núcleo WASM + comprobaciones del repositorio (no necesita clang)
-node tools\validate.mjs                  # 498 comprobaciones
+node tools\validate.mjs                  # 501 comprobaciones
 
 # Paquete Blood
 cd blood
@@ -106,4 +119,4 @@ El repositorio incluye integración continua ([.github/workflows/ci.yml](.github
 - `blood/`, `wasm/core.wasm`, `core.js`: núcleo y glue. `background.js`: service worker. `gm-core.js`, `transport-*.js`, `bridge.js`: APIs GM y transporte. `manager.*`, `popup.*`, `install.*`: interfaz. `tools/`: CLI, validador y servidor MCP.
 - CodeMirror 5.65.16 (MIT) y Acorn (MIT) están vendorizados en `vendor/`.
 - Tampermonkey® es una marca de su autor; aquí se usa solo como referencia de compatibilidad en la interfaz. No se distribuye código, CSS, iconos ni textos de Tampermonkey.
-- Repositorio privado; no contiene credenciales ni rutas locales.
+- Repositorio privado; no contiene credenciales ni rutas locales. Hoja de ruta para publicarlo: [docs/PUBLICAR.md](docs/PUBLICAR.md).

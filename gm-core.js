@@ -60,11 +60,176 @@
     }
   })();
 
+  // Cifrado en reposo de los valores GM: el localStorage del origen lo comparte la pagina, asi que los
+  // valores se guardan cifrados con una clave que solo conoce este script (META.token, visible unicamente
+  // en su mundo aislado). Formato: 'sdg1:' + nonce(hex 16) + ':' + mac(hex 16) + ':' + base64(cifrado).
+  // Cifrado: SHA-256 en modo contador; MAC: SHA-256(clave + sep + nonce + cifrado) truncado a 8 bytes.
+  // Si la pagina altera el valor guardado el MAC no cuadra y el valor se ignora. Los valores en claro de
+  // versiones anteriores (sin prefijo 'sdg1:') se siguen leyendo y se cifran en la siguiente escritura.
+  const GM_KEY = String(META.token || META.id || '');
+  const CRYPTO_OK = (() => {
+    try {
+      return typeof TextEncoder !== 'undefined' && typeof TextDecoder !== 'undefined' && typeof btoa === 'function' && typeof atob === 'function' && typeof Uint8Array !== 'undefined';
+    } catch (_) {
+      return false;
+    }
+  })();
+  const SHA_K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function sha256(bytes) {
+    const n = bytes.length;
+    const total = ((n + 9 + 63) >> 6) << 6;
+    const buf = new Uint8Array(total);
+    buf.set(bytes, 0);
+    buf[n] = 0x80;
+    const bits = n * 8;
+    buf[total - 4] = (bits >>> 24) & 255;
+    buf[total - 3] = (bits >>> 16) & 255;
+    buf[total - 2] = (bits >>> 8) & 255;
+    buf[total - 1] = bits & 255;
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const W = new Array(64);
+    for (let off = 0; off < total; off += 64) {
+      for (let i = 0; i < 16; i++) {
+        const j = off + i * 4;
+        W[i] = ((buf[j] << 24) | (buf[j + 1] << 16) | (buf[j + 2] << 8) | buf[j + 3]) | 0;
+      }
+      for (let i = 16; i < 64; i++) {
+        const w15 = W[i - 15];
+        const w2 = W[i - 2];
+        const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+        const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+      }
+      let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let i = 0; i < 64; i++) {
+        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + SHA_K[i] + W[i]) | 0;
+        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    const out = new Uint8Array(32);
+    for (let i = 0; i < 8; i++) {
+      out[i * 4] = (H[i] >>> 24) & 255;
+      out[i * 4 + 1] = (H[i] >>> 16) & 255;
+      out[i * 4 + 2] = (H[i] >>> 8) & 255;
+      out[i * 4 + 3] = H[i] & 255;
+    }
+    return out;
+  }
+  function utf8Bytes(str) {
+    return new TextEncoder().encode(String(str));
+  }
+  function u8Hex(u) {
+    let s = '';
+    for (let i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16);
+    return s;
+  }
+  function hexU8(h) {
+    const n = Math.floor(h.length / 2);
+    const u = new Uint8Array(n);
+    for (let i = 0; i < n; i++) u[i] = parseInt(h.substr(i * 2, 2), 16) || 0;
+    return u;
+  }
+  function u8B64(u) {
+    let s = '';
+    for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+    return btoa(s);
+  }
+  function b64U8(b) {
+    const s = atob(b);
+    const u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u;
+  }
+  let GM_KEY_BYTES = null;
+  function gmKeystream(nonce, len) {
+    if (!GM_KEY_BYTES) GM_KEY_BYTES = utf8Bytes(GM_KEY + '\\u0002');
+    const out = new Uint8Array(len);
+    const seed = new Uint8Array(GM_KEY_BYTES.length + nonce.length + 4);
+    seed.set(GM_KEY_BYTES, 0);
+    seed.set(nonce, GM_KEY_BYTES.length);
+    let off = 0;
+    let ctr = 0;
+    while (off < len) {
+      seed[seed.length - 4] = (ctr >>> 24) & 255;
+      seed[seed.length - 3] = (ctr >>> 16) & 255;
+      seed[seed.length - 2] = (ctr >>> 8) & 255;
+      seed[seed.length - 1] = ctr & 255;
+      const h = sha256(seed);
+      const n = Math.min(32, len - off);
+      for (let i = 0; i < n; i++) out[off + i] = h[i];
+      off += n;
+      ctr++;
+    }
+    return out;
+  }
+  function gmMac(nonce, ct) {
+    const pre = utf8Bytes(GM_KEY + '\\u0003');
+    const buf = new Uint8Array(pre.length + nonce.length + ct.length);
+    buf.set(pre, 0);
+    buf.set(nonce, pre.length);
+    buf.set(ct, pre.length + nonce.length);
+    return sha256(buf).slice(0, 8);
+  }
+  function gmProtect(raw) {
+    if (!CRYPTO_OK) return null;
+    try {
+      const pt = utf8Bytes(raw);
+      const nonce = new Uint8Array(8);
+      try {
+        crypto.getRandomValues(nonce);
+      } catch (_) {
+        for (let i = 0; i < 8; i++) nonce[i] = Math.floor(Math.random() * 256);
+      }
+      const ks = gmKeystream(nonce, pt.length);
+      const ct = new Uint8Array(pt.length);
+      for (let i = 0; i < pt.length; i++) ct[i] = pt[i] ^ ks[i];
+      const mac = gmMac(nonce, ct);
+      return 'sdg1:' + u8Hex(nonce) + ':' + u8Hex(mac) + ':' + u8B64(ct);
+    } catch (_) {
+      return null;
+    }
+  }
+  function gmUnprotect(stored) {
+    if (typeof stored !== 'string') return null;
+    if (!CRYPTO_OK) return stored; // sin APIs de cifrado: se guarda y lee en claro (respaldo)
+    if (stored.indexOf('sdg1:') !== 0) return null; // solo se aceptan valores cifrados y con MAC válido
+    try {
+      const parts = stored.split(':');
+      if (parts.length !== 4) return null;
+      const nonce = hexU8(parts[1]);
+      const mac = hexU8(parts[2]);
+      const ct = b64U8(parts[3]);
+      if (nonce.length !== 8 || mac.length !== 8) return null;
+      const exp = gmMac(nonce, ct);
+      let diff = 0;
+      for (let i = 0; i < 8; i++) diff |= mac[i] ^ exp[i];
+      if (diff !== 0) return null;
+      const ks = gmKeystream(nonce, ct.length);
+      const pt = new Uint8Array(ct.length);
+      for (let i = 0; i < ct.length; i++) pt[i] = ct[i] ^ ks[i];
+      return new TextDecoder().decode(pt);
+    } catch (_) {
+      return null;
+    }
+  }
+
+
   function rawGet(key) {
     if (LS_OK) {
       try {
-        const raw = localStorage.getItem(NS + key);
-        if (raw !== null) return raw;
+        const stored = localStorage.getItem(NS + key);
+        if (stored !== null) {
+          const raw = gmUnprotect(stored);
+          if (raw !== null) return raw;
+          // almacenado alterado o ilegible (MAC incorrecto): se ignora y se usa la caché en memoria
+        }
       } catch (_) {
         /* noop */
       }
@@ -86,7 +251,8 @@
       mem.set(key, raw);
       if (LS_OK) {
         try {
-          localStorage.setItem(NS + key, raw);
+          const prot = gmProtect(raw);
+          localStorage.setItem(NS + key, prot === null ? raw : prot);
         } catch (_) {
           /* noop */
         }
@@ -111,6 +277,32 @@
       return JSON.stringify(String(value));
     }
   }
+
+
+  // Migración de los valores GM en claro de versiones anteriores (≤ 2.38): el localStorage los guardaba tal
+  // cual. Al iniciar el script, cada clave heredada del origen se cifra usando el espejo de confianza del
+  // service worker (META.gmLegacy) si lo hay; a partir de aquí solo se aceptan valores con formato 'sdg1:'.
+  (function () {
+    if (!LS_OK || !CRYPTO_OK) return;
+    try {
+      const all = META.gmLegacy;
+      const legacy = all && typeof all === 'object' ? all[String(location.origin || '')] : null;
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf(NS) !== 0) continue;
+        const stored = localStorage.getItem(k);
+        if (stored === null || stored.indexOf('sdg1:') === 0) continue;
+        const key = k.slice(NS.length);
+        // Solo se migran claves que el service worker conoce (espejo de confianza): un texto en claro puesto
+        // por la página no se convierte en valor válido.
+        if (!legacy || !Object.prototype.hasOwnProperty.call(legacy, key)) continue;
+        const enc = gmProtect(encode(legacy[key]));
+        if (enc) localStorage.setItem(k, enc);
+      }
+    } catch (_) {
+      /* noop */
+    }
+  })();
 
   function notifyLocal(key, oldRaw, newRaw) {
     const map = listeners.get(key);
@@ -221,8 +413,11 @@
     const key = event.key.slice(NS.length);
     const map = listeners.get(key);
     if (!map) return;
-    const oldV = decode(event.oldValue);
-    const newV = decode(event.newValue);
+    const oldRaw = event.oldValue === null || event.oldValue === undefined ? null : gmUnprotect(event.oldValue);
+    const newRaw = event.newValue === null || event.newValue === undefined ? null : gmUnprotect(event.newValue);
+    if (event.newValue !== null && event.newValue !== undefined && newRaw === null) return; // valor alterado
+    const oldV = decode(oldRaw);
+    const newV = decode(newRaw);
     map.forEach((fn) => {
       try {
         fn(key, oldV, newV, true);

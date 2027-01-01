@@ -45,6 +45,7 @@
       const id = msg.id !== undefined && msg.id !== null ? msg.id : 'r:' + META.id + ':' + Date.now().toString(36) + ':' + ++seq;
       msg.id = id;
       msg.sdScriptId = META.id;
+      if (msg.sdToken === undefined) msg.sdToken = META.token || '';
       pending.set(id, { resolve });
       try {
         window.postMessage({ __scriptdeck: 'req', ch: CH, expectsReply: true, payload: msg }, '*');

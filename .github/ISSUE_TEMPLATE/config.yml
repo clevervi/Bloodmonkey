@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Seguridad (vulnerabilidades)
+    url: https://github.com/clevervi/Scriptdesk/security/advisories/new
+    about: No publiques problemas de seguridad con detalles explotables; usa un aviso privado.
+  - name: Documentación
+    url: https://github.com/clevervi/Scriptdesk#documentación
+    about: Guía de uso, comparativa con Tampermonkey y matriz de paridad.
