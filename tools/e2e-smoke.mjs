@@ -222,6 +222,7 @@ async function main() {
     '--disable-gpu',
     '--no-first-run',
     '--no-default-browser-check',
+    '--disable-component-extensions-with-background-pages',
     '--disable-dev-shm-usage',
     ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
     `--user-data-dir=${profileDir}`,
@@ -240,16 +241,18 @@ async function main() {
     await waitForCdp(port);
 
     let extId = null;
+    let lastTargets = [];
     for (let i = 0; i < 60; i++) {
       const targets = await getJson(`http://127.0.0.1:${port}/json/list`);
+      lastTargets = targets.map((t) => `${t.type}:${t.url}`);
       for (const t of targets) {
-        const m = /^chrome-extension:\/\/([a-p]{32})\//.exec(t.url || '');
+        const m = /^chrome-extension:\/\/([a-p]{32})\/background\.js$/.exec(t.url || '');
         if (m) { extId = m[1]; break; }
       }
       if (extId) break;
       await sleep(250);
     }
-    check(Boolean(extId), 'extensión cargada en navegador headless', extId || 'no se encontró ID');
+    check(Boolean(extId), 'extensión cargada en navegador headless', extId || `targets=${JSON.stringify(lastTargets)}`);
     if (!extId) return;
 
     const target = await getJson(`http://127.0.0.1:${port}/json/new?chrome-extension://${extId}/manager.html`, 'PUT');
