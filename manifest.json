@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Bloodmonkey",
   "short_name": "Bloodmonkey",
-  "version": "2.40.0",
+  "version": "2.41.0",
   "description": "Bloodmonkey: gestor din\u00e1mico de userscripts para Brave/Chromium (n\u00facleo Blood WASM, APIs GM_*/GM.*, MCP y WebDAV).",
   "minimum_chrome_version": "133",
   "content_security_policy": {

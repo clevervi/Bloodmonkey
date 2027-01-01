@@ -111,17 +111,17 @@ pub fn plan_from_json(catalog_json: str) -> str {
 
 test "plan MAIN usa mundo de pagina sin worldId" {
     let s = PlanScript {
-        id: "fapello",
+        id: "gallery",
         world: "MAIN",
         runAt: "document-start",
-        matches: ["*://*.fapello.com/*"],
+        matches: ["*://*.gallery.example.com/*"],
         excludeMatches: [],
         noframes: false,
         allFrames: false,
         enabled: true,
     }
     let out = plan_json([s])
-    assert out == "[{\"id\":\"sd-fapello\",\"matches\":[\"*://*.fapello.com/*\"],\"runAt\":\"document_start\",\"allFrames\":false,\"world\":\"MAIN\"}]"
+    assert out == "[{\"id\":\"sd-gallery\",\"matches\":[\"*://*.gallery.example.com/*\"],\"runAt\":\"document_start\",\"allFrames\":false,\"world\":\"MAIN\"}]"
 }
 
 test "plan USER_SCRIPT usa worldId de ScriptDeck" {

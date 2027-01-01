@@ -25,6 +25,11 @@ jobs:
           node tools/sdcli.mjs version
           node tools/sdcli.mjs languages
           node tools/sdcli.mjs meta examples/hola.user.ts
+      - name: Verificar branding SVG y activos vectoriales
+        run: |
+          test -f icons/icon.svg
+          test -f docs/banner.svg
+          ! grep -qi "ScriptDeck" docs/banner.svg
 
   blood:
     name: Blood 0.0.28 (check + tests)

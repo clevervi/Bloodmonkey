@@ -60,7 +60,8 @@ cd blood; blood check .; blood test --engine vm; cd ..
 
 ## Commits y pull requests
 
-- Commits en español, con el estilo del historial: `Tampermonkey 2.XX.Y: resumen corto` y viñetas con lo cambiado y lo probado.
+- Trabaja siempre en una rama propia (`feat/tema-corto` o `fix/tema-corto`) creada desde `main`; valida los cambios antes de abrir el pull request o fusionar a `main`.
+- Commits en español, con el estilo del historial actual: `Bloodmonkey 2.XX.Y: resumen corto` y viñetas con lo cambiado y lo probado.
 - Un PR por tema; describe el problema, la solución, cómo lo has probado y si afecta a la paridad con Tampermonkey o a la seguridad.
 - Si el cambio altera la seguridad (mensajes, permisos, CSP, SRI, `@connect`), indícalo en el PR.
 

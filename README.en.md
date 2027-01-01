@@ -7,18 +7,22 @@
 <h1 align="center">Bloodmonkey</h1>
 
 <p align="center"><strong>Dynamic userscript manager for Brave, Chrome and Edge (Manifest V3).<br>
-Compatible with Tampermonkey 5.5.1 (independent reimplementation, no Tampermonkey code or brand) with all the logic in Blood compiled to WebAssembly.</strong></p>
+Compatible with Tampermonkey 5.5.1 (independent reimplementation) with all the logic in Blood compiled to WebAssembly.</strong></p>
 
 <p align="center">
-  <a href="manifest.json"><img alt="version" src="https://img.shields.io/badge/version-2.40.0-2f7d32?style=flat-square"></a>
-  <a href="blood/package.blood"><img alt="Blood core" src="https://img.shields.io/badge/Blood%20core-3.12.1-bc4c00?style=flat-square"></a>
-  <a href="https://github.com/anomalyco/blood"><img alt="68 Blood tests" src="https://img.shields.io/badge/Blood%20tests-68%2F68-1f6feb?style=flat-square"></a>
-  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-508%20checks-1f6feb?style=flat-square"></a>
-  <a href="docs/GUIA.md"><img alt="languages" src="https://img.shields.io/badge/languages-ES%20%C2%B7%20EN%20%C2%B7%20PT%20%C2%B7%20FR%20%C2%B7%20DE-8250df?style=flat-square"></a>
+  <a href="manifest.json"><img alt="version" src="https://img.shields.io/badge/version-2.41.0-8c1224?style=flat-square"></a>
+  <a href="blood/package.blood"><img alt="Blood core" src="https://img.shields.io/badge/Blood%20WASM-3.12.1-333333?style=flat-square"></a>
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-333333?style=flat-square">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f7d32?style=flat-square"></a>
-  <a href="SECURITY.md"><img alt="security" src="https://img.shields.io/badge/security-audited-2f7d32?style=flat-square"></a>
   <a href="https://github.com/clevervi/Bloodmonkey/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/clevervi/Bloodmonkey/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+</p>
+
+<p align="center">
+  <a href="#install-on-brave--chrome--edge">Install</a> ·
+  <a href="#why-bloodmonkey">Why</a> ·
+  <a href="#benchmark-summary-bloodmonkey-2410-vs-tampermonkey-551">Benchmark</a> ·
+  <a href="SECURITY.md">Security</a> ·
+  <a href="#documentation">Documentation</a>
 </p>
 
 **Bloodmonkey** ships no bundled scripts: it is a full manager. It stores userscripts in `chrome.storage.local`, registers them on the fly with `chrome.userScripts` and runs each one in its own world (isolated `USER_SCRIPT` or page `MAIN`), with real `document-start`, without releasing a new extension version for every script.
@@ -64,9 +68,9 @@ Compatible with Tampermonkey 5.5.1 (independent reimplementation, no Tampermonke
 
 > Chromium 138+ requires the switch from step 3 to expose `chrome.userScripts`. If it is missing, the Studio and the popup detect it and explain how to turn it on.
 
-## Benchmark summary (Bloodmonkey 2.40.0 vs Tampermonkey 5.5.1)
+## Benchmark summary (Bloodmonkey 2.41.0 vs Tampermonkey 5.5.1)
 
-| Measurement (Brave 158, same machine, clean profiles) | Tampermonkey 5.5.1 | Bloodmonkey 2.40.0 |
+| Measurement (Brave 158, same machine, clean profiles) | Tampermonkey 5.5.1 | Bloodmonkey 2.41.0 |
 | :--- | ---: | ---: |
 | Compatibility suite (21 tests) | 21/21 | 21/21 |
 | Extension package (uncompressed / gzip) | 5.21 MB / 1.70 MB | **2.11 MB / 0.64 MB** |
@@ -106,7 +110,7 @@ Method, every number, side-by-side screenshots and limitations: [docs/COMPARATIV
 
 ```powershell
 # WASM core + repository checks (no clang needed)
-node tools\validate.mjs                  # 508 checks
+node tools\validate.mjs                  # 513 checks
 
 # Blood package
 cd blood

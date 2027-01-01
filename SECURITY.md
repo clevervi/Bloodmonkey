@@ -4,8 +4,8 @@
 
 | Versión | Soporte |
 | :--- | :--- |
-| 2.40.x | ✅ |
-| < 2.40 | ❌ — actualiza: incluye las correcciones de seguridad de la 2.39 (autorización de mensajes entre páginas, userscripts y service worker, mundos aislados por script y GM cifrado; ver [docs/AUDITORIA.md](docs/AUDITORIA.md)) y la marca propia |
+| 2.41.x | ✅ |
+| < 2.41 | ❌ — actualiza: incluye las correcciones de seguridad de la 2.39 (autorización de mensajes entre páginas, userscripts y service worker, mundos aislados por script y GM cifrado; ver [docs/AUDITORIA.md](docs/AUDITORIA.md)), la marca propia y el rediseño visual 2.41 |
 
 ## Cómo reportar una vulnerabilidad
 

@@ -1,112 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="480" viewBox="0 0 1600 480" role="img" aria-labelledby="title desc">
-  <title id="title">ScriptDeck — Userscripts nativos para navegadores Chromium</title>
-  <desc id="desc">Banner de ScriptDeck con su icono, nombre, lema y una ficha técnica de la extensión.</desc>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="440" viewBox="0 0 1600 440" role="img" aria-labelledby="bm-banner-title bm-banner-desc">
+  <title id="bm-banner-title">Bloodmonkey — Gestor dinámico de userscripts para Chromium</title>
+  <desc id="bm-banner-desc">Banner editorial de Bloodmonkey con icono propio, especificación técnica y métricas medidas.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#080d1a"/>
-      <stop offset="0.55" stop-color="#0d1528"/>
-      <stop offset="1" stop-color="#0a1222"/>
+    <linearGradient id="bm-icon-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a8162b" />
+      <stop offset="100%" stop-color="#5e0916" />
     </linearGradient>
-
-    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6366f1"/>
-      <stop offset="0.55" stop-color="#4f7df7"/>
-      <stop offset="1" stop-color="#06b6d4"/>
+    <linearGradient id="bm-icon-drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f2eaea" />
     </linearGradient>
-
-    <linearGradient id="titleFill" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#c7d6ff"/>
-    </linearGradient>
-
-    <linearGradient id="accentLine" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#6366f1"/>
-      <stop offset="0.5" stop-color="#3b82f6"/>
-      <stop offset="1" stop-color="#06b6d4"/>
-    </linearGradient>
-
-    <radialGradient id="glowPurple" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#6366f1" stop-opacity="0.34"/>
-      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
-    </radialGradient>
-
-    <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#06b6d4" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#06b6d4" stop-opacity="0"/>
-    </radialGradient>
-
-    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
-    </pattern>
-
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
-      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000000" flood-opacity="0.38"/>
-    </filter>
-
-    <filter id="logoShadow" x="-40%" y="-40%" width="180%" height="190%">
-      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#4f46e5" flood-opacity="0.42"/>
-    </filter>
   </defs>
 
-  <!-- Fondo -->
-  <rect width="1600" height="480" fill="url(#bg)"/>
-  <circle cx="1450" cy="40" r="470" fill="url(#glowPurple)"/>
-  <circle cx="120" cy="500" r="430" fill="url(#glowCyan)"/>
-  <rect width="1600" height="480" fill="url(#grid)"/>
-  <rect width="1600" height="5" fill="url(#accentLine)"/>
+  <!-- Fondo editorial sobrio -->
+  <rect width="1600" height="440" fill="#111014" />
+  <rect width="1600" height="4" fill="#b8182e" />
+  <line x1="1032" y1="88" x2="1032" y2="352" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1" />
 
-  <!-- Marca -->
-  <g filter="url(#logoShadow)">
-    <rect x="96" y="116" width="104" height="104" rx="26" fill="url(#brand)"/>
-    <rect x="97.5" y="117.5" width="101" height="101" rx="24.5" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
-    <path d="M147 131 L121 173 H145 L136 207 L171 159 H148 Z" fill="#ffffff"/>
-  </g>
-
-  <text x="232" y="181" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="76" font-weight="700" letter-spacing="-1.5" fill="url(#titleFill)">ScriptDeck</text>
-  <text x="235" y="231" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="400" fill="#b7c4dc">Userscripts nativos para navegadores Chromium</text>
-
-  <!-- Etiquetas -->
-  <g font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="600" fill="#cdd8ff">
-    <rect x="96" y="276" width="156" height="48" rx="24" fill="#6366f1" fill-opacity="0.14" stroke="#818cf8" stroke-opacity="0.42" stroke-width="1.5"/>
-    <text x="174" y="307" text-anchor="middle">Manifest V3</text>
-
-    <rect x="266" y="276" width="206" height="48" rx="24" fill="#3b82f6" fill-opacity="0.13" stroke="#60a5fa" stroke-opacity="0.40" stroke-width="1.5"/>
-    <text x="369" y="307" text-anchor="middle">Inyección nativa</text>
-
-    <rect x="486" y="276" width="228" height="48" rx="24" fill="#06b6d4" fill-opacity="0.12" stroke="#22d3ee" stroke-opacity="0.38" stroke-width="1.5"/>
-    <text x="600" y="307" text-anchor="middle">Control por pestaña</text>
-  </g>
-
-  <!-- Ficha técnica -->
-  <g filter="url(#shadow)">
-    <rect x="1040" y="86" width="464" height="308" rx="26" fill="#101a30" stroke="#94a3b8" stroke-opacity="0.20" stroke-width="1.5"/>
-  </g>
-
-  <g>
-    <rect x="1068" y="110" width="30" height="30" rx="8" fill="url(#brand)"/>
-    <path d="M1084 114 L1077 126 H1083 L1081 136 L1090 123 H1084 Z" fill="#ffffff"/>
-    <text x="1109" y="132" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#e7edf9">Ficha técnica</text>
-    <rect x="1396" y="111" width="76" height="28" rx="14" fill="#22c55e" fill-opacity="0.12" stroke="#4ade80" stroke-opacity="0.35" stroke-width="1.2"/>
-    <text x="1434" y="130" text-anchor="middle" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.6" fill="#86efac">MV3</text>
-
-    <line x1="1068" y1="156" x2="1476" y2="156" stroke="#94a3b8" stroke-opacity="0.16" stroke-width="1"/>
-
-    <g font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#8ea1bf">
-      <text x="1068" y="190">Inyección</text>
-      <text x="1068" y="242">Inicio</text>
-      <text x="1068" y="294">Contexto</text>
-      <text x="1068" y="346">Control</text>
+  <!-- Icono vectorial Bloodmonkey (92x92) -->
+  <g transform="translate(88, 102) scale(0.71875)">
+    <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bm-icon-bg)" />
+    <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="27.25" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5" />
+    <path d="M64 20 C64 20 31 55 31 78 C31 97 45.8 110 64 110 C82.2 110 97 97 97 78 C97 55 64 20 64 20 Z" fill="url(#bm-icon-drop)" />
+    <g fill="none" stroke="#6d0b1a" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="56,68 45,79 56,90" />
+      <polyline points="72,68 83,79 72,90" />
     </g>
-    <g font-family="'Cascadia Code', Consolas, 'Courier New', monospace" font-size="18" fill="#9ecbff">
-      <text x="1214" y="190">chrome.scripting</text>
-      <text x="1214" y="242">document_start</text>
-      <text x="1214" y="294">ISOLATED · MAIN</text>
-    </g>
-    <text x="1214" y="346" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="500" fill="#d5def0">Popup + badge</text>
+  </g>
 
-    <line x1="1068" y1="210" x2="1476" y2="210" stroke="#94a3b8" stroke-opacity="0.10" stroke-width="1"/>
-    <line x1="1068" y1="262" x2="1476" y2="262" stroke="#94a3b8" stroke-opacity="0.10" stroke-width="1"/>
-    <line x1="1068" y1="314" x2="1476" y2="314" stroke="#94a3b8" stroke-opacity="0.10" stroke-width="1"/>
+  <!-- Tipografía principal -->
+  <text x="206" y="168" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="68" font-weight="700" letter-spacing="-2" fill="#f7f5f7">Bloodmonkey</text>
+  <text x="88" y="246" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="24" font-weight="400" fill="#b4b0be">Gestor dinámico de userscripts para Chromium · Manifest V3</text>
+  <text x="88" y="294" font-family="'Cascadia Code', Consolas, 'Courier New', monospace" font-size="14" font-weight="500" letter-spacing="0.8" fill="#827e8d">BLOOD WASM 3.12.1  ·  MIT  ·  0 SCRIPTS EMPAQUETADOS  ·  v2.41.0</text>
+  <text x="88" y="346" font-family="'Cascadia Code', Consolas, 'Courier New', monospace" font-size="14" font-weight="400" fill="#c94558">github.com/clevervi/Bloodmonkey</text>
+
+  <!-- Columna de datos medidos (filetes finos, sin tarjetas flotantes) -->
+  <g font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+    <text x="1084" y="128" font-size="28" font-weight="700" fill="#f7f5f7">21 / 21</text>
+    <text x="1512" y="126" text-anchor="end" font-size="15" font-weight="400" fill="#928e9d">Paridad medida</text>
+    <line x1="1084" y1="150" x2="1512" y2="150" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1" />
+
+    <text x="1084" y="196" font-size="28" font-weight="700" fill="#f7f5f7">0,27 s</text>
+    <text x="1512" y="194" text-anchor="end" font-size="15" font-weight="400" fill="#928e9d">50 peticiones GM_xhr</text>
+    <line x1="1084" y1="218" x2="1512" y2="218" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1" />
+
+    <text x="1084" y="264" font-size="28" font-weight="700" fill="#f7f5f7">2,1 MB</text>
+    <text x="1512" y="262" text-anchor="end" font-size="15" font-weight="400" fill="#928e9d">Paquete total</text>
+    <line x1="1084" y1="286" x2="1512" y2="286" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1" />
+
+    <text x="1084" y="332" font-size="28" font-weight="700" fill="#f7f5f7">Aislado</text>
+    <text x="1512" y="330" text-anchor="end" font-size="15" font-weight="400" fill="#928e9d">Mundo por script</text>
   </g>
 </svg>
