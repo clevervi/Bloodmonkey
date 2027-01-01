@@ -591,3 +591,12 @@ Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Cod
 - Pruebas: Blood 66/66; `validate.mjs` 460; nueva UI 2.31 (11); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29 y UI 2.30 en verde.
 
 Pendiente: lista negra manual de userscripts/@require, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, otros controles de Seguridad (archivos locales, pestañas, incógnito, lista negra remota), otros idiomas y port a Firefox.
+
+## Actualización 2.32.0 - Seguridad: Verificación en Lista Negra manual (Blood 3.7.0)
+
+- **Blood 3.7.0**: ops 47 `BLACKLIST_OPTS` y 48 `BLACKLIST_MATCH`; 8 cadenas i18n nuevas (378 en total).
+- **Seguridad > Verificación en Lista Negra**: fuente Desactivado / Solo manual (Remoto + manual no disponible) y lista manual de userscripts y `@require`/`@resource` (`/regex/flags` o texto literal).
+- **Aplicación real**: bloqueo al guardar/actualizar por URL de origen, `@updateURL`, `@downloadURL`, `@require` y `@resource`; omisión de scripts vetados al importar respaldos.
+- Pruebas: Blood 67/67; `validate.mjs` 466; nueva UI 2.32 (21); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30 y UI 2.31 en verde.
+
+Pendiente: «Permitir archivos locales» y otros controles de Seguridad (tipos de pestañas, incógnito, lista negra remota), más idiomas, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code y port a Firefox.

@@ -624,6 +624,24 @@
           </div>
         </div>
 
+        <div class="tm-card adv-only" id="blacklistCard">
+          <h3>Verificación en Lista Negra</h3>
+          <div class="settings-form">
+            <label class="sf-field"><span>Fuente de lista negra de userscript:</span>
+              <select id="sfBlacklistSource">
+                <option value="off">Desactivado</option>
+                <option value="only_manual">Solo manual</option>
+                <option value="server" disabled>Remoto + manual (no disponible)</option>
+              </select>
+            </label>
+            <label class="sf-field sf-field-wide"><span>Userscript manual y lista negra @require:</span>
+              <textarea id="sfRequireBlacklist" class="template-area blacklist-area" spellcheck="false" placeholder="/^https?:\/\/example\.com(:[0-9]{1,5})?\/.*/"></textarea>
+            </label>
+            <p class="muted small">Las líneas que empiezan por «/» son expresiones regulares (/patrón/flags); el resto se busca como texto literal en la URL del script (origen, @updateURL, @downloadURL) y en las URLs de @require y @resource. Si coinciden, la instalación, actualización o descarga se bloquea.</p>
+            <div class="sf-actions"><button id="saveBlacklistBtn" class="btn" type="button">Guardar</button></div>
+          </div>
+        </div>
+
         <div class="tm-card adv-only" id="downloadsCard">
           <h3>Descargas</h3>
           <div class="settings-form">

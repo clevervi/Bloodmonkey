@@ -51,6 +51,8 @@
     SRI_DECISION: 44,
     DOWNLOADS_OPTS: 45,
     DOWNLOAD_DECIDE: 46,
+    BLACKLIST_OPTS: 47,
+    BLACKLIST_MATCH: 48,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -1190,6 +1192,63 @@
     return false;
   }
 
+  // --- Verificaci\u00f3n en Lista Negra (Blood 3.7+; ops 47-48): lista manual de userscripts y @require ---
+  function regexFromLiteral(raw) {
+    var s = String(raw || '').trim();
+    if (s.length < 3 || s.charAt(0) !== '/') return null;
+    var last = s.lastIndexOf('/');
+    if (last <= 0) return null;
+    var body = s.slice(1, last);
+    var flags = s.slice(last + 1);
+    if (!/^[a-z]*$/i.test(flags)) return null;
+    try {
+      return new RegExp(body, flags);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Normaliza la lista negra manual (OP_BLACKLIST_OPTS -> JSON).
+  function blacklistOpts(fields) {
+    var parts = Array.isArray(fields) ? fields.map(function (x) { return x == null ? '' : String(x); }) : String(fields == null ? '' : fields).split('\x1f');
+    var raw = call(OP.BLACKLIST_OPTS, parts.join('\x1f'));
+    if (raw) {
+      try {
+        return JSON.parse(raw);
+      } catch (_) {
+        /* respaldo */
+      }
+    }
+    var f = function (i) { return parts[i] === undefined || parts[i] === null ? '' : String(parts[i]); };
+    return { blacklistSource: secPick(f(0), ['off', 'only_manual'], 'only_manual'), requireBlacklist: secCleanList(f(1)) };
+  }
+
+  // \u00bfEst\u00e1 vetada esta URL? (OP_BLACKLIST_MATCH): texto literal y decisi\u00f3n en Blood; /regex/ en JS.
+  function blacklistMatch(source, entries, url) {
+    var src = secPick(source, ['off', 'only_manual'], 'only_manual');
+    if (src === 'off') return false;
+    var clean = secCleanList(entries);
+    var u = String(url == null ? '' : url).trim();
+    if (!u) return false;
+    var lines = clean ? clean.split('\n') : [];
+    var hit = false;
+    for (var i = 0; i < lines.length && !hit; i++) {
+      var p = lines[i];
+      if (p.charAt(0) !== '/') continue;
+      var re = regexFromLiteral(p);
+      if (re && re.test(u)) hit = true;
+    }
+    var raw = call(OP.BLACKLIST_MATCH, [src, clean, u, hit ? '1' : '0'].join('\x1f'));
+    if (raw === 'block') return true;
+    if (raw === 'allow') return false;
+    if (hit) return true;
+    for (var k = 0; k < lines.length; k++) {
+      var line = lines[k];
+      if (line.charAt(0) !== '/' && u.indexOf(line) !== -1) return true;
+    }
+    return false;
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -1388,6 +1447,8 @@
     sriDecision: sriDecision,
     downloadsOpts: downloadsOpts,
     downloadAllowed: downloadAllowed,
+    blacklistOpts: blacklistOpts,
+    blacklistMatch: blacklistMatch,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

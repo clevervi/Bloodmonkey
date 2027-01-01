@@ -73,6 +73,8 @@ const DEFAULT_SETTINGS = {
   sriMode: 'supported',
   sandboxMode: 'default',
   includeMode: 'default',
+  blacklistSource: 'only_manual',
+  requireBlacklist: '',
   downloadsMode: 'default',
   downloadWhitelist: DEFAULT_DOWNLOAD_WHITELIST
 };
@@ -561,6 +563,21 @@ async function saveSettingsNow(patch) {
       next.downloadWhitelist = String(dlo.downloadWhitelist || '');
     }
   }
+  // Verificación en Lista Negra manual (fuente y patrones) normalizada en Blood (op 47).
+  {
+    let blo = null;
+    try {
+      if (ScriptDeckCore && typeof ScriptDeckCore.blacklistOpts === 'function') {
+        blo = ScriptDeckCore.blacklistOpts([next.blacklistSource, next.requireBlacklist]);
+      }
+    } catch (_) {
+      blo = null;
+    }
+    if (blo && typeof blo === 'object') {
+      next.blacklistSource = blo.blacklistSource;
+      next.requireBlacklist = String(blo.requireBlacklist || '');
+    }
+  }
   applySettingsCache(next);
   settingsCache = next;
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
@@ -570,6 +587,22 @@ async function saveSettingsNow(patch) {
     scheduleMenuRebuild();
   }
   return next;
+}
+
+// ¿La URL está en la «Lista negra manual» (userscripts y @require/@resource)? Delega en Blood (op 48).
+async function urlBlacklisted(url) {
+  const u = String(url || '').trim();
+  if (!u) return false;
+  try {
+    const st = await getSettings();
+    if (!st || st.blacklistSource === 'off' || !st.requireBlacklist) return false;
+    if (ScriptDeckCore && typeof ScriptDeckCore.blacklistMatch === 'function') {
+      return !!ScriptDeckCore.blacklistMatch(st.blacklistSource, st.requireBlacklist, u);
+    }
+  } catch (_) {
+    /* respaldo: permitir */
+  }
+  return false;
 }
 
 // Notificacion con auto-cierre opcional (0 = nunca). Devuelve el id.
@@ -1864,6 +1897,15 @@ async function saveScript(payload) {
   let resourceData = {};
   let resourceMime = {};
   const fetchErrors = [];
+  // «Verificación en Lista Negra»: bloquear scripts cuya URL de origen/actualización/descarga esté vetada.
+  {
+    const blUrls = uniqueStrings([payload.sourceUrl || '', existing && existing.sourceUrl ? existing.sourceUrl : '', meta.update || '', meta.download || ''].filter(Boolean));
+    for (const u of blUrls) {
+      if (await urlBlacklisted(u)) {
+        return { ok: false, errors: ['URL en lista negra: ' + u], warnings };
+      }
+    }
+  }
   let extFailed = false;
   let reusedExternals = false;
   if (payload.fromUpdate && existing && existing.externalsFetchedAt) {
@@ -1884,6 +1926,11 @@ async function saveScript(payload) {
     if (kind === 'script' && requireList.length) {
       for (const reqRaw of requireList) {
         try {
+          const reqUrlOnly = splitUrlHash(reqRaw).url;
+          if (await urlBlacklisted(reqUrlOnly)) {
+            fetchErrors.push('@require en lista negra: ' + reqUrlOnly);
+            continue;
+          }
           const ext = await fetchExternal(reqRaw);
           const text = new TextDecoder('utf-8').decode(ext.bytes);
           requiresCode += '\n// @require ' + ext.url + '\n' + text + '\n;\n';
@@ -1897,6 +1944,10 @@ async function saveScript(payload) {
     }
     for (const ent of resourceEntries) {
       try {
+        if (await urlBlacklisted(ent.url)) {
+          fetchErrors.push('@resource ' + ent.name + ' en lista negra: ' + ent.url);
+          continue;
+        }
         const ext = await fetchExternal(ent.rawUrl);
         resourceData[ent.name] = bytesToBase64(ext.bytes);
         resourceMime[ent.name] = ext.mime;
@@ -2357,6 +2408,8 @@ async function applyUpdate(id) {
   const scripts = await getScriptsMap();
   const cur = scripts[id];
   if (!cur) return { ok: false, error: 'el script ya no existe' };
+  if (await urlBlacklisted(u.url)) return { ok: false, error: 'URL en lista negra: ' + u.url };
+  if (cur.sourceUrl && (await urlBlacklisted(cur.sourceUrl))) return { ok: false, error: 'URL en lista negra: ' + cur.sourceUrl };
   const res = await saveScript({
     id,
     source: u.source,
@@ -2489,6 +2542,16 @@ async function importAll(data) {
   let imported = 0;
   for (const rec of data.scripts) {
     if (!rec || typeof rec !== 'object' || !rec.name || typeof rec.source !== 'string') continue;
+    {
+      let blocked = false;
+      for (const u of [rec.sourceUrl, rec.update, rec.download]) {
+        if (u && (await urlBlacklisted(u))) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+    }
     let id = typeof rec.id === 'string' && rec.id ? rec.id : null;
     if (!id || scripts[id]) {
       // si el id existe, sobrescribe; si no hay id, genera uno nuevo

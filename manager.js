@@ -171,6 +171,9 @@ body {
   const sfDownloadMode = $('sfDownloadMode');
   const sfDownloadWhitelist = $('sfDownloadWhitelist');
   const saveDownloadsBtn = $('saveDownloadsBtn');
+  const sfBlacklistSource = $('sfBlacklistSource');
+  const sfRequireBlacklist = $('sfRequireBlacklist');
+  const saveBlacklistBtn = $('saveBlacklistBtn');
   const edEnabled = $('edEnabled');
   const edTheme = $('edTheme');
   const edZoom = $('edZoom');
@@ -3027,6 +3030,8 @@ body {
     if (sfCookieAccess) sfCookieAccess.value = ['all', '!httponly', 'off'].indexOf(settings.cookieAccess) !== -1 ? settings.cookieAccess : 'all';
     if (sfSriMode) sfSriMode.value = ['ignore', 'supported', 'given', 'enforce'].indexOf(settings.sriMode) !== -1 ? settings.sriMode : 'supported';
     if (sfIncludeMode) sfIncludeMode.value = ['off', 'match', 'unsafe', 'default'].indexOf(settings.includeMode) !== -1 ? settings.includeMode : 'default';
+    if (sfBlacklistSource) sfBlacklistSource.value = settings.blacklistSource === 'off' ? 'off' : 'only_manual';
+    if (sfRequireBlacklist && document.activeElement !== sfRequireBlacklist) sfRequireBlacklist.value = settings.requireBlacklist || '';
     if (sfSandboxMode) sfSandboxMode.value = ['default', 'raw+', 'raw', 'dom'].indexOf(settings.sandboxMode) !== -1 ? settings.sandboxMode : 'default';
     // Descargas (estilo Tampermonkey)
     if (sfDownloadMode) sfDownloadMode.value = ['default', 'off', 'native', 'chrome'].indexOf(settings.downloadsMode) !== -1 ? settings.downloadsMode : 'default';
@@ -3689,6 +3694,24 @@ body {
       refreshState().then(() => {
         if (draft) renderEditor();
       });
+    });
+  }
+  if (saveBlacklistBtn) {
+    saveBlacklistBtn.addEventListener('click', async () => {
+      saveBlacklistBtn.disabled = true;
+      const res = await send({
+        type: 'SD_SAVE_SETTINGS',
+        settings: {
+          blacklistSource: sfBlacklistSource ? sfBlacklistSource.value : 'only_manual',
+          requireBlacklist: sfRequireBlacklist ? sfRequireBlacklist.value : ''
+        }
+      });
+      saveBlacklistBtn.disabled = false;
+      await refreshState();
+      if (res && res.ok && sfRequireBlacklist && document.activeElement !== sfRequireBlacklist) {
+        sfRequireBlacklist.value = res.settings ? String(res.settings.requireBlacklist || '') : '';
+      }
+      toast(res && res.ok ? 'Lista negra guardada' : 'No se pudo guardar la Lista negra', res && res.ok ? 'ok' : 'error');
     });
   }
   if (saveDownloadsBtn) {

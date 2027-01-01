@@ -7,7 +7,7 @@ namespace scriptdeck;
 //   - Devuelve `-n < 0`: `out` es pequeño; se necesitan `n` bytes.
 // El host (core.js / Node) asigna `out` con `blood_alloc` y lo libera al terminar.
 
-pub const CORE_VERSION: str = "3.6.0"
+pub const CORE_VERSION: str = "3.7.0"
 
 pub const OP_VERSION: u32 = 1
 pub const OP_PARSE_META: u32 = 2
@@ -51,6 +51,8 @@ pub const OP_COOKIE_ACCESS: u32 = 43
 pub const OP_SRI_DECISION: u32 = 44
 pub const OP_DOWNLOADS_OPTS: u32 = 45
 pub const OP_DOWNLOAD_DECIDE: u32 = 46
+pub const OP_BLACKLIST_OPTS: u32 = 47
+pub const OP_BLACKLIST_MATCH: u32 = 48
 pub const OP_TRANSPILE_TS: u32 = 20
 pub const OP_TRANSPILE_SCSS: u32 = 21
 pub const OP_PASSTHROUGH: u32 = 22
@@ -233,6 +235,12 @@ fn dispatch(op: u32, input: [u8]) -> str {
     }
     if op == OP_DOWNLOAD_DECIDE {
         return download_decide_text(text)
+    }
+    if op == OP_BLACKLIST_OPTS {
+        return blacklist_opts_json(text)
+    }
+    if op == OP_BLACKLIST_MATCH {
+        return blacklist_match_text(text)
     }
     if op == OP_VALIDATE {
         let m = parse_meta(text)

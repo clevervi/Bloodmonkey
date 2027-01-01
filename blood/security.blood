@@ -293,6 +293,53 @@ pub fn sri_decision_text(input: str) -> str {
     "ok".clone()
 }
 
+// «Verificación en Lista Negra» (estilo Tampermonkey): lista manual de URLs vetadas de usuarioscripts
+// y de recursos @require/@resource. Campos (0x1f): blacklistSource | requireBlacklist.
+//   - blacklistSource: "off" (desactivada) o "only_manual" (solo lista manual; el modo remoto de TM no tiene servidor aquí)
+//   - requireBlacklist: una entrada por línea; las que empiezan por "/" son expresiones regulares (las evalúa el glue JS
+//     y las comunica como regexHit); el resto son texto literal que debe aparecer en la URL.
+pub fn blacklist_opts_json(input: str) -> str {
+    let src = sc_pick(sc_field(input, 0), "off|only_manual", "only_manual")
+    let list = sc_clean_list(sc_field(input, 1))
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    push_kv_str(mut b, "blacklistSource", src)
+    b.push_byte(',')
+    push_kv_str(mut b, "requireBlacklist", list)
+    b.push_byte('}')
+    b.to_str() ?? "{}"
+}
+
+// Campos (0x1f): blacklistSource | requireBlacklist | url | regexHit (1/0)
+// Salida: "block" | "allow"
+pub fn blacklist_match_text(input: str) -> str {
+    let src = sc_pick(sc_field(input, 0), "off|only_manual", "only_manual")
+    if src == "off" {
+        return "allow".clone()
+    }
+    let url = trim_str(sc_field(input, 2))
+    if url.len() == 0 {
+        return "allow".clone()
+    }
+    if sc_flag(sc_field(input, 3), false) {
+        return "block".clone()
+    }
+    let list = sc_clean_list(sc_field(input, 1))
+    for line in sc_split(list, '\n') {
+        let t = trim_str(line)
+        if t.len() == 0 {
+            continue
+        }
+        if t.byte(0) == '/' {
+            continue
+        }
+        if contains_str(url, t) {
+            return "block".clone()
+        }
+    }
+    "allow".clone()
+}
+
 test "seguridad: normaliza preferencias y listas de páginas" {
     let u = ctl(0x1f)
     let def = security_opts_json("")
@@ -406,4 +453,28 @@ test "seguridad: cookies y SRI" {
     assert sri_decision_text("enforce${u}1${u}1") == "verify"
     assert sri_decision_text("enforce${u}0${u}1") == "require"
     assert sri_decision_text("enforce${u}0${u}0") == "ok"
+}
+
+test "lista negra manual: preferencias y coincidencia de URLs" {
+    let u = ctl(0x1f)
+    let def = blacklist_opts_json("")
+    assert find_sub(def, "\"blacklistSource\":\"only_manual\"", 0).is_some()
+    assert find_sub(def, "\"requireBlacklist\":\"\"", 0).is_some()
+    let cus = blacklist_opts_json("off${u} /^https?:\\/\\/example\\.com(:[0-9]{1,5})?\\// \n\nmalo.com\nmalo.com")
+    assert find_sub(cus, "\"blacklistSource\":\"off\"", 0).is_some()
+    assert find_sub(cus, "malo.com", 0).is_some()
+    let src = blacklist_opts_json("server${u}x")
+    assert find_sub(src, "\"blacklistSource\":\"only_manual\"", 0).is_some()
+    let wl = "/^https?:\\/\\/example\\.com\\//\nmalo.com"
+    // Desactivada: nunca bloquea
+    assert blacklist_match_text("off${u}${wl}${u}https://malo.com/x${u}1") == "allow"
+    // Texto literal contenido en la URL
+    assert blacklist_match_text("only_manual${u}${wl}${u}https://malo.com/script.user.js${u}0") == "block"
+    assert blacklist_match_text("only_manual${u}${wl}${u}https://bueno.com/script.user.js${u}0") == "allow"
+    // Líneas /regex/ las resuelve el glue JS (regexHit)
+    assert blacklist_match_text("only_manual${u}${wl}${u}https://example.com/a.js${u}1") == "block"
+    assert blacklist_match_text("only_manual${u}${wl}${u}https://example.com/a.js${u}0") == "allow"
+    // Lista vacía o URL vacía
+    assert blacklist_match_text("only_manual${u}${u}https://malo.com/x${u}0") == "allow"
+    assert blacklist_match_text("only_manual${u}${wl}${u}${u}1") == "allow"
 }

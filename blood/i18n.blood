@@ -783,6 +783,30 @@ fn en_lookup(s: str) -> str {
     if s == "Instalados {0} scripts." {
         return "Installed {0} scripts.".clone()
     }
+    if s == "Verificación en Lista Negra" {
+        return "Blacklist Check".clone()
+    }
+    if s == "Fuente de lista negra de userscript:" {
+        return "Userscript blacklist source:".clone()
+    }
+    if s == "Solo manual" {
+        return "Manual only".clone()
+    }
+    if s == "Remoto + manual (no disponible)" {
+        return "Remote + manual (not available)".clone()
+    }
+    if s == "Userscript manual y lista negra @require:" {
+        return "Manual userscript and @require blacklist:".clone()
+    }
+    if s == "Las líneas que empiezan por «/» son expresiones regulares (/patrón/flags); el resto se busca como texto literal en la URL del script (origen, @updateURL, @downloadURL) y en las URLs de @require y @resource. Si coinciden, la instalación, actualización o descarga se bloquea." {
+        return "Lines starting with «/» are regular expressions (/pattern/flags); the rest are matched as literal text against the script URL (source, @updateURL, @downloadURL) and the @require/@resource URLs. If they match, installation, update or download is blocked.".clone()
+    }
+    if s == "Lista negra guardada" {
+        return "Blacklist saved".clone()
+    }
+    if s == "No se pudo guardar la Lista negra" {
+        return "Could not save the Blacklist".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }
