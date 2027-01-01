@@ -600,3 +600,13 @@ Pendiente: lista negra manual de userscripts/@require, sincronización OAuth (Dr
 - Pruebas: Blood 67/67; `validate.mjs` 466; nueva UI 2.32 (21); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30 y UI 2.31 en verde.
 
 Pendiente: «Permitir archivos locales» y otros controles de Seguridad (tipos de pestañas, incógnito, lista negra remota), más idiomas, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code y port a Firefox.
+
+## Actualización 2.33.0 - Seguridad: Permitir que los scripts accedan a archivos locales (Blood 3.8.0)
+
+- **Blood 3.8.0**: ops 49 `FILE_ACCESS_OPTS` y 50 `FILE_ACCESS_DECIDE`; 4 cadenas i18n nuevas (382 en total).
+- **Seguridad > Permitir que los scripts accedan a archivos locales**: `all` (Todos los archivos locales), `externals` (Externos @require y @resource, predeterminado de TM) y `off` (Desactivado).
+- **Aplicación real**: con `off` se retiran los patrones `file://` del registro (`<all_urls>` → `*://*/*`), se bloquean `@require`/`@resource` locales al guardar y las peticiones GM a `file://`; con `externals` las peticiones GM a `file://` solo se permiten para archivos declarados por el script; con `all`, cualquiera. Cambiar el ajuste re-sincroniza al momento.
+- **No aplicable en Chrome MV3 (sin interruptores vacíos)**: tipos de pestañas (normales/incógnito) y almacenamiento en modo incógnito; el acceso a incógnito lo controla el navegador («Permitir en ventanas de incógnito») y `chrome.userScripts` no filtra por tipo de pestaña. Lista negra remota: sin servidor propio.
+- Pruebas: Blood 68/68; `validate.mjs` 473; nueva UI 2.33 (21); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30, UI 2.31 y UI 2.32 en verde.
+
+Pendiente: más idiomas y pulido de textos de fondo, sincronización OAuth (Drive/Dropbox/OneDrive; requiere client IDs externos), editor externo VS Code (requiere extensión compañera) y port a Firefox.

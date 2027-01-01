@@ -164,6 +164,7 @@ body {
   const sfPageWhitelist = $('sfPageWhitelist');
   const sfPageBlacklist = $('sfPageBlacklist');
   const sfConnectMode = $('sfConnectMode');
+  const sfFileAccess = $('sfFileAccess');
   const sfCookieAccess = $('sfCookieAccess');
   const sfSriMode = $('sfSriMode');
   const sfIncludeMode = $('sfIncludeMode');
@@ -3027,6 +3028,7 @@ body {
     if (sfPageWhitelist && document.activeElement !== sfPageWhitelist) sfPageWhitelist.value = settings.pageWhitelist || '';
     if (sfPageBlacklist && document.activeElement !== sfPageBlacklist) sfPageBlacklist.value = settings.pageBlacklist || '';
     if (sfConnectMode) sfConnectMode.value = ['off', 'casual', 'ask', 'strict', 'paranoid'].indexOf(settings.connectMode) !== -1 ? settings.connectMode : 'ask';
+    if (sfFileAccess) sfFileAccess.value = ['all', 'externals', 'off'].indexOf(settings.fileAccess) !== -1 ? settings.fileAccess : 'externals';
     if (sfCookieAccess) sfCookieAccess.value = ['all', '!httponly', 'off'].indexOf(settings.cookieAccess) !== -1 ? settings.cookieAccess : 'all';
     if (sfSriMode) sfSriMode.value = ['ignore', 'supported', 'given', 'enforce'].indexOf(settings.sriMode) !== -1 ? settings.sriMode : 'supported';
     if (sfIncludeMode) sfIncludeMode.value = ['off', 'match', 'unsafe', 'default'].indexOf(settings.includeMode) !== -1 ? settings.includeMode : 'default';
@@ -3076,6 +3078,7 @@ body {
           pageWhitelist: sfPageWhitelist ? sfPageWhitelist.value : '',
           pageBlacklist: sfPageBlacklist ? sfPageBlacklist.value : '',
           connectMode: sfConnectMode ? sfConnectMode.value : 'ask',
+          fileAccess: sfFileAccess ? sfFileAccess.value : 'externals',
           cookieAccess: sfCookieAccess ? sfCookieAccess.value : 'all',
           sriMode: sfSriMode ? sfSriMode.value : 'supported',
           includeMode: sfIncludeMode ? sfIncludeMode.value : 'default',

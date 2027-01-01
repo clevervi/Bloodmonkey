@@ -578,6 +578,14 @@
                 <option value="paranoid">Siempre preguntar</option>
               </select>
             </label>
+            <label class="sf-field"><span>Permitir que los scripts accedan a archivos locales:</span>
+              <select id="sfFileAccess">
+                <option value="all">Todos los archivos locales</option>
+                <option value="externals">Externos (@require y @resource)</option>
+                <option value="off">Desactivado</option>
+              </select>
+            </label>
+            <p class="muted small">Externos permite ejecutar los scripts en páginas file:// y cargar sus @require y @resource locales, pero bloquea las peticiones GM a otros archivos. Para que Chrome/Brave lean páginas y archivos file://, activa «Permitir acceso a las URL de archivo» en la página de detalles de la extensión (chrome://extensions).</p>
             <label class="sf-field"><span>Permitir que los scripts accedan a las cookies:</span>
               <select id="sfCookieAccess">
                 <option value="all">Todo</option>

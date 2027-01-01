@@ -340,6 +340,37 @@ pub fn blacklist_match_text(input: str) -> str {
     "allow".clone()
 }
 
+// «Permitir que los scripts accedan a archivos locales» (script_file_access en Tampermonkey):
+//   - "all":       todo (páginas file://, @require/@resource locales y peticiones a archivos locales)
+//   - "externals": páginas file:// y @require/@resource declarados por el script; las peticiones GM a otros
+//                  archivos locales se deniegan (predeterminado de TM)
+//   - "off":       sin acceso a archivos locales (ni páginas file:// ni externos locales)
+pub fn file_access_opts_text(input: str) -> str {
+    sc_pick(sc_field(input, 0), "all|externals|off", "externals")
+}
+
+// Campos (0x1f): modo | contexto (page | externals | request) | declarado (1/0)
+// Salida: "allow" | "deny"
+pub fn file_access_decide_text(input: str) -> str {
+    let mode = sc_pick(sc_field(input, 0), "all|externals|off", "externals")
+    let ctx = lower_ascii(trim_str(sc_field(input, 1)))
+    let declared = sc_flag(sc_field(input, 2), false)
+    if mode == "all" {
+        return "allow".clone()
+    }
+    if mode == "off" {
+        return "deny".clone()
+    }
+    // externals
+    if ctx == "page" || ctx == "externals" {
+        return "allow".clone()
+    }
+    if ctx == "request" && declared {
+        return "allow".clone()
+    }
+    "deny".clone()
+}
+
 test "seguridad: normaliza preferencias y listas de páginas" {
     let u = ctl(0x1f)
     let def = security_opts_json("")
@@ -477,4 +508,28 @@ test "lista negra manual: preferencias y coincidencia de URLs" {
     // Lista vacía o URL vacía
     assert blacklist_match_text("only_manual${u}${u}https://malo.com/x${u}0") == "allow"
     assert blacklist_match_text("only_manual${u}${wl}${u}${u}1") == "allow"
+}
+
+test "archivos locales: opciones y decisión de acceso" {
+    let u = ctl(0x1f)
+    assert file_access_opts_text("") == "externals"
+    assert file_access_opts_text("all") == "all"
+    assert file_access_opts_text("  OFF ") == "off"
+    assert file_access_opts_text("nope") == "externals"
+    // Todo permitido con "all"
+    assert file_access_decide_text("all${u}page${u}0") == "allow"
+    assert file_access_decide_text("all${u}externals${u}0") == "allow"
+    assert file_access_decide_text("all${u}request${u}0") == "allow"
+    // Desactivado: nada
+    assert file_access_decide_text("off${u}page${u}0") == "deny"
+    assert file_access_decide_text("off${u}externals${u}1") == "deny"
+    assert file_access_decide_text("off${u}request${u}1") == "deny"
+    // Externos: páginas y @require/@resource sí; peticiones solo si el archivo está declarado
+    assert file_access_decide_text("externals${u}page${u}0") == "allow"
+    assert file_access_decide_text("externals${u}externals${u}0") == "allow"
+    assert file_access_decide_text("externals${u}request${u}1") == "allow"
+    assert file_access_decide_text("externals${u}request${u}0") == "deny"
+    // Modo inválido o contexto desconocido: se comporta como externals
+    assert file_access_decide_text("raro${u}otro${u}1") == "deny"
+    assert file_access_decide_text("${u}page${u}0") == "allow"
 }

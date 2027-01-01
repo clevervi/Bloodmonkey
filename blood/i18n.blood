@@ -807,6 +807,18 @@ fn en_lookup(s: str) -> str {
     if s == "No se pudo guardar la Lista negra" {
         return "Could not save the Blacklist".clone()
     }
+    if s == "Permitir que los scripts accedan a archivos locales:" {
+        return "Allow scripts to access local files:".clone()
+    }
+    if s == "Todos los archivos locales" {
+        return "All local files".clone()
+    }
+    if s == "Externos (@require y @resource)" {
+        return "Externals (@require and @resource)".clone()
+    }
+    if s == "Externos permite ejecutar los scripts en páginas file:// y cargar sus @require y @resource locales, pero bloquea las peticiones GM a otros archivos. Para que Chrome/Brave lean páginas y archivos file://, activa «Permitir acceso a las URL de archivo» en la página de detalles de la extensión (chrome://extensions)." {
+        return "Externals lets scripts run on file:// pages and load their local @require and @resource files, but blocks GM requests to other files. For Chrome/Brave to read file:// pages and files, enable «Allow access to file URLs» on the extension details page (chrome://extensions).".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }

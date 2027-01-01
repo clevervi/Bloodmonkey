@@ -73,6 +73,7 @@ const DEFAULT_SETTINGS = {
   sriMode: 'supported',
   sandboxMode: 'default',
   includeMode: 'default',
+  fileAccess: 'externals',
   blacklistSource: 'only_manual',
   requireBlacklist: '',
   downloadsMode: 'default',
@@ -120,17 +121,62 @@ function patternToRegex(pattern) {
   return new RegExp('^' + schemeRe + '://' + hostRe + '(?::\\d+)?' + pathRe + '$', 'i');
 }
 
+// «Permitir archivos locales» (fileAccess: all | externals | off, predeterminado externals como en TM).
+function fileAccessModeOf(mode) {
+  const v = String(mode == null ? '' : mode).trim().toLowerCase();
+  return v === 'all' || v === 'off' || v === 'externals' ? v : 'externals';
+}
+
+function isFileUrl(url) {
+  return /^file:\/\//i.test(String(url || '').trim());
+}
+
+// ¿Permite el ajuste este contexto? Blood op 50 (FILE_ACCESS_DECIDE) con respaldo JS.
+//   context: 'page' (ejecutar en páginas file://), 'externals' (@require/@resource locales),
+//            'request' (petición GM a file://; declared = la URL es un @require/@resource del script).
+function fileAccessAllowed(context, declared, mode) {
+  const fm = fileAccessModeOf(mode === undefined ? currentFileAccess : mode);
+  try {
+    if (ScriptDeckCore && typeof ScriptDeckCore.fileAccessDecide === 'function') {
+      return !!ScriptDeckCore.fileAccessDecide(fm, context, !!declared);
+    }
+  } catch (_) {
+    /* respaldo JS */
+  }
+  if (fm === 'all') return true;
+  if (fm === 'off') return false;
+  if (context === 'page' || context === 'externals') return true;
+  return context === 'request' && !!declared;
+}
+
+// Con «Permitir archivos locales: Desactivado» los scripts no se registran para páginas file://:
+// se retiran los patrones file:// y <all_urls> se limita a *://*/* (http/https).
+function filterFileAccessMatches(matches, fileMode) {
+  const list = Array.isArray(matches) ? matches : [];
+  if (fileAccessAllowed('page', false, fileMode)) return list.slice();
+  const out = [];
+  for (const p of list) {
+    const raw = String(p || '');
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const rep = trimmed === '<all_urls>' ? '*://*/*' : /^file:\/\//i.test(trimmed) ? '' : raw;
+    if (rep && out.indexOf(rep) === -1) out.push(rep);
+  }
+  return out;
+}
+
 // «Modo de inclusión de Userscript @include» (off/match/unsafe/default): condiciones efectivas de un script.
 //   off     -> ignora @include por completo (solo @match / @exclude)
 //   match   -> @include válidos como @match; los @include con /regex/ se ignoran
 //   unsafe/default -> comportamiento clásico (patrones válidos + glob + regex)
-function effectiveConditions(s, mode) {
+// Además aplica «Permitir archivos locales» (fileAccess) sobre los patrones resultantes.
+function effectiveConditions(s, mode, fileAccess) {
   const m = mode === 'off' || mode === 'match' || mode === 'unsafe' ? mode : 'default';
   const inc = s && Array.isArray(s.includes) ? s.includes : [];
   const rawMatches = s && Array.isArray(s.matches) ? s.matches : [];
   const regexIncludes = s && Array.isArray(s.regexIncludes) ? s.regexIncludes : [];
-  if (m === 'unsafe' || m === 'default') return { matches: rawMatches.slice(), regexIncludes: regexIncludes.slice() };
-  if (m === 'match') return { matches: rawMatches.slice(), regexIncludes: [] };
+  if (m === 'unsafe' || m === 'default') return { matches: filterFileAccessMatches(rawMatches, fileAccess), regexIncludes: regexIncludes.slice() };
+  if (m === 'match') return { matches: filterFileAccessMatches(rawMatches, fileAccess), regexIncludes: [] };
   // off: quitar los patrones de @include que se fusionaron en matches al guardar
   let valid = null;
   try {
@@ -139,10 +185,10 @@ function effectiveConditions(s, mode) {
     valid = null;
   }
   const incValid = inc.filter((p) => !parseRegexLiteral(p) && (valid ? valid(p) : !!patternToRegex(p)));
-  if (!incValid.length) return { matches: rawMatches.slice(), regexIncludes: [] };
+  if (!incValid.length) return { matches: filterFileAccessMatches(rawMatches, fileAccess), regexIncludes: [] };
   const remove = {};
   for (const p of incValid) remove[p] = true;
-  return { matches: rawMatches.filter((p) => !remove[p]), regexIncludes: [] };
+  return { matches: filterFileAccessMatches(rawMatches.filter((p) => !remove[p]), fileAccess), regexIncludes: [] };
 }
 
 function matchesScript(s, url, matches) {
@@ -156,6 +202,7 @@ function matchesScript(s, url, matches) {
 
 function matchesAny(s, url) {
   if (!s || !url) return false;
+  if (isFileUrl(url) && !fileAccessAllowed('page', false)) return false;
   const cond = effectiveConditions(s, currentIncludeMode);
   if (matchesScript(s, url, cond.matches)) return true;
   if ((currentIncludeMode === 'default' || currentIncludeMode === 'unsafe') && Array.isArray(s.includes) && ScriptDeckCore.available()) {
@@ -457,11 +504,13 @@ function parseBlacklistHosts(text) {
 
 let currentSandboxMode = 'default'; // «Modo Sandbox» vigente (se actualiza con los ajustes)
 let currentIncludeMode = 'default'; // «Modo de inclusión de Userscript @include» vigente (off/match/unsafe/default)
+let currentFileAccess = 'externals'; // «Permitir archivos locales» vigente (all/externals/off)
 
 function applySettingsCache(st) {
   userBlacklist = parseBlacklistHosts(st && st.blacklist);
   currentSandboxMode = st && ['default', 'raw+', 'raw', 'dom'].indexOf(st.sandboxMode) !== -1 ? st.sandboxMode : 'default';
   currentIncludeMode = st && ['off', 'match', 'unsafe', 'default'].indexOf(st.includeMode) !== -1 ? st.includeMode : 'default';
+  currentFileAccess = fileAccessModeOf(st && st.fileAccess);
   return st;
 }
 
@@ -562,6 +611,16 @@ async function saveSettingsNow(patch) {
       next.downloadsMode = dlo.downloadsMode;
       next.downloadWhitelist = String(dlo.downloadWhitelist || '');
     }
+  }
+  // Permitir archivos locales (all / externals / off) normalizado en Blood (op 49).
+  {
+    let fa = null;
+    try {
+      if (ScriptDeckCore && typeof ScriptDeckCore.fileAccessOpts === 'function') fa = ScriptDeckCore.fileAccessOpts(next.fileAccess);
+    } catch (_) {
+      fa = null;
+    }
+    next.fileAccess = ['all', 'externals', 'off'].indexOf(fa) !== -1 ? fa : 'externals';
   }
   // Verificación en Lista Negra manual (fuente y patrones) normalizada en Blood (op 47).
   {
@@ -1745,7 +1804,7 @@ async function fetchExternal(rawUrl) {
   // «Integridad de subrecursos» (Configuración > Seguridad): ignore / supported / given / enforce (Blood, op 44).
   const { url, hash } = splitUrlHash(rawUrl);
   const remote = /^https?:\/\//i.test(url);
-  if (!remote && !/^data:/i.test(url)) throw new Error('URL no soportada: ' + url);
+  if (!remote && !isFileUrl(url) && !/^data:/i.test(url)) throw new Error('URL no soportada: ' + url);
   let sri = hash ? 'verify' : 'ok';
   try {
     const st = await getSettings();
@@ -1931,6 +1990,10 @@ async function saveScript(payload) {
             fetchErrors.push('@require en lista negra: ' + reqUrlOnly);
             continue;
           }
+          if (isFileUrl(reqUrlOnly) && !fileAccessAllowed('externals', true)) {
+            fetchErrors.push('@require de archivo local bloqueado: ' + reqUrlOnly + ' (Permitir archivos locales: Desactivado)');
+            continue;
+          }
           const ext = await fetchExternal(reqRaw);
           const text = new TextDecoder('utf-8').decode(ext.bytes);
           requiresCode += '\n// @require ' + ext.url + '\n' + text + '\n;\n';
@@ -1938,7 +2001,7 @@ async function saveScript(payload) {
           extFailed = true;
           const msg = String(errText(e));
           if (/^SRI de /.test(msg) || /^SRI requerido/.test(msg)) fetchErrors.push('@require ' + msg);
-          else warnings.push('No se pudo descargar @require ' + splitUrlHash(reqRaw).url + ': ' + msg);
+          else warnings.push('No se pudo descargar @require ' + splitUrlHash(reqRaw).url + ': ' + msg + (isFileUrl(reqRaw) ? ' · activa «Permitir acceso a las URL de archivo» en chrome://extensions' : ''));
         }
       }
     }
@@ -1946,6 +2009,10 @@ async function saveScript(payload) {
       try {
         if (await urlBlacklisted(ent.url)) {
           fetchErrors.push('@resource ' + ent.name + ' en lista negra: ' + ent.url);
+          continue;
+        }
+        if (isFileUrl(ent.url) && !fileAccessAllowed('externals', true)) {
+          fetchErrors.push('@resource ' + ent.name + ' de archivo local bloqueado: ' + ent.url + ' (Permitir archivos locales: Desactivado)');
           continue;
         }
         const ext = await fetchExternal(ent.rawUrl);
@@ -1956,7 +2023,7 @@ async function saveScript(payload) {
         extFailed = true;
         const msg = String(errText(e));
         if (/^SRI de /.test(msg) || /^SRI requerido/.test(msg)) fetchErrors.push('@resource ' + ent.name + ': ' + msg);
-        else warnings.push('No se pudo descargar @resource ' + ent.name + ': ' + msg);
+        else warnings.push('No se pudo descargar @resource ' + ent.name + ': ' + msg + (isFileUrl(ent.url) ? ' · activa «Permitir acceso a las URL de archivo» en chrome://extensions' : ''));
       }
     }
   }
@@ -2760,7 +2827,19 @@ async function handleXhr(msg, sender) {
   }
 
   try {
-    const gate = await ensureConnect(scriptId, msg.url, pageUrl);
+    // «Permitir archivos locales»: las peticiones GM a file:// solo pasan según el ajuste (Blood op 50).
+    // Con externals solo se permiten los archivos declarados como @require/@resource del propio script.
+    let allowFile = false;
+    if (isFileUrl(msg.url)) {
+      const scriptsMap = await getScriptsMap();
+      const sc = scriptsMap[scriptId];
+      if (!sc) return { ok: false, error: 'script desconocido' };
+      const fileUrl = splitUrlHash(msg.url).url;
+      const declared = [].concat(sc.requires || []).map((r) => splitUrlHash(r).url).concat((sc.resourcesList || []).map((r) => (r && r.url) || '')).indexOf(fileUrl) !== -1;
+      if (!fileAccessAllowed('request', declared)) return { ok: false, error: 'file_access_denied' };
+      allowFile = true;
+    }
+    const gate = allowFile ? { ok: true } : await ensureConnect(scriptId, msg.url, pageUrl);
     if (!gate.ok) return { ok: false, error: gate.error };
 
     const headers = new Headers();
@@ -2854,6 +2933,7 @@ async function handleXhr(msg, sender) {
   } catch (err) {
     if (timedOut) return { ok: false, error: 'timeout' };
     if (controller.signal.aborted) return { ok: false, error: 'abort' };
+    if (isFileUrl(msg.url)) return { ok: false, error: 'No se pudo leer el archivo local: ' + String((err && err.message) || err) + '. Activa «Permitir acceso a las URL de archivo» en chrome://extensions.' };
     return { ok: false, error: String((err && err.message) || err) };
   } finally {
     if (timer) clearTimeout(timer);
@@ -3630,7 +3710,7 @@ const HANDLERS = {
     const settings = await saveSettings(patch);
     // Re-sincronizar si cambia algo que afecta al registro/compuerta de los scripts (lista negra, pausa global,
     // filtro de páginas o modo sandbox).
-    const syncKeys = ['blacklist', 'globalEnabled', 'pageFilterMode', 'pageWhitelist', 'pageBlacklist', 'sandboxMode', 'includeMode'];
+    const syncKeys = ['blacklist', 'globalEnabled', 'pageFilterMode', 'pageWhitelist', 'pageBlacklist', 'sandboxMode', 'includeMode', 'fileAccess'];
     let syncChanged = false;
     for (const k of syncKeys) {
       if (JSON.stringify(before[k]) !== JSON.stringify(settings[k])) syncChanged = true;

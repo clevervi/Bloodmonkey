@@ -53,6 +53,8 @@
     DOWNLOAD_DECIDE: 46,
     BLACKLIST_OPTS: 47,
     BLACKLIST_MATCH: 48,
+    FILE_ACCESS_OPTS: 49,
+    FILE_ACCESS_DECIDE: 50,
     TRANSPILE_TS: 20,
     TRANSPILE_SCSS: 21,
     PASSTHROUGH: 22,
@@ -1249,6 +1251,34 @@
     return false;
   }
 
+  // --- Permitir archivos locales (Blood 3.8+; ops 49-50): archivos locales en p\u00e1ginas, @require/@resource y peticiones ---
+  // all | externals (predeterminado de TM) | off
+  var FILE_ACCESS_MODES = ['all', 'externals', 'off'];
+
+  function fileAccessOpts(mode) {
+    var raw = call(OP.FILE_ACCESS_OPTS, String(mode == null ? '' : mode));
+    if (raw) {
+      var v = String(raw).trim().toLowerCase();
+      if (FILE_ACCESS_MODES.indexOf(v) !== -1) return v;
+    }
+    var m = String(mode == null ? '' : mode).trim().toLowerCase();
+    return FILE_ACCESS_MODES.indexOf(m) !== -1 ? m : 'externals';
+  }
+
+  // \u00bfSe permite el acceso? context: 'page' (ejecutar en file://), 'externals' (@require/@resource locales),
+  // 'request' (GM_xmlhttpRequest a file://, con declared=true si la URL es un @require/@resource del script).
+  function fileAccessDecide(mode, context, declared) {
+    var fm = fileAccessOpts(mode);
+    var ctx = String(context == null ? '' : context).trim().toLowerCase();
+    var raw = call(OP.FILE_ACCESS_DECIDE, [fm, ctx, declared ? '1' : '0'].join('\x1f'));
+    if (raw === 'allow') return true;
+    if (raw === 'deny') return false;
+    if (fm === 'all') return true;
+    if (fm === 'off') return false;
+    if (ctx === 'page' || ctx === 'externals') return true;
+    return ctx === 'request' && !!declared;
+  }
+
   // ¿Es un patrón de coincidencia válido para la API de Chrome (@match)?
   function validPattern(pattern) {
     if (!ex) {
@@ -1449,6 +1479,8 @@
     downloadAllowed: downloadAllowed,
     blacklistOpts: blacklistOpts,
     blacklistMatch: blacklistMatch,
+    fileAccessOpts: fileAccessOpts,
+    fileAccessDecide: fileAccessDecide,
     plan: plan,
     transpileTS: transpileTS,
     transpileSCSS: transpileSCSS,

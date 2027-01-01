@@ -58,6 +58,8 @@
 
   function matches(s, url) {
     if (!url || !Array.isArray(s.matches)) return false;
+    // «Permitir archivos locales» Desactivado: los scripts no cuentan como activos en páginas file://.
+    if (/^file:\/\//i.test(String(url)) && popupSettings.fileAccess === 'off') return false;
     // «Modo de inclusión de Userscript @include»: off ignora @include; match ignora los /regex/.
     const mode = ['off', 'match', 'unsafe', 'default'].indexOf(popupSettings.includeMode) !== -1 ? popupSettings.includeMode : 'default';
     for (const raw of s.regexExcludes || []) {
