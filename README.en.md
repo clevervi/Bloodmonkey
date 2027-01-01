@@ -125,4 +125,4 @@ MIT © 2026-2027 clevervi. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](T
 - `blood/`, `wasm/core.wasm`, `core.js`: core and glue. `background.js`: service worker. `gm-core.js`, `transport-*.js`, `bridge.js`: GM APIs and transport. `manager.*`, `popup.*`, `install.*`: UI. `tools/`: CLI, validator and MCP server.
 - Own code under the MIT license ([LICENSE](LICENSE)). CodeMirror 5.65.16 (MIT) and Acorn (MIT) are vendored in `vendor/`; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 - **Bloodmonkey** is an independent project, not affiliated with Tampermonkey. Tampermonkey® is a trademark of its author and is mentioned only as a compatibility reference; the repository ships no Tampermonkey code, CSS, icons or texts (Tampermonkey screenshots in the comparison are included for comparison only).
-- Private repository; it contains no credentials or local paths. Publication status: [docs/PUBLICAR.md](docs/PUBLICAR.md) (Spanish).
+- Public repository; it contains no credentials or local paths. Publication notes: [docs/PUBLICAR.md](docs/PUBLICAR.md) (Spanish).

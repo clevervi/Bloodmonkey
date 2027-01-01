@@ -12,6 +12,7 @@
 - **Repositorio renombrado** a `clevervi/Bloodmonkey` (GitHub mantiene redirección desde `clevervi/Scriptdesk`). README ES/EN, badges, plantillas `.github/`, `SECURITY.md` y documentación actualizados con la URL nueva y el descargo de afiliación (Bloodmonkey es un proyecto independiente; Tampermonkey® se menciona solo como referencia de compatibilidad).
 - **Imágenes regeneradas** con la identidad nueva: `docs/banner.png`, `docs/social-preview.png`, capturas del gestor/editor/configuración/popup/instalación, `docs/capturas/demo.gif` y capturas de Bloodmonkey en la comparativa.
 - **Pruebas**: `validate.mjs` **508** comprobaciones (7 nuevas de 2.40: licencia MIT, avisos de terceros, marca propia sin restos de Tampermonkey en manifest/HTML, cabecera/mascota, identidad visual, nombres en menú/notificaciones/respaldos y README ES/EN); suites E2E/UI actualizadas a la marca y versión 2.40.0. Paquete: 2,11 MB (644.389 B gzip).
+- **Publicación**: el repositorio `clevervi/Bloodmonkey` pasa a **público** y se sube la vista previa social (`docs/social-preview.png`, 1280×640) en *Settings → Social preview*; README/EN y `docs/PUBLICAR.md` reflejan el estado publicado.
 
 ## Bloodmonkey 2.39: auditoría de seguridad (autorización de mensajes, mundos aislados por script y GM cifrado en reposo)
 

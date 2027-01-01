@@ -1,6 +1,6 @@
 # Publicación del repositorio (estado 2.40.0)
 
-`clevervi/Bloodmonkey` (antes `clevervi/Scriptdesk`) está listo para hacerse público. Resumen de lo decidido y lo que queda.
+`clevervi/Bloodmonkey` (antes `clevervi/Scriptdesk`) es **público** desde el 1 de enero de 2027. Resumen de lo hecho y de los pasos por si hay que repetir o actualizar algo.
 
 ## Decisiones tomadas (2.40.0)
 
@@ -12,15 +12,16 @@
 
 | Ajuste | Estado |
 | :--- | :--- |
+| Visibilidad | **Pública** (`gh repo edit clevervi/Bloodmonkey --visibility public --accept-visibility-change-consequences`) |
 | Descripción | Puesta con `gh repo edit` |
 | Temas (`topics`) | Puestos: `userscript-manager`, `userscripts`, `userscript`, `tampermonkey-alternative`, `brave-extension`, `chrome-extension`, `manifest-v3`, `webassembly`, `blood`, `bloodmonkey` |
-| Imagen de vista previa social (*Settings → General → Social preview*) | **Pendiente manual**: subir `docs/social-preview.png` (1280×640); la API de GitHub no permite cambiarla |
+| Imagen de vista previa social (*Settings → General → Social preview*) | **Subida**: `docs/social-preview.png` (1280×640). Verificado con `usesCustomOpenGraphImage: true` y la URL de `openGraphImageUrl` (PNG de 108.275 B). Nota: GitHub solo muestra *Social preview* cuando el repositorio es público (o ya tenía una imagen), por eso se cambió la visibilidad antes de subirla; la API no permite hacerlo por CLI |
 | Página web | Vacía (se puede enlazar el README) |
 | Plantillas de issues y PR | En `.github/` |
 | `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md` | Incluidos |
 | CI | `.github/workflows/ci.yml` (validate + Blood check/test) |
 
-## Contenido listo
+## Contenido publicado
 
 - `README.md` (ES) y `README.en.md` (EN) con banner, demo animada, capturas reales, comparativa medida, badges (versión, núcleo Blood, tests, validate, idiomas, Manifest V3, licencia MIT, seguridad, CI) y descargo de afiliación.
 - `docs/AUDITORIA.md` + `SECURITY.md`: auditoría 2.39.0 (vulnerabilidades críticas/altas corregidas y probadas) y modelo de seguridad.
@@ -28,12 +29,13 @@
 - `docs/TAMPERMONKEY_PARITY.md`, `docs/GUIA.md`, `docs/MANAGED_POLICY.md`, `CHANGELOG.md`.
 - `docs/capturas/` (gestor claro/oscuro, editor claro/oscuro, configuración, popup, instalación, `demo.gif` y comparativa lado a lado), `docs/banner.png` y `docs/social-preview.png`.
 
-## Pasos para publicar
+## Checklist de publicación (completada)
 
-1. Subir `docs/social-preview.png` en *Settings → General → Social preview*.
-2. Revisar que el CI de `main` está en verde.
-3. Cambiar la visibilidad del repositorio a pública (`gh repo edit clevervi/Bloodmonkey --visibility public --accept-visibility-change-consequences`).
-4. Anunciarlo con la comparativa, el núcleo Blood (WASM), la demo animada y la nota de seguridad.
+1. [x] Decidir marca e iconos propios y licencia MIT.
+2. [x] Renombrar el repositorio a `clevervi/Bloodmonkey` y actualizar URL, badges y documentación.
+3. [x] Revisar el CI de `main` en verde.
+4. [x] Hacer el repositorio público.
+5. [x] Subir `docs/social-preview.png` en *Settings → General → Social preview* y comprobar que GitHub la sirve.
 
 ## Notas
 
