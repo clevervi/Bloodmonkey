@@ -1,0 +1,21 @@
+{
+  "at": "2027-01-01T15:38:08.753Z",
+  "row": "{\"rowId\":\"tr_MDk3OTFkYzgtMGM0Zi00MzUyLWFiZDgtNGRkZDcxNGVmNjFhX3Bp\",\"iconTag\":\"I\",\"iconId\":\"i_XzA5NzkxZGM4LTBjNGYtNDM1Mi1hYmQ4LTRkZGQ3MTRlZjYxYQ_edit\"}",
+  "click": "clicked:I:far fa-edit clickable",
+  "edTab": {
+    "id": "957DD3ABEF7FFBDB79A9EA56A3968F4C",
+    "url": "chrome-extension://mmdjmciajknpildgdcpfiifcoodmgggj/options.html#nav=09791dc8-0c4f-4352-abd8-4ddd714"
+  },
+  "inline": null,
+  "editor": {
+    "ok": true,
+    "len": 307251,
+    "ms": 607,
+    "cmCount": 2
+  },
+  "editorHeap": {
+    "used": 7821572,
+    "total": 11665408
+  },
+  "typing": "{\"syncMs\":22.8,\"settleMs\":24.2,\"len\":307260}"
+}

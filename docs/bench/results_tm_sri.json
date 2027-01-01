@@ -1,0 +1,10 @@
+{
+  "click": "clicked",
+  "attr": "1",
+  "reqLib": "undefined",
+  "sandboxReq": "undefined",
+  "hits": {
+    "req": 1,
+    "html": 4
+  }
+}

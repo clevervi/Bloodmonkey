@@ -1,0 +1,53 @@
+{
+  "at": "2027-01-01T15:36:02.825Z",
+  "bm": {
+    "saved": {
+      "ok": true,
+      "id": "bench-runatstart-hdblh",
+      "world": "MAIN",
+      "runAt": "document_start"
+    },
+    "runs": [
+      {
+        "attr": "{\"rs\":\"loading\",\"body\":false,\"at\":116.4}",
+        "slowLoaded": 1634.699999988079,
+        "navT0": 1634.8999999761581,
+        "rs": "complete",
+        "dcl": 1635.0999999642372,
+        "loadEnd": 1636.300000011921
+      },
+      {
+        "attr": "{\"rs\":\"loading\",\"body\":false,\"at\":28.8}",
+        "slowLoaded": 1557.1000000238419,
+        "navT0": 1557.300000011921,
+        "rs": "complete",
+        "dcl": 1557.4000000357628,
+        "loadEnd": 1557.9000000357628
+      }
+    ]
+  },
+  "tm": {
+    "install": {
+      "ok": true,
+      "click": "clicked"
+    },
+    "runs": [
+      {
+        "attr": "{\"rs\":\"loading\",\"body\":false,\"at\":81.9}",
+        "slowLoaded": 1561.5999999642372,
+        "navT0": 1561.8999999761581,
+        "rs": "complete",
+        "dcl": 1562.699999988079,
+        "loadEnd": 1563.699999988079
+      },
+      {
+        "attr": "{\"rs\":\"loading\",\"body\":false,\"at\":94.4}",
+        "slowLoaded": 1569,
+        "navT0": 1569.2999999523163,
+        "rs": "complete",
+        "dcl": 1570,
+        "loadEnd": 1572.699999988079
+      }
+    ]
+  }
+}

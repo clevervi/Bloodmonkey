@@ -1,0 +1,866 @@
+{
+  "bm": {
+    "version": "2.37.0",
+    "at": "2027-01-01T15:32:15.314Z",
+    "hardwareConcurrency": 4,
+    "loads": [
+      {
+        "N": 50,
+        "registryMs": 106.5,
+        "total": 50,
+        "regs": 50,
+        "exportMs": 2.9,
+        "exportBytes": 101252,
+        "swHeapMB": 20.2,
+        "count": [
+          50,
+          50,
+          50
+        ],
+        "firstWarm": 39.1,
+        "lastWarm": 183.2,
+        "dclWarm": 26.3,
+        "coldFirst": 134.8,
+        "coldLast": 254,
+        "firsts": [
+          134.8,
+          33.1,
+          41.3,
+          39.1
+        ],
+        "lasts": [
+          254,
+          183.2,
+          186.4,
+          181
+        ],
+        "dcls": [
+          98.5,
+          20.2,
+          29,
+          26.3
+        ]
+      },
+      {
+        "N": 200,
+        "registryMs": 384.7,
+        "total": 200,
+        "regs": 200,
+        "exportMs": 1.3,
+        "exportBytes": 401252,
+        "swHeapMB": 6.26,
+        "count": [
+          200,
+          200,
+          200
+        ],
+        "firstWarm": 53.1,
+        "lastWarm": 665.7,
+        "dclWarm": 24.3,
+        "coldFirst": 109.1,
+        "coldLast": 583.8,
+        "firsts": [
+          109.1,
+          58.6,
+          52.6,
+          53.1
+        ],
+        "lasts": [
+          583.8,
+          665.7,
+          639.2,
+          677.7
+        ],
+        "dcls": [
+          73.1,
+          24.3,
+          27.7,
+          20.9
+        ]
+      },
+      {
+        "N": 500,
+        "registryMs": 1901.7,
+        "total": 500,
+        "regs": 500,
+        "exportMs": 11.1,
+        "exportBytes": 1001852,
+        "swHeapMB": 15.21,
+        "count": [
+          500,
+          500,
+          500
+        ],
+        "firstWarm": 166.3,
+        "lastWarm": 2278.4,
+        "dclWarm": 45.2,
+        "coldFirst": 298.3,
+        "coldLast": 1577.5,
+        "firsts": [
+          298.3,
+          166.3,
+          181.3,
+          141.8
+        ],
+        "lasts": [
+          1577.5,
+          2278.4,
+          2726.1,
+          1976.8
+        ],
+        "dcls": [
+          184.3,
+          35.6,
+          69.7,
+          45.2
+        ]
+      }
+    ]
+  },
+  "bm236": {
+    "version": "2.36.0",
+    "loads": [
+      {
+        "N": 50,
+        "registryMs": 632.5,
+        "total": 50,
+        "regs": 50,
+        "exportMs": 1.8,
+        "exportBytes": 101252,
+        "swHeapMB": 12.77,
+        "count": [
+          50,
+          50,
+          50
+        ],
+        "firstWarm": 43.2,
+        "lastWarm": 226,
+        "dclWarm": 26,
+        "coldFirst": 134.4,
+        "coldLast": 263.7,
+        "firsts": [
+          134.4,
+          39.3,
+          43.2,
+          44.9
+        ],
+        "lasts": [
+          263.7,
+          200,
+          226,
+          234.8
+        ],
+        "dcls": [
+          109.3,
+          23,
+          26.1,
+          26
+        ]
+      },
+      {
+        "N": 200,
+        "registryMs": 13641,
+        "total": 200,
+        "regs": 200,
+        "exportMs": 64.4,
+        "exportBytes": 401252,
+        "swHeapMB": 7.66,
+        "count": [
+          200,
+          200,
+          200
+        ],
+        "firstWarm": 65.9,
+        "lastWarm": 804.4,
+        "dclWarm": 28.9,
+        "coldFirst": 219,
+        "coldLast": 1014.4,
+        "firsts": [
+          219,
+          62.2,
+          65.9,
+          67.9
+        ],
+        "lasts": [
+          1014.4,
+          831.4,
+          750.6,
+          804.4
+        ],
+        "dcls": [
+          134.5,
+          28.2,
+          28.9,
+          33
+        ]
+      },
+      {
+        "N": 500,
+        "registryMs": 85912,
+        "total": 500,
+        "regs": 500,
+        "exportMs": 141.2,
+        "exportBytes": 1001852,
+        "swHeapMB": 11.56,
+        "count": [
+          500,
+          500,
+          500
+        ],
+        "firstWarm": 151.9,
+        "lastWarm": 2314.2,
+        "dclWarm": 41,
+        "coldFirst": 295.4,
+        "coldLast": 2277.2,
+        "firsts": [
+          295.4,
+          151.9,
+          128,
+          279.4
+        ],
+        "lasts": [
+          2277.2,
+          2468,
+          2314.2,
+          2209.6
+        ],
+        "dcls": [
+          144.6,
+          41,
+          30.8,
+          52.1
+        ]
+      }
+    ]
+  },
+  "tm": {
+    "version": "5.5.1",
+    "at": "2027-01-01T15:12:11.394Z",
+    "loads": [
+      {
+        "N": 50,
+        "installStats": {
+          "n": 50,
+          "totalMs": 69793,
+          "avgMs": 1396,
+          "medianMs": 1388,
+          "p95Ms": 1485
+        },
+        "installWallMs": 69834,
+        "count": [
+          49,
+          49,
+          49
+        ],
+        "firstWarm": 403.9,
+        "lastWarm": 440.8,
+        "dclWarm": 240,
+        "coldFirst": 221.8,
+        "coldLast": 255.1,
+        "firsts": [
+          221.8,
+          403.9,
+          651.4,
+          246.3
+        ],
+        "lasts": [
+          255.1,
+          440.8,
+          703.9,
+          281.2
+        ],
+        "dcls": [
+          90.9,
+          240,
+          391.8,
+          114.8
+        ]
+      },
+      {
+        "N": 200,
+        "installStats": {
+          "n": 200,
+          "totalMs": 277058,
+          "avgMs": 1385,
+          "medianMs": 1379,
+          "p95Ms": 1445
+        },
+        "installWallMs": 207312,
+        "count": [
+          199,
+          199,
+          199
+        ],
+        "firstWarm": 837.5,
+        "lastWarm": 955,
+        "dclWarm": 433.9,
+        "coldFirst": 604.1,
+        "coldLast": 801.8,
+        "firsts": [
+          604.1,
+          820.9,
+          837.5,
+          929.3
+        ],
+        "lasts": [
+          801.8,
+          955,
+          952.1,
+          1112.9
+        ],
+        "dcls": [
+          269.3,
+          410.9,
+          544.5,
+          433.9
+        ]
+      },
+      {
+        "N": 500,
+        "installStats": {
+          "n": 500,
+          "totalMs": 708866,
+          "avgMs": 1418,
+          "medianMs": 1381,
+          "p95Ms": 1635
+        },
+        "installWallMs": 432592,
+        "count": [
+          497,
+          497,
+          497
+        ],
+        "firstWarm": 675.9,
+        "lastWarm": 967.8,
+        "dclWarm": 293.9,
+        "coldFirst": 1098.7,
+        "coldLast": 1510.5,
+        "firsts": [
+          1098.7,
+          989,
+          675.9,
+          397.8
+        ],
+        "lasts": [
+          1510.5,
+          1402.2,
+          967.8,
+          641.8
+        ],
+        "dcls": [
+          369.9,
+          303.1,
+          293.9,
+          97.5
+        ]
+      }
+    ]
+  },
+  "gm": {
+    "bm": {
+      "ok": true,
+      "K": 200,
+      "has": {
+        "setValues": "function",
+        "getValues": "function",
+        "listValues": "function",
+        "GMpromises": "yes"
+      },
+      "done": true,
+      "setValueK": 70,
+      "getValueK": 0.2999999523162842,
+      "getValuesK": 0.7000000476837158,
+      "listValuesK": 17.899999976158142,
+      "setPlusDeleteK": 138.5,
+      "gmSetAsync100": 1.2999999523162842,
+      "gmGetAsync100": 0.10000002384185791,
+      "xhrLegacy50": 273.69999998807907,
+      "gmXhrPromise50": 244.0999999642372,
+      "fetch50": 134.30000001192093,
+      "xhrN": 50
+    },
+    "tm": {
+      "ok": true,
+      "K": 200,
+      "has": {
+        "setValues": "function",
+        "getValues": "function",
+        "listValues": "function",
+        "GMpromises": "yes"
+      },
+      "done": true,
+      "setValueK": 24.899999976158142,
+      "getValueK": 1.399999976158142,
+      "getValuesK": 2.200000047683716,
+      "listValuesK": 0.699999988079071,
+      "setPlusDeleteK": 35.60000002384186,
+      "gmSetAsync100": 7.800000011920929,
+      "gmGetAsync100": 0.40000003576278687,
+      "xhrLegacy50": 7368.699999988079,
+      "gmXhrPromise50": 7222,
+      "fetch50": 203.5,
+      "xhrN": 50
+    }
+  },
+  "manager": {
+    "bm": {
+      "manager": {
+        "rows": 501,
+        "readyMs": 1798,
+        "heap": {
+          "used": 10894892,
+          "total": 24690688,
+          "embedder": 37605368
+        },
+        "ui": "{\"search\":{\"syncMs\":48.2,\"settleMs\":72.4,\"rows\":11},\"sort\":{\"syncMs\":819.7,\"settleMs\":1347.6,\"rows\":501,\"first\":\"1BBench Load 0bench load127.0.0.1·Página\"},\"filterOff\":{\"syncMs\":40.2,\"settleMs\":104.3,\"rows\":0},\"rowsAfter\":501}"
+      },
+      "ui": "{\"search\":{\"syncMs\":48.2,\"settleMs\":72.4,\"rows\":11},\"sort\":{\"syncMs\":819.7,\"settleMs\":1347.6,\"rows\":501,\"first\":\"1BBench Load 0bench load127.0.0.1·Página\"},\"filterOff\":{\"syncMs\":40.2,\"settleMs\":104.3,\"rows\":0},\"rowsAfter\":501}",
+      "editor": "{\"ok\":true,\"len\":307251,\"firstPaintMs\":1415,\"settledMs\":1723,\"cmClass\":\"CodeMirror cm-s-default\",\"heap\":{\"used\":18029821,\"total\":44813729}}",
+      "editorTyping": "{\"syncMs\":18.4,\"settleMs\":31.4}",
+      "editorHeap": {
+        "used": 14513596,
+        "total": 41295872,
+        "embedder": 71264704
+      },
+      "swHeap501": {
+        "used": 59488144,
+        "total": 75902976,
+        "embedder": 24264
+      }
+    },
+    "bm236": {
+      "manager": {
+        "rows": 501,
+        "readyMs": 1271,
+        "heap": {
+          "used": 15217852,
+          "total": 25739264,
+          "embedder": 37169568
+        },
+        "ui": "{\"search\":{\"syncMs\":55.3,\"settleMs\":88.3,\"rows\":11},\"sort\":{\"syncMs\":315.7,\"settleMs\":635.1,\"rows\":501,\"first\":\"1BBench Load 0bench load127.0.0.1·Página\"},\"filterOff\":{\"syncMs\":22.3,\"settleMs\":56.1,\"rows\":0},\"rowsAfter\":501}"
+      },
+      "ui": "{\"search\":{\"syncMs\":55.3,\"settleMs\":88.3,\"rows\":11},\"sort\":{\"syncMs\":315.7,\"settleMs\":635.1,\"rows\":501,\"first\":\"1BBench Load 0bench load127.0.0.1·Página\"},\"filterOff\":{\"syncMs\":22.3,\"settleMs\":56.1,\"rows\":0},\"rowsAfter\":501}",
+      "editor": "{\"ok\":true,\"len\":307251,\"firstPaintMs\":482,\"settledMs\":795,\"cmClass\":\"CodeMirror cm-s-default\",\"heap\":{\"used\":15639012,\"total\":45642444}}",
+      "editorTyping": "{\"syncMs\":11.6,\"settleMs\":19.4}"
+    },
+    "tm": {
+      "manager": {
+        "rowCount": 508,
+        "readyMs": 1641,
+        "heap": {
+          "used": 23451096,
+          "total": 38981632,
+          "embedder": 98743888
+        },
+        "inputs": [
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_Xzg3NDkzZjU4LTRhYWYtNDEw",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzM1ZTkyMzZiLWMxNzQtNGQ2",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_X2QyZjIxY2NmLTRmMjgtNGEy",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_X2M2NzE5NGMxLWRkMDItNDU4",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzAzZWJiMjVkLTVjMjItNDVm",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzM5Y2FkMzNmLWUyYTktNDg1",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzEzOWVlNzkwLTZiYmYtNGI4",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_X2U5Nzk4ZjIxLTJlZTItNDMw",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzQ4MDNmODI5LTBkMDQtNDRl",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzAxNDE3MzQ2LTQzNzktNDIy",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzY2NWM1ODZjLTU0ZTItNDlm",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzlhMThmNmM3LWU5MzAtNDM0",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_X2E4NmMxN2NlLWJhMmUtNDMw",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzdiMWExNDViLWNlMDItNDQ2",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_X2JmZTZjZTAyLTZkNDUtNDZh",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_X2U0YzUzNzMzLTUyN2ItNGFm",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_X2M2OTcyOWEyLTMwZGQtNDNl",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzkyMjdkYmI5LWM4MmEtNDY4",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_X2Y1OTQ1ZWUwLWM5NGUtNDg3",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "id": "input_XzE3NDZhYzY2LWIyMGQtNDIy",
+            "ph": "",
+            "cls": "",
+            "title": ""
+          }
+        ],
+        "editorRow": {
+          "links": [],
+          "icons": [
+            {
+              "tag": "DIV",
+              "title": "Habilitado",
+              "cls": "clickable enabler enabler_enab"
+            },
+            {
+              "tag": "I",
+              "title": "",
+              "cls": "far fa-toggle-on on"
+            },
+            {
+              "tag": "I",
+              "title": "",
+              "cls": "far fa-toggle-on fa-flip-horiz"
+            },
+            {
+              "tag": "SPAN",
+              "title": "Editor Big 300KB\n\nscript grande para probar el editor",
+              "cls": "clickable"
+            },
+            {
+              "tag": "SPAN",
+              "title": "Tamaño: 307.25 KB",
+              "cls": ""
+            },
+            {
+              "tag": "IMG",
+              "title": "Este es un userscript escrito en Javascript",
+              "cls": "icon16"
+            },
+            {
+              "tag": "DIV",
+              "title": "",
+              "cls": ""
+            },
+            {
+              "tag": "IMG",
+              "title": "http://127.0.0.1/*",
+              "cls": "icon16"
+            },
+            {
+              "tag": "I",
+              "title": "Este script no requiere poderes especiales.",
+              "cls": "far fa-star-exclamation green"
+            },
+            {
+              "tag": "SPAN",
+              "title": "Buscar actualizaciones",
+              "cls": "clickable"
+            },
+            {
+              "tag": "SPAN",
+              "title": "Haz clic aquí para mover este script",
+              "cls": "clickable movable"
+            },
+            {
+              "tag": "I",
+              "title": "Editar",
+              "cls": "far fa-edit clickable"
+            },
+            {
+              "tag": "I",
+              "title": "Eliminar",
+              "cls": "far fa-trash-alt clickable"
+            }
+          ],
+          "html": 11184
+        }
+      },
+      "editor": {
+        "which": "clicked",
+        "ok": false,
+        "len": 412,
+        "ms": null,
+        "heap": {
+          "used": 12597312,
+          "total": 18087936,
+          "embedder": 46710872
+        }
+      },
+      "editorTyping": "{\"syncMs\":124.2,\"settleMs\":136.5,\"len\":421}",
+      "editorHeap": {
+        "used": 12630572,
+        "total": 14155776,
+        "embedder": 47136344
+      },
+      "export_500": {
+        "click": "input_dXRpbHNfdXRpbHNfZV9maWxl_bu",
+        "done": true,
+        "ms": 78,
+        "bytes": 1434892,
+        "scriptCount": 506,
+        "recv": [
+          "{\"done\":true}"
+        ],
+        "head": "{\"scripts\":[{\"name\":\"Bench GM API\",\"description\":\"gm api benchmark\",\"version\":\"1"
+      },
+      "swHeap500": {
+        "used": 39462316,
+        "total": 81653760,
+        "embedder": 2271624
+      }
+    }
+  },
+  "static": {
+    "bm": {
+      "files": 50,
+      "bytes": 2074706,
+      "gzip": 626494
+    },
+    "tm": {
+      "files": 85,
+      "bytes": 5205612,
+      "gzip": 1695972
+    }
+  },
+  "runat": {
+    "at": "2027-01-01T15:36:02.825Z",
+    "bm": {
+      "saved": {
+        "ok": true,
+        "id": "bench-runatstart-hdblh",
+        "world": "MAIN",
+        "runAt": "document_start"
+      },
+      "runs": [
+        {
+          "attr": "{\"rs\":\"loading\",\"body\":false,\"at\":116.4}",
+          "slowLoaded": 1634.699999988079,
+          "navT0": 1634.8999999761581,
+          "rs": "complete",
+          "dcl": 1635.0999999642372,
+          "loadEnd": 1636.300000011921
+        },
+        {
+          "attr": "{\"rs\":\"loading\",\"body\":false,\"at\":28.8}",
+          "slowLoaded": 1557.1000000238419,
+          "navT0": 1557.300000011921,
+          "rs": "complete",
+          "dcl": 1557.4000000357628,
+          "loadEnd": 1557.9000000357628
+        }
+      ]
+    },
+    "tm": {
+      "install": {
+        "ok": true,
+        "click": "clicked"
+      },
+      "runs": [
+        {
+          "attr": "{\"rs\":\"loading\",\"body\":false,\"at\":81.9}",
+          "slowLoaded": 1561.5999999642372,
+          "navT0": 1561.8999999761581,
+          "rs": "complete",
+          "dcl": 1562.699999988079,
+          "loadEnd": 1563.699999988079
+        },
+        {
+          "attr": "{\"rs\":\"loading\",\"body\":false,\"at\":94.4}",
+          "slowLoaded": 1569,
+          "navT0": 1569.2999999523163,
+          "rs": "complete",
+          "dcl": 1570,
+          "loadEnd": 1572.699999988079
+        }
+      ]
+    }
+  },
+  "compat": {
+    "bm": {
+      "suite": {
+        "dom_attr": "ok",
+        "require_global": "42",
+        "gm_info": "ok",
+        "resource_text": "ok",
+        "resource_url": "ok",
+        "gm_set_get_delete": "ok",
+        "gm_setValues_getValues_deleteValues": "ok",
+        "gm_addStyle": "ok",
+        "gm_addElement": "ok",
+        "menu_command": "ok",
+        "notification_call": "ok",
+        "gm_log": "ok",
+        "gm_setClipboard": "ok",
+        "unsafeWindow_not_granted": "present:object",
+        "download_present": "ok",
+        "openInTab_present": "ok",
+        "value_change_listener_api": "ok",
+        "gm_promises": "ok",
+        "vcl_fires": "ok",
+        "xhr_get": "ok",
+        "xhr_post_json": "ok",
+        "gm_xhr_promise": "ok"
+      },
+      "attrs": {
+        "runat": "{\"rs\":\"loading\",\"body\":false,\"at\":26.7}",
+        "matchInc": "1",
+        "includeRegex": "1",
+        "matchMiss": null,
+        "badSri": null,
+        "connectDefault": "error:connect_not_allowed:127.0.0.1",
+        "connectGranted": "loaded:200",
+        "unsafeWin": "set",
+        "pageUnsafe": 1,
+        "pageSandboxProp": 1
+      }
+    },
+    "tm": {
+      "suite": {
+        "dom_attr": "ok",
+        "require_global": "42",
+        "gm_info": "ok",
+        "resource_text": "ok",
+        "resource_url": "ok",
+        "gm_set_get_delete": "ok",
+        "gm_setValues_getValues_deleteValues": "ok",
+        "gm_addStyle": "ok",
+        "gm_addElement": "ok",
+        "menu_command": "ok",
+        "notification_call": "ok",
+        "gm_log": "ok",
+        "gm_setClipboard": "ok",
+        "unsafeWindow_not_granted": "present:object",
+        "download_present": "ok",
+        "openInTab_present": "ok",
+        "value_change_listener_api": "ok",
+        "gm_promises": "ok",
+        "vcl_fires": "ok",
+        "xhr_get": "ok",
+        "xhr_post_json": "ok",
+        "gm_xhr_promise": "ok"
+      },
+      "attrs": {
+        "runat": "{\"rs\":\"complete\",\"body\":true,\"at\":107.3}",
+        "matchInc": "1",
+        "includeRegex": "1",
+        "matchMiss": null,
+        "badSri": null,
+        "connectGranted": "loaded:200",
+        "unsafeWin": "set",
+        "pageUnsafe": 1,
+        "pageSandboxProp": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,391 @@
+{
+  "meta": {
+    "ext": "Tampermonkey 5.5.1",
+    "version": "5.5.1",
+    "at": "2027-01-01T15:12:11.394Z",
+    "httpPort": 18092,
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+  },
+  "phases": {
+    "installs": [
+      {
+        "tag": "/probe/gm.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1569
+      },
+      {
+        "tag": "/probe/suite.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1644
+      },
+      {
+        "tag": "/probe/unsafewin.user.js",
+        "ok": false,
+        "click": "no btn",
+        "ms": 1391
+      },
+      {
+        "tag": "/probe/runat.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1396
+      },
+      {
+        "tag": "/probe/matchhit.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1382
+      },
+      {
+        "tag": "/probe/incregex.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1448
+      },
+      {
+        "tag": "/probe/matchmiss.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1407
+      },
+      {
+        "tag": "/probe/big.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1448
+      },
+      {
+        "tag": "/probe/connect.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1486
+      },
+      {
+        "tag": "/probe/badsri.user.js",
+        "ok": true,
+        "click": "clicked",
+        "ms": 1395
+      }
+    ],
+    "swHeapProbe": {
+      "used": 20638360,
+      "total": 45654016,
+      "embedder": 2073944
+    },
+    "page_main": {
+      "unsafeWin": "set",
+      "pageUnsafe": 1,
+      "pageSandboxProp": 0,
+      "gm": {
+        "ok": true,
+        "K": 200,
+        "has": {
+          "setValues": "function",
+          "getValues": "function",
+          "listValues": "function",
+          "GMpromises": "yes"
+        },
+        "done": true,
+        "setValueK": 24.899999976158142,
+        "getValueK": 1.399999976158142,
+        "getValuesK": 2.200000047683716,
+        "listValuesK": 0.699999988079071,
+        "setPlusDeleteK": 35.60000002384186,
+        "gmSetAsync100": 7.800000011920929,
+        "gmGetAsync100": 0.40000003576278687,
+        "xhrLegacy50": 7368.699999988079,
+        "gmXhrPromise50": 7222,
+        "fetch50": 203.5,
+        "xhrN": 50
+      },
+      "suite": {
+        "done": true,
+        "tests": {
+          "dom_attr": "ok",
+          "require_global": "42",
+          "gm_info": "ok",
+          "resource_text": "ok",
+          "resource_url": "ok",
+          "gm_set_get_delete": "ok",
+          "gm_setValues_getValues_deleteValues": "ok",
+          "gm_addStyle": "ok",
+          "gm_addElement": "ok",
+          "menu_command": "ok",
+          "notification_call": "ok",
+          "gm_log": "ok",
+          "gm_setClipboard": "ok",
+          "unsafeWindow_not_granted": "present:object",
+          "download_present": "ok",
+          "openInTab_present": "ok",
+          "value_change_listener_api": "ok",
+          "gm_promises": "ok",
+          "vcl_fires": "ok",
+          "xhr_get": "ok",
+          "xhr_post_json": "ok",
+          "gm_xhr_promise": "ok"
+        }
+      },
+      "runatStart": "{\"rs\":\"complete\",\"body\":true,\"at\":107.3}",
+      "matchInc": null,
+      "includeRegex": null,
+      "matchMiss": null,
+      "connect": "loaded:200",
+      "badSriRan": null,
+      "waited": 15034,
+      "ready": true
+    },
+    "connect": "loaded:200",
+    "connectTabs": [
+      "http://127.0.0.1:18092/page?main=2",
+      "chrome-extension://mmdjmciajknpildgdcpfiifcoodmgggj/ask.html?aid=e2ca7ea1-ecdb-41b8-938e-3",
+      "https://www.tampermonkey.net/changelog.php?version=5.5.1&ext=mmdj&updated=true&old=5.5.1",
+      "https://www.tampermonkey.net/installed.php?version=5.5.1&ext=mmdj&updated=true",
+      "about:blank"
+    ],
+    "page_inc": {
+      "matchInc": "1",
+      "includeRegex": null,
+      "matchMiss": null
+    },
+    "page_regexp": {
+      "matchInc": null,
+      "includeRegex": "1"
+    },
+    "installFail_0": {
+      "tag": "b0",
+      "ok": false,
+      "click": "no btn",
+      "ms": 1431
+    },
+    "installProgress": {
+      "done": 500
+    },
+    "load_50": {
+      "N": 50,
+      "installStats": {
+        "n": 50,
+        "totalMs": 69793,
+        "avgMs": 1396,
+        "medianMs": 1388,
+        "p95Ms": 1485
+      },
+      "installWallMs": 69834,
+      "loads": [
+        {
+          "count": 49,
+          "first": 221.8,
+          "last": 255.1,
+          "dcl": 90.89999997615814,
+          "loadEnd": 91.39999997615814,
+          "wallMs": 25147.1,
+          "waited": 25151,
+          "ready": false
+        },
+        {
+          "count": 49,
+          "first": 403.9,
+          "last": 440.8,
+          "dcl": 240,
+          "loadEnd": 241.89999997615814,
+          "wallMs": 24991.8,
+          "waited": 24993,
+          "ready": false
+        },
+        {
+          "count": 49,
+          "first": 651.4,
+          "last": 703.9,
+          "dcl": 391.7999999523163,
+          "loadEnd": 393.2999999523163,
+          "wallMs": 25142.3,
+          "waited": 25151,
+          "ready": false
+        },
+        {
+          "count": 49,
+          "first": 246.3,
+          "last": 281.2,
+          "dcl": 114.80000001192093,
+          "loadEnd": 115.69999998807907,
+          "wallMs": 24822.2,
+          "waited": 24823,
+          "ready": false
+        }
+      ]
+    },
+    "load_200": {
+      "N": 200,
+      "installStats": {
+        "n": 200,
+        "totalMs": 277058,
+        "avgMs": 1385,
+        "medianMs": 1379,
+        "p95Ms": 1445
+      },
+      "installWallMs": 207312,
+      "loads": [
+        {
+          "count": 199,
+          "first": 604.1,
+          "last": 801.8,
+          "dcl": 269.30000001192093,
+          "loadEnd": 270.5999999642372,
+          "wallMs": 25189.2,
+          "waited": 25185,
+          "ready": false
+        },
+        {
+          "count": 199,
+          "first": 820.9,
+          "last": 955,
+          "dcl": 410.9000000357628,
+          "loadEnd": 412.5,
+          "wallMs": 25292.7,
+          "waited": 25276,
+          "ready": false
+        },
+        {
+          "count": 199,
+          "first": 837.5,
+          "last": 952.1,
+          "dcl": 544.5,
+          "loadEnd": 545.4000000357628,
+          "wallMs": 25768.5,
+          "waited": 25770,
+          "ready": false
+        },
+        {
+          "count": 199,
+          "first": 929.3,
+          "last": 1112.9,
+          "dcl": 433.89999997615814,
+          "loadEnd": 435.5,
+          "wallMs": 25627.1,
+          "waited": 25634,
+          "ready": false
+        }
+      ]
+    },
+    "installFail_454": {
+      "tag": "b454",
+      "ok": false,
+      "click": "no btn",
+      "ms": 1995
+    },
+    "installFail_467": {
+      "tag": "b467",
+      "ok": false,
+      "click": "err:Error: ws closed",
+      "ms": 1635
+    },
+    "installFail_480": {
+      "tag": "b480",
+      "ok": false,
+      "click": "no btn",
+      "ms": 1419
+    },
+    "installFail_488": {
+      "tag": "b488",
+      "ok": false,
+      "click": "err:Error: ws closed",
+      "ms": 1452
+    },
+    "load_500": {
+      "N": 500,
+      "installStats": {
+        "n": 500,
+        "totalMs": 708866,
+        "avgMs": 1418,
+        "medianMs": 1381,
+        "p95Ms": 1635
+      },
+      "installWallMs": 432592,
+      "loads": [
+        {
+          "count": 497,
+          "first": 1098.7,
+          "last": 1510.5,
+          "dcl": 369.9000000357628,
+          "loadEnd": 371.19999998807907,
+          "wallMs": 27016.8,
+          "waited": 27016,
+          "ready": false
+        },
+        {
+          "count": 497,
+          "first": 989,
+          "last": 1402.2,
+          "dcl": 303.10000002384186,
+          "loadEnd": 304.4000000357628,
+          "wallMs": 26219.3,
+          "waited": 26222,
+          "ready": false
+        },
+        {
+          "count": 497,
+          "first": 675.9,
+          "last": 967.8,
+          "dcl": 293.89999997615814,
+          "loadEnd": 294.69999998807907,
+          "wallMs": 25164.9,
+          "waited": 25169,
+          "ready": false
+        },
+        {
+          "count": 497,
+          "first": 397.8,
+          "last": 641.8,
+          "dcl": 97.5,
+          "loadEnd": 97.80000001192093,
+          "wallMs": 25234.9,
+          "waited": 25236,
+          "ready": false
+        }
+      ]
+    },
+    "swHeap500": {
+      "used": 39462316,
+      "total": 81653760,
+      "embedder": 2271624
+    },
+    "manager": {
+      "rowCount": 508,
+      "readyMs": 1641,
+      "heap": {
+        "used": 23451096,
+        "total": 38981632,
+        "embedder": 98743888
+      }
+    },
+    "editor": {
+      "which": "clicked",
+      "ok": false,
+      "len": 412,
+      "ms": null,
+      "heap": {
+        "used": 12597312,
+        "total": 18087936,
+        "embedder": 46710872
+      }
+    },
+    "editorTyping": "{\"syncMs\":124.2,\"settleMs\":136.5,\"len\":421}",
+    "editorHeap": {
+      "used": 12630572,
+      "total": 14155776,
+      "embedder": 47136344
+    },
+    "export_500": {
+      "click": "input_dXRpbHNfdXRpbHNfZV9maWxl_bu",
+      "done": true,
+      "ms": 78,
+      "bytes": 1434892,
+      "scriptCount": 506,
+      "recv": [
+        "{\"done\":true}"
+      ],
+      "head": "{\"scripts\":[{\"name\":\"Bench GM API\",\"description\":\"gm api benchmark\",\"version\":\"1"
+    }
+  }
+}

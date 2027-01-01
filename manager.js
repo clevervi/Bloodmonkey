@@ -383,7 +383,7 @@ body {
     const storedMode = localStorage.getItem('sd-config-mode');
     prefs.configMode = storedMode === 'novato' || storedMode === 'principiante' || storedMode === 'avanzado' ? storedMode : 'novato';
     const storedLang = localStorage.getItem('sd-lang');
-    prefs.lang = ['en', 'es', 'pt', 'auto'].indexOf(storedLang) !== -1 ? storedLang : 'es';
+    prefs.lang = ['en', 'es', 'pt', 'fr', 'de', 'auto'].indexOf(storedLang) !== -1 ? storedLang : 'es';
   } catch (_) {
     /* noop */
   }
@@ -679,11 +679,13 @@ body {
   // ---------------------------------------------------------------------------
   function currentLang() {
     const p = prefs.lang || 'es';
-    if (p === 'en' || p === 'es' || p === 'pt') return p;
+    if (p === 'en' || p === 'es' || p === 'pt' || p === 'fr' || p === 'de') return p;
     try {
       const nav = String(navigator.language || 'es').toLowerCase();
       if (nav.indexOf('es') === 0) return 'es';
       if (nav.indexOf('pt') === 0) return 'pt';
+      if (nav.indexOf('fr') === 0) return 'fr';
+      if (nav.indexOf('de') === 0) return 'de';
       return 'en';
     } catch (_) {
       return 'es';
@@ -1709,6 +1711,7 @@ body {
       net: 'Peticiones de red GM (GM_xmlhttpRequest / GM_download)'
     };
     let rowNo = 0;
+    const rowsFrag = document.createDocumentFragment();
     for (const s of list) {
       rowNo += 1;
       const li = document.createElement('li');
@@ -1940,8 +1943,9 @@ body {
           selectScript(s.id);
         }
       });
-      scriptListEl.append(li);
+      rowsFrag.append(li);
     }
+    scriptListEl.append(rowsFrag);
     updateListChrome();
   }
 
@@ -3728,7 +3732,7 @@ body {
   }
   if (prefLang) {
     prefLang.addEventListener('change', () => {
-      prefs.lang = ['en', 'es', 'pt', 'auto'].indexOf(prefLang.value) !== -1 ? prefLang.value : 'es';
+      prefs.lang = ['en', 'es', 'pt', 'fr', 'de', 'auto'].indexOf(prefLang.value) !== -1 ? prefLang.value : 'es';
       try {
         localStorage.setItem('sd-lang', prefs.lang);
       } catch (_) {

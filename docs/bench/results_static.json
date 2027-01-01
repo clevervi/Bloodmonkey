@@ -1,0 +1,205 @@
+{
+  "at": "2027-01-01T15:34:11.668Z",
+  "bm": {
+    "root": "scriptdeck (archivos de extensión)",
+    "files": 50,
+    "bytes": 2074706,
+    "gzipBytes": 626494,
+    "groups": {
+      "background.js": {
+        "files": 1,
+        "bytes": 168441
+      },
+      "bridge.js": {
+        "files": 1,
+        "bytes": 2508
+      },
+      "core.js": {
+        "files": 1,
+        "bytes": 61442
+      },
+      "gm-core.js": {
+        "files": 1,
+        "bytes": 44667
+      },
+      "install.css": {
+        "files": 1,
+        "bytes": 6147
+      },
+      "install.html": {
+        "files": 1,
+        "bytes": 2934
+      },
+      "install.js": {
+        "files": 1,
+        "bytes": 12641
+      },
+      "managed_schema.json": {
+        "files": 1,
+        "bytes": 1691
+      },
+      "manager.css": {
+        "files": 1,
+        "bytes": 78697
+      },
+      "manager.html": {
+        "files": 1,
+        "bytes": 58042
+      },
+      "manager.js": {
+        "files": 1,
+        "bytes": 172546
+      },
+      "manifest.json": {
+        "files": 1,
+        "bytes": 1251
+      },
+      "popup.css": {
+        "files": 1,
+        "bytes": 12943
+      },
+      "popup.html": {
+        "files": 1,
+        "bytes": 6278
+      },
+      "popup.js": {
+        "files": 1,
+        "bytes": 30789
+      },
+      "transport-main.js": {
+        "files": 1,
+        "bytes": 2064
+      },
+      "transport-user.js": {
+        "files": 1,
+        "bytes": 2069
+      },
+      "icons": {
+        "files": 4,
+        "bytes": 4360
+      },
+      "vendor": {
+        "files": 28,
+        "bytes": 508457
+      },
+      "wasm": {
+        "files": 1,
+        "bytes": 896739
+      }
+    }
+  },
+  "tm": {
+    "root": "tm-ext (5.5.1 unpacked)",
+    "files": 85,
+    "bytes": 5205612,
+    "gzipBytes": 1695972,
+    "groups": {
+      "action.html": {
+        "files": 1,
+        "bytes": 267
+      },
+      "ask.html": {
+        "files": 1,
+        "bytes": 370
+      },
+      "background.html": {
+        "files": 1,
+        "bytes": 166
+      },
+      "background.js": {
+        "files": 1,
+        "bytes": 615157
+      },
+      "cache.js": {
+        "files": 1,
+        "bytes": 2026
+      },
+      "content.js": {
+        "files": 1,
+        "bytes": 44967
+      },
+      "editor.css": {
+        "files": 1,
+        "bytes": 30648
+      },
+      "editor.js": {
+        "files": 1,
+        "bytes": 409588
+      },
+      "extension.js": {
+        "files": 1,
+        "bytes": 535366
+      },
+      "images": {
+        "files": 29,
+        "bytes": 46293
+      },
+      "LICENSE": {
+        "files": 1,
+        "bytes": 49
+      },
+      "lint.js": {
+        "files": 1,
+        "bytes": 13927
+      },
+      "manifest.json": {
+        "files": 1,
+        "bytes": 2067
+      },
+      "offscreen.html": {
+        "files": 1,
+        "bytes": 129
+      },
+      "offscreen.js": {
+        "files": 1,
+        "bytes": 54868
+      },
+      "options.html": {
+        "files": 1,
+        "bytes": 370
+      },
+      "page.js": {
+        "files": 1,
+        "bytes": 50028
+      },
+      "schema.json": {
+        "files": 1,
+        "bytes": 1488
+      },
+      "style.css": {
+        "files": 1,
+        "bytes": 434711
+      },
+      "test.js": {
+        "files": 1,
+        "bytes": 1
+      },
+      "userscript.html": {
+        "files": 1,
+        "bytes": 129
+      },
+      "vendor": {
+        "files": 5,
+        "bytes": 1508191
+      },
+      "_locales": {
+        "files": 31,
+        "bytes": 1454806
+      }
+    }
+  },
+  "bmTop": [
+    "wasm/core.wasm 896739",
+    "manager.js 172546",
+    "vendor/codemirror/codemirror.min.js 170535",
+    "background.js 168441",
+    "vendor/acorn.js 116670",
+    "vendor/codemirror/keymap/vim.min.js 82673",
+    "manager.css 78697",
+    "core.js 61442",
+    "manager.html 58042",
+    "gm-core.js 44667",
+    "popup.js 30789",
+    "vendor/codemirror/mode/css.min.js 27098"
+  ]
+}

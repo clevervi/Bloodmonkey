@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Núcleo WASM y validate.mjs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: validate.mjs (comprobaciones sobre el repo y el WASM)
+        run: node tools/validate.mjs
+      - name: CLI con el mismo núcleo
+        run: |
+          node tools/sdcli.mjs version
+          node tools/sdcli.mjs languages
+          node tools/sdcli.mjs meta examples/hola.user.ts
+
+  blood:
+    name: Blood 0.0.28 (check + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Blood 0.0.28
+        run: |
+          curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz
+          mkdir -p /tmp/blood
+          tar -xzf /tmp/blood.tar.gz -C /tmp/blood
+          BIN="$(dirname "$(find /tmp/blood -maxdepth 4 -type f -name blood | head -n 1)")"
+          echo "Blood en: $BIN"
+          "$BIN/blood" --version
+          echo "$BIN" >> "$GITHUB_PATH"
+      - name: blood check .
+        working-directory: blood
+        run: blood check .
+      - name: blood test --engine vm
+        working-directory: blood
+        run: blood test --engine vm

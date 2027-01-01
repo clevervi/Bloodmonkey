@@ -726,11 +726,13 @@
     } catch (_) {
       p = 'es';
     }
-    if (p === 'en' || p === 'es' || p === 'pt') return p;
+    if (p === 'en' || p === 'es' || p === 'pt' || p === 'fr' || p === 'de') return p;
     try {
       const nav = String(navigator.language || 'es').toLowerCase();
       if (nav.indexOf('es') === 0) return 'es';
       if (nav.indexOf('pt') === 0) return 'pt';
+      if (nav.indexOf('fr') === 0) return 'fr';
+      if (nav.indexOf('de') === 0) return 'de';
       return 'en';
     } catch (_) {
       return 'es';

@@ -514,7 +514,7 @@ function applySettingsCache(st) {
   currentSandboxMode = st && ['default', 'raw+', 'raw', 'dom'].indexOf(st.sandboxMode) !== -1 ? st.sandboxMode : 'default';
   currentIncludeMode = st && ['off', 'match', 'unsafe', 'default'].indexOf(st.includeMode) !== -1 ? st.includeMode : 'default';
   currentFileAccess = fileAccessModeOf(st && st.fileAccess);
-  currentUiLang = st && (st.uiLang === 'en' || st.uiLang === 'pt') ? st.uiLang : 'es';
+  currentUiLang = st && (st.uiLang === 'en' || st.uiLang === 'pt' || st.uiLang === 'fr' || st.uiLang === 'de') ? st.uiLang : 'es';
   return st;
 }
 
@@ -641,8 +641,8 @@ async function saveSettingsNow(patch) {
       next.requireBlacklist = String(blo.requireBlacklist || '');
     }
   }
-  // Idioma de la interfaz para notificaciones y menú del SW (es/en/pt).
-  next.uiLang = next.uiLang === 'en' || next.uiLang === 'pt' ? next.uiLang : 'es';
+  // Idioma de la interfaz para notificaciones y menú del SW (es/en/pt/fr/de).
+  next.uiLang = next.uiLang === 'en' || next.uiLang === 'pt' || next.uiLang === 'fr' || next.uiLang === 'de' ? next.uiLang : 'es';
   next.webdavAutoSync = next.webdavAutoSync === true || next.webdavAutoSync === 1 || next.webdavAutoSync === '1' || next.webdavAutoSync === 'true';
   applySettingsCache(next);
   settingsCache = next;
@@ -1680,26 +1680,52 @@ async function doSyncAll() {
       }
       if (toRegister.length) {
         const shims = await loadShimTexts();
+        // Registro en lote: chrome.userScripts.register() reescribe el registro completo en cada llamada,
+        // así que N llamadas individuales cuestan O(n²) (con 500 scripts, ~85 s). Se compilan todos los
+        // códigos y se registran en bloques; si un bloque falla, se registra uno a uno para aislar el culpable.
+        const BATCH_SIZE = 50;
+        const prepared = [];
         for (const item of toRegister) {
           const { reg, s, sig } = item;
           try {
-            if (knownRegIds && knownRegIds.has(reg.id)) {
-              try {
-                await us.unregister({ ids: [reg.id] });
-              } catch (_ign) {
-                /* si no existe, register lo reemplaza o falla abajo */
-              }
-              knownRegIds.delete(reg.id);
-            }
-            const code = buildCode(s, shims, handlerVersion, pageGate);
-            await us.register([Object.assign({}, reg, { js: [{ code }] })]);
-            regCount++;
-            lastRegSigs.set(reg.id, sig);
-            if (knownRegIds) knownRegIds.add(reg.id);
+            prepared.push({ reg, s, sig, code: buildCode(s, shims, handlerVersion, pageGate) });
           } catch (e) {
             lastRegSigs.delete(reg.id);
             runtime.errors[s.id] = errText(e);
             console.error('[Bloodmonkey] No se pudo registrar', s.id, e);
+          }
+        }
+        const existingIds = prepared.filter((p) => knownRegIds && knownRegIds.has(p.reg.id)).map((p) => p.reg.id);
+        if (existingIds.length) {
+          try {
+            await us.unregister({ ids: existingIds });
+          } catch (_ign) {
+            /* si no existe, register lo reemplaza o falla abajo */
+          }
+          for (const id of existingIds) if (knownRegIds) knownRegIds.delete(id);
+        }
+        for (let off = 0; off < prepared.length; off += BATCH_SIZE) {
+          const chunk = prepared.slice(off, off + BATCH_SIZE);
+          try {
+            await us.register(chunk.map((p) => Object.assign({}, p.reg, { js: [{ code: p.code }] })));
+            for (const p of chunk) {
+              regCount++;
+              lastRegSigs.set(p.reg.id, p.sig);
+              if (knownRegIds) knownRegIds.add(p.reg.id);
+            }
+          } catch (_chunkErr) {
+            for (const p of chunk) {
+              try {
+                await us.register([Object.assign({}, p.reg, { js: [{ code: p.code }] })]);
+                regCount++;
+                lastRegSigs.set(p.reg.id, p.sig);
+                if (knownRegIds) knownRegIds.add(p.reg.id);
+              } catch (e) {
+                lastRegSigs.delete(p.reg.id);
+                runtime.errors[p.s.id] = errText(e);
+                console.error('[Bloodmonkey] No se pudo registrar', p.s.id, e);
+              }
+            }
           }
         }
       }

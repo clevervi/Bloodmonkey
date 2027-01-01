@@ -1,8 +1,9 @@
 namespace scriptdeck;
 
 // Traducciones de la interfaz (i18n) en el nucleo Blood: la clave es el texto original en espanol.
-// OP_I18N (24): entrada idioma + 0x1f + texto -> texto traducido (es y idiomas sin catalogo devuelven el texto).
-// Idiomas: en (ingles) y pt / pt-br / pt_br (portugues de Brasil); el resto devuelve el texto original.
+// OP_I18N (24): entrada idioma + 0x1f + texto -> texto traducido (es y textos sin traduccion devuelven el original).
+// Idiomas: en (ingles), pt / pt-br / pt_br (portugues de Brasil), fr / fr-fr (frances) y de / de-de (aleman).
+// Generado por tools/i18n/gen_i18n.py a partir de tools/i18n/translations_*.json; no editar a mano.
 
 pub fn translate_text(input: str) -> str {
     let .Some(sep) = find_byte(input, 0x1f, 0) else { return input.clone() }
@@ -17,6 +18,20 @@ pub fn translate_text(input: str) -> str {
     }
     if lang == "pt" || lang == "pt-br" || lang == "pt_br" {
         let hit = pt_lookup(text)
+        if hit.len() > 0 {
+            return hit
+        }
+        return own(text)
+    }
+    if lang == "fr" || lang == "fr-fr" || lang == "fr_fr" {
+        let hit = fr_lookup(text)
+        if hit.len() > 0 {
+            return hit
+        }
+        return own(text)
+    }
+    if lang == "de" || lang == "de-de" || lang == "de_de" {
+        let hit = de_lookup(text)
         if hit.len() > 0 {
             return hit
         }
@@ -1079,9 +1094,6 @@ fn en_lookup(s: str) -> str {
     if s == "Integración de Búsqueda de Userscript:" {
         return "Userscript Search integration:".clone()
     }
-    if s == "Desactivado" {
-        return "Disabled".clone()
-    }
     if s == "Al hacer clic" {
         return "On click".clone()
     }
@@ -1168,9 +1180,6 @@ fn en_lookup(s: str) -> str {
     }
     if s == "Volver al editor" {
         return "Back to the editor".clone()
-    }
-    if s == "Cerrar" {
-        return "Close".clone()
     }
     if s == "Deshabilitado (scripts en pausa)" {
         return "Disabled (scripts paused)".clone()
@@ -3033,9 +3042,6 @@ fn pt_lookup(s: str) -> str {
     if s == "Integración de Búsqueda de Userscript:" {
         return "Integração de Pesquisa de Userscript:".clone()
     }
-    if s == "Desactivado" {
-        return "Desativado".clone()
-    }
     if s == "Al hacer clic" {
         return "Ao clicar".clone()
     }
@@ -3122,9 +3128,6 @@ fn pt_lookup(s: str) -> str {
     }
     if s == "Volver al editor" {
         return "Voltar ao editor".clone()
-    }
-    if s == "Cerrar" {
-        return "Fechar".clone()
     }
     if s == "Deshabilitado (scripts en pausa)" {
         return "Desativado (scripts pausados)".clone()
@@ -3933,7 +3936,3903 @@ fn pt_lookup(s: str) -> str {
     "".clone()
 }
 
-test "translate_text: espanol, ingles, portugues y textos desconocidos" {
+fn fr_lookup(s: str) -> str {
+    if s == "Userscripts instalados" {
+        return "Userscripts installés".clone()
+    }
+    if s == "Configuración" {
+        return "Paramètres".clone()
+    }
+    if s == "Utilidades" {
+        return "Utilitaires".clone()
+    }
+    if s == "Ayuda" {
+        return "Aide".clone()
+    }
+    if s == "Nombre (A–Z)" {
+        return "Nom (A–Z)".clone()
+    }
+    if s == "Última modificación" {
+        return "Dernière modification".clone()
+    }
+    if s == "Activados primero" {
+        return "Activés en premier".clone()
+    }
+    if s == "Número de sitios" {
+        return "Nombre de sites".clone()
+    }
+    if s == "Más ejecutados" {
+        return "Les plus exécutés".clone()
+    }
+    if s == "Versión" {
+        return "Version".clone()
+    }
+    if s == "Tamaño" {
+        return "Taille".clone()
+    }
+    if s == "Todos" {
+        return "Tous".clone()
+    }
+    if s == "Activados" {
+        return "Activés".clone()
+    }
+    if s == "Desactivados" {
+        return "Désactivés".clone()
+    }
+    if s == "Con actualización" {
+        return "Avec mise à jour".clone()
+    }
+    if s == "Todas las etiquetas" {
+        return "Toutes les étiquettes".clone()
+    }
+    if s == "Buscar scripts… (Ctrl+K)" {
+        return "Rechercher des userscripts… (Ctrl+K)".clone()
+    }
+    if s == "Importar archivos…" {
+        return "Importer des fichiers…".clone()
+    }
+    if s == "Habilitado" {
+        return "Activé".clone()
+    }
+    if s == "Nombre" {
+        return "Nom".clone()
+    }
+    if s == "Sitios" {
+        return "Sites".clone()
+    }
+    if s == "Funciones" {
+        return "Fonctionnalités".clone()
+    }
+    if s == "Página de inicio" {
+        return "Page d'accueil".clone()
+    }
+    if s == "Última actualización" {
+        return "Dernière mise à jour".clone()
+    }
+    if s == "Acciones" {
+        return "Actions".clone()
+    }
+    if s == "Aplicar esto a todos los scripts seleccionados:" {
+        return "Appliquer ceci à tous les userscripts sélectionnés:".clone()
+    }
+    if s == "Habilitar" {
+        return "Activer".clone()
+    }
+    if s == "Deshabilitar" {
+        return "Désactiver".clone()
+    }
+    if s == "Exportar" {
+        return "Exporter".clone()
+    }
+    if s == "Eliminar" {
+        return "Supprimer".clone()
+    }
+    if s == "Aplicar" {
+        return "Appliquer".clone()
+    }
+    if s == "Editor" {
+        return "Éditeur".clone()
+    }
+    if s == "Archivo" {
+        return "Fichier".clone()
+    }
+    if s == "Editar" {
+        return "Modifier".clone()
+    }
+    if s == "Selección" {
+        return "Sélection".clone()
+    }
+    if s == "Buscar" {
+        return "Rechercher".clone()
+    }
+    if s == "Ir a" {
+        return "Aller à".clone()
+    }
+    if s == "Desarrollador" {
+        return "Développeur".clone()
+    }
+    if s == "Guardar" {
+        return "Enregistrer".clone()
+    }
+    if s == "Descartar cambios" {
+        return "Annuler les modifications".clone()
+    }
+    if s == "Exportar…" {
+        return "Exporter…".clone()
+    }
+    if s == "Cerrar" {
+        return "Fermer".clone()
+    }
+    if s == "Deshacer" {
+        return "Annuler".clone()
+    }
+    if s == "Rehacer" {
+        return "Rétablir".clone()
+    }
+    if s == "Cortar" {
+        return "Couper".clone()
+    }
+    if s == "Copiar" {
+        return "Copier".clone()
+    }
+    if s == "Pegar" {
+        return "Coller".clone()
+    }
+    if s == "Seleccionar todo" {
+        return "Tout sélectionner".clone()
+    }
+    if s == "Alternar comentario" {
+        return "Basculer le commentaire".clone()
+    }
+    if s == "Seleccionar línea" {
+        return "Sélectionner la ligne".clone()
+    }
+    if s == "Comentar selección" {
+        return "Commenter la sélection".clone()
+    }
+    if s == "Buscar…" {
+        return "Rechercher…".clone()
+    }
+    if s == "Buscar siguiente" {
+        return "Rechercher suivant".clone()
+    }
+    if s == "Buscar anterior" {
+        return "Rechercher précédent".clone()
+    }
+    if s == "Reemplazar…" {
+        return "Remplacer…".clone()
+    }
+    if s == "Ir a línea…" {
+        return "Aller à la ligne…".clone()
+    }
+    if s == "Ir al principio" {
+        return "Aller au début".clone()
+    }
+    if s == "Ir al final" {
+        return "Aller à la fin".clone()
+    }
+    if s == "Aumentar sangría" {
+        return "Augmenter l'indentation".clone()
+    }
+    if s == "Reducir sangría" {
+        return "Réduire l'indentation".clone()
+    }
+    if s == "Mover línea arriba" {
+        return "Déplacer la ligne vers le haut".clone()
+    }
+    if s == "Mover línea abajo" {
+        return "Déplacer la ligne vers le bas".clone()
+    }
+    if s == "Eliminar línea" {
+        return "Supprimer la ligne".clone()
+    }
+    if s == "Unir líneas" {
+        return "Joindre les lignes".clone()
+    }
+    if s == "Auto-indentar" {
+        return "Auto-indentation".clone()
+    }
+    if s == "Detalles" {
+        return "Détails".clone()
+    }
+    if s == "General" {
+        return "Général".clone()
+    }
+    if s == "Ejecutar en:" {
+        return "Exécuter à:".clone()
+    }
+    if s == "Lenguaje:" {
+        return "Langue:".clone()
+    }
+    if s == "Predeterminado" {
+        return "Par défaut".clone()
+    }
+    if s == "Página (MAIN)" {
+        return "Page (MAIN)".clone()
+    }
+    if s == "Aislado" {
+        return "Isolé".clone()
+    }
+    if s == "Automático" {
+        return "Automatique".clone()
+    }
+    if s == "Buscar actualizaciones" {
+        return "Rechercher des mises à jour".clone()
+    }
+    if s == "Etiquetas de script" {
+        return "Étiquettes de script".clone()
+    }
+    if s == "Etiquetas:" {
+        return "Étiquettes:".clone()
+    }
+    if s == "Guardar etiquetas" {
+        return "Enregistrer les étiquettes".clone()
+    }
+    if s == "Almacenamiento GM" {
+        return "Stockage GM".clone()
+    }
+    if s == "Metadatos de la cabecera" {
+        return "Métadonnées d'en-tête".clone()
+    }
+    if s == "Tamaño:" {
+        return "Taille:".clone()
+    }
+    if s == "Última actualización:" {
+        return "Dernière mise à jour:".clone()
+    }
+    if s == "UUID:" {
+        return "UUID:".clone()
+    }
+    if s == "Ejecuciones:" {
+        return "Exécutions:".clone()
+    }
+    if s == "Origen:" {
+        return "Source:".clone()
+    }
+    if s == "Aviso:" {
+        return "Avertissement:".clone()
+    }
+    if s == "Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página; también se incluyen en Exportar/WebDAV. Para editar o borrar una clave hace falta tener abierta una pestaña del sitio del script." {
+        return "Aucune donnée GM synchronisée pour le moment. Elle se met à jour automatiquement lorsque le script s'exécute sur une page ; elle est également incluse dans Exporter/WebDAV. Pour modifier ou supprimer une clé, un onglet ouvert du site du script est nécessaire.".clone()
+    }
+    if s == "Habilitar editor mejorado" {
+        return "Activer l'éditeur amélioré".clone()
+    }
+    if s == "Tema:" {
+        return "Thème:".clone()
+    }
+    if s == "Tamaño de fuente:" {
+        return "Taille de police:".clone()
+    }
+    if s == "Mapeo de teclas:" {
+        return "Mappage de touches:".clone()
+    }
+    if s == "Ancho de sangría:" {
+        return "Largeur d'indentation:".clone()
+    }
+    if s == "Tamaño de tabulador:" {
+        return "Taille de tabulation:".clone()
+    }
+    if s == "Sangrar con:" {
+        return "Indenter avec:".clone()
+    }
+    if s == "Pestañas" {
+        return "Tabulations".clone()
+    }
+    if s == "Espacios" {
+        return "Espaces".clone()
+    }
+    if s == "Modo de tabulador:" {
+        return "Mode de tabulation:".clone()
+    }
+    if s == "Clásico" {
+        return "Classique".clone()
+    }
+    if s == "Inteligente" {
+        return "Intelligent".clone()
+    }
+    if s == "Sangría" {
+        return "Indentation".clone()
+    }
+    if s == "Resaltar coincidencias de selección:" {
+        return "Surligner les correspondances de la sélection:".clone()
+    }
+    if s == "Cursor" {
+        return "Curseur".clone()
+    }
+    if s == "Encendido" {
+        return "Activé".clone()
+    }
+    if s == "Apagado" {
+        return "Désactivé".clone()
+    }
+    if s == "Ajuste de línea" {
+        return "Retour à la ligne".clone()
+    }
+    if s == "Volver a sangrar al escribir" {
+        return "Réindenter lors de la saisie".clone()
+    }
+    if s == "Guardar contenido cuando el editor pierde el enfoque" {
+        return "Enregistrer le contenu lorsque l'éditeur perd le focus".clone()
+    }
+    if s == "No mostrar diálogo de confirmación al guardar" {
+        return "Ne pas afficher de dialogue de confirmation à l'enregistrement".clone()
+    }
+    if s == "Resaltar espacios finales" {
+        return "Surligner les espaces en fin de ligne".clone()
+    }
+    if s == "Eliminar espacios en blanco al final de las líneas modificadas" {
+        return "Supprimer les espaces en fin de ligne des lignes modifiées".clone()
+    }
+    if s == "Comprobación de sintaxis automática al escribir" {
+        return "Vérification syntaxique automatique lors de la saisie".clone()
+    }
+    if s == "Tamaño máximo de la comprobación de sintaxis automática:" {
+        return "Taille maximale pour la vérification syntaxique automatique:".clone()
+    }
+    if s == "Configuración de Linter Personalizada:" {
+        return "Configuration du linter personnalisée:".clone()
+    }
+    if s == "Preferencias del editor guardadas" {
+        return "Préférences de l'éditeur enregistrées".clone()
+    }
+    if s == "Desactivado" {
+        return "Désactivé".clone()
+    }
+    if s == "Mostrar notificación" {
+        return "Afficher la notification".clone()
+    }
+    if s == "Abrir registro de cambios" {
+        return "Ouvrir le journal des modifications".clone()
+    }
+    if s == "Mostrar notificación de actualización:" {
+        return "Afficher la notification de mise à jour:".clone()
+    }
+    if s == "CSS Personalizado:" {
+        return "CSS personnalisé:".clone()
+    }
+    if s == "Menú contextual" {
+        return "Menu contextuel".clone()
+    }
+    if s == "Habilitar menú contextual" {
+        return "Activer le menu contextuel".clone()
+    }
+    if s == "Userscripts que usan @run-at context-menu" {
+        return "Userscripts utilisant @run-at context-menu".clone()
+    }
+    if s == "Comandos de menú de userscript" {
+        return "Commandes de menu des userscripts".clone()
+    }
+    if s == "No me preguntes por actualizaciones de scripts sencillas" {
+        return "Ne pas me demander pour les mises à jour simples de scripts".clone()
+    }
+    if s == "Ocultar notificación después de:" {
+        return "Masquer la notification après:".clone()
+    }
+    if s == "15 Segundos" {
+        return "15 secondes".clone()
+    }
+    if s == "30 Segundos" {
+        return "30 secondes".clone()
+    }
+    if s == "1 Minuto" {
+        return "1 minute".clone()
+    }
+    if s == "5 Minutos" {
+        return "5 minutes".clone()
+    }
+    if s == "1 Hora" {
+        return "1 heure".clone()
+    }
+    if s == "Notificación de actualización guardada" {
+        return "Notification de mise à jour enregistrée".clone()
+    }
+    if s == "No se pudo guardar la notificación de actualización" {
+        return "Impossible d'enregistrer la notification de mise à jour".clone()
+    }
+    if s == "CSS Personalizado guardado" {
+        return "CSS personnalisé enregistré".clone()
+    }
+    if s == "No se pudo guardar el CSS Personalizado" {
+        return "Impossible d'enregistrer le CSS personnalisé".clone()
+    }
+    if s == "Menú contextual guardado" {
+        return "Menu contextuel enregistré".clone()
+    }
+    if s == "No se pudo guardar el Menú contextual" {
+        return "Impossible d'enregistrer le menu contextuel".clone()
+    }
+    if s == "Modo de filtro de página:" {
+        return "Mode de filtrage de page:".clone()
+    }
+    if s == "Lista negra" {
+        return "Liste noire".clone()
+    }
+    if s == "Lista blanca" {
+        return "Liste blanche".clone()
+    }
+    if s == "Ambos" {
+        return "Les deux".clone()
+    }
+    if s == "Páginas en lista blanca:" {
+        return "Pages en liste blanche:".clone()
+    }
+    if s == "Páginas en lista negra:" {
+        return "Pages en liste noire:".clone()
+    }
+    if s == "Verificar @connect:" {
+        return "Vérifier @connect:".clone()
+    }
+    if s == "Casual" {
+        return "Souple".clone()
+    }
+    if s == "Preguntar si es desconocido" {
+        return "Demander si inconnu".clone()
+    }
+    if s == "Estricto" {
+        return "Strict".clone()
+    }
+    if s == "Siempre preguntar" {
+        return "Toujours demander".clone()
+    }
+    if s == "Permitir que los scripts accedan a las cookies:" {
+        return "Autoriser les scripts à accéder aux cookies:".clone()
+    }
+    if s == "Todo" {
+        return "Tous".clone()
+    }
+    if s == "Todos excepto las cookies protegidas (HttpOnly)" {
+        return "Tous sauf les cookies HttpOnly".clone()
+    }
+    if s == "Integridad de subrecursos:" {
+        return "Intégrité des sous-ressources:".clone()
+    }
+    if s == "Validar si es posible" {
+        return "Valider si pris en charge".clone()
+    }
+    if s == "Validar si se proporciona" {
+        return "Valider si fourni".clone()
+    }
+    if s == "Forzar" {
+        return "Forcer".clone()
+    }
+    if s == "Modo Sandbox:" {
+        return "Mode Sandbox:".clone()
+    }
+    if s == "Forzar Sin Formato" {
+        return "Forcer brut".clone()
+    }
+    if s == "Forzar DOM" {
+        return "Forcer DOM".clone()
+    }
+    if s == "Descargas" {
+        return "Téléchargements".clone()
+    }
+    if s == "Modo de Descarga:" {
+        return "Mode de téléchargement:".clone()
+    }
+    if s == "API del Navegador" {
+        return "API du navigateur".clone()
+    }
+    if s == "Extensiones de archivo en lista blanca:" {
+        return "Extensions de fichiers en liste blanche:".clone()
+    }
+    if s == "Solo los archivos con estas extensiones se pueden guardar en el disco duro. ¡Ten cuidado de no permitir extensiones de archivo que representen ejecutables en tu sistema operativo!" {
+        return "Seuls les fichiers avec ces extensions peuvent être enregistrés sur le disque dur. Faites attention à ne pas autoriser les extensions de fichiers qui représentent des exécutables sur votre système d'exploitation !".clone()
+    }
+    if s == "Descargas guardadas" {
+        return "Téléchargements enregistrés".clone()
+    }
+    if s == "No se pudieron guardar las Descargas" {
+        return "Impossible d'enregistrer les téléchargements".clone()
+    }
+    if s == "Ajustes guardados" {
+        return "Paramètres enregistrés".clone()
+    }
+    if s == "Cambios sin guardar" {
+        return "Modifications non enregistrées".clone()
+    }
+    if s == "Guardando…" {
+        return "Enregistrement…".clone()
+    }
+    if s == "Guardado" {
+        return "Enregistré".clone()
+    }
+    if s == "Guardado con avisos" {
+        return "Enregistré avec des avertissements".clone()
+    }
+    if s == "Error de sintaxis JS" {
+        return "Erreur de syntaxe JS".clone()
+    }
+    if s == "No se guardó" {
+        return "Non enregistré".clone()
+    }
+    if s == "No se pudo cambiar el estado" {
+        return "Impossible de modifier l'état".clone()
+    }
+    if s == "Script restaurado" {
+        return "Script restauré".clone()
+    }
+    if s == "Etiquetas guardadas" {
+        return "Étiquettes enregistrées".clone()
+    }
+    if s == "Servicio de Favicon guardado" {
+        return "Service de favicon enregistré".clone()
+    }
+    if s == "Script gestionado por política: no se puede editar" {
+        return "Script géré par une politique: impossible de le modifier".clone()
+    }
+    if s == "No se pudo exportar" {
+        return "Impossible d'exporter".clone()
+    }
+    if s == "No se pudo instalar" {
+        return "Impossible d'installer".clone()
+    }
+    if s == "No hay scripts que exportar" {
+        return "Aucun script à exporter".clone()
+    }
+    if s == "Selecciona al menos un script con las casillas de la izquierda" {
+        return "Sélectionnez au moins un script avec les cases à cocher à gauche".clone()
+    }
+    if s == "Elige una acción para los scripts seleccionados" {
+        return "Choisissez une action pour les scripts sélectionnés".clone()
+    }
+    if s == "Escribe el nombre de la clave" {
+        return "Saisissez le nom de la clé".clone()
+    }
+    if s == "Escribe una etiqueta" {
+        return "Saisissez une étiquette".clone()
+    }
+    if s == "Valor JSON no válido" {
+        return "Valeur JSON non valide".clone()
+    }
+    if s == "MCP desconectado" {
+        return "MCP déconnecté".clone()
+    }
+    if s == "Ese proveedor todavía no está disponible: usa WebDAV" {
+        return "Ce fournisseur n'est pas encore disponible: utilisez WebDAV".clone()
+    }
+    if s == "Google Drive, Dropbox y OneDrive todavía no están disponibles: usa WebDAV en Configuración" {
+        return "Google Drive, Dropbox et OneDrive ne sont pas encore disponibles: utilisez WebDAV dans Paramètres".clone()
+    }
+    if s == "URL no válida: usa una dirección http:// o https://" {
+        return "URL non valide: utilisez une adresse http:// ou https://".clone()
+    }
+    if s == "Pega el código de conexión que te da la herramienta scriptdeck_get_connection_code" {
+        return "Collez le code de connexion fourni par l'outil scriptdeck_get_connection_code".clone()
+    }
+    if s == "Configura primero la URL WebDAV en Configuración (modo Avanzado)" {
+        return "Configurez d'abord l'URL WebDAV dans Paramètres (mode Avancé)".clone()
+    }
+    if s == "Cambia el Modo de configuración a Avanzado para ver la sincronización WebDAV" {
+        return "Passez le Mode de configuration sur Avancé pour voir la synchronisation WebDAV".clone()
+    }
+    if s == "Recarga la pestaña para aplicar" {
+        return "Rechargez l'onglet pour appliquer".clone()
+    }
+    if s == "Userscripts activados" {
+        return "Userscripts activés".clone()
+    }
+    if s == "Userscripts en pausa" {
+        return "Userscripts en pause".clone()
+    }
+    if s == "Instrucciones copiadas" {
+        return "Instructions copiées".clone()
+    }
+    if s == "No se pudo copiar" {
+        return "Impossible de copier".clone()
+    }
+    if s == "No se pudo enviar el comando" {
+        return "Impossible d'envoyer la commande".clone()
+    }
+    if s == "Buscando actualizaciones…" {
+        return "Recherche de mises à jour…".clone()
+    }
+    if s == "Mapeo de teclas" {
+        return "Mappage de touches".clone()
+    }
+    if s == "Modo de inclusión de Userscript @include:" {
+        return "Mode d'inclusion Userscript @include:".clone()
+    }
+    if s == "Tratar como @match" {
+        return "Traiter comme @match".clone()
+    }
+    if s == "Inseguro" {
+        return "Non sécurisé".clone()
+    }
+    if s == "Desactivado ignora @include; Tratar como @match lo interpreta como patrones de Chrome; Inseguro y Predeterminado mantienen el comportamiento clásico (comodines y regex)." {
+        return "Désactivé ignore @include; Traiter comme @match l'interprète comme des motifs Chrome; Non sécurisé et Par défaut conservent le comportement classique (glob et regex).".clone()
+    }
+    if s == "Actualizado a v{0}." {
+        return "Mis à jour vers v{0}.".clone()
+    }
+    if s == "Actualizado a v{0}" {
+        return "Mis à jour vers v{0}".clone()
+    }
+    if s == "No se pudo actualizar: {0}" {
+        return "Impossible de mettre à jour: {0}".clone()
+    }
+    if s == "Activados {0} script(s)" {
+        return "{0} script(s) activé(s)".clone()
+    }
+    if s == "Desactivados {0} script(s)" {
+        return "{0} script(s) désactivé(s)".clone()
+    }
+    if s == " ({0} con error)" {
+        return " ({0} avec erreur)".clone()
+    }
+    if s == "Exportados {0} scripts (JSON)" {
+        return "{0} scripts exportés (JSON)".clone()
+    }
+    if s == "Eliminados {0} scripts" {
+        return "{0} scripts supprimés".clone()
+    }
+    if s == "No se pudo cambiar: {0}" {
+        return "Impossible de modifier: {0}".clone()
+    }
+    if s == "Error al registrar: {0}" {
+        return "Erreur d'enregistrement: {0}".clone()
+    }
+    if s == "Activado «{0}»" {
+        return "Activé «{0}»".clone()
+    }
+    if s == "Desactivado «{0}»" {
+        return "Désactivé «{0}»".clone()
+    }
+    if s == "Exportado como {0}" {
+        return "Exporté sous {0}".clone()
+    }
+    if s == "No se pudo eliminar: {0}" {
+        return "Impossible de supprimer: {0}".clone()
+    }
+    if s == "Valor JSON no válido para «{0}»" {
+        return "Valeur JSON non valide pour «{0}»".clone()
+    }
+    if s == "No se pudo abrir el script: {0}" {
+        return "Impossible d'ouvrir le script: {0}".clone()
+    }
+    if s == "Error de sintaxis JavaScript{0}. Corrige el código antes de guardar." {
+        return "Erreur de syntaxe JavaScript{0}. Corrigez le code avant d'enregistrer.".clone()
+    }
+    if s == "Guardado «{0}» v{1}" {
+        return "Enregistré «{0}» v{1}".clone()
+    }
+    if s == "«{0}» no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar." {
+        return "«{0}» n'a pas d'en-tête ==UserScript==; ouverture d'un modèle avec un @match d'exemple. Ajustez les @match et cliquez sur Enregistrer.".clone()
+    }
+    if s == "Importados {0} script(s)" {
+        return "{0} script(s) importé(s)".clone()
+    }
+    if s == "Instalado {0} script(s)." {
+        return "{0} script(s) installé(s).".clone()
+    }
+    if s == "Instalados {0} script(s)." {
+        return "{0} script(s) installé(s).".clone()
+    }
+    if s == "No se pudo descargar: {0}" {
+        return "Impossible de télécharger: {0}".clone()
+    }
+    if s == "Instalado «{0}»" {
+        return "Installé «{0}»".clone()
+    }
+    if s == "No se pudieron guardar: {0}" {
+        return "Impossible d'enregistrer: {0}".clone()
+    }
+    if s == "✖ Error al registrar: {0}" {
+        return "✖ Erreur d'enregistrement: {0}".clone()
+    }
+    if s == "Revisados {0} scripts: {1} actualización(es) disponible(s)" {
+        return "Vérifié {0} scripts: {1} mise(s) à jour disponible(s)".clone()
+    }
+    if s == " · {0} con error" {
+        return " · {0} en erreur".clone()
+    }
+    if s == "No se pudieron buscar actualizaciones: {0}" {
+        return "Impossible de rechercher les mises à jour: {0}".clone()
+    }
+    if s == "No se pudo exportar: {0}" {
+        return "Impossible d'exporter: {0}".clone()
+    }
+    if s == "Respaldo exportado ({0} scripts)" {
+        return "Sauvegarde exportée ({0} scripts)".clone()
+    }
+    if s == "Respaldo importado: {0} script(s)" {
+        return "Sauvegarde importée: {0} script(s)".clone()
+    }
+    if s == "No se pudo importar: {0}" {
+        return "Impossible d'importer: {0}".clone()
+    }
+    if s == "El archivo no es un JSON válido: {0}" {
+        return "Le fichier n'est pas un JSON valide: {0}".clone()
+    }
+    if s == "MCP conectado en el puerto {0}" {
+        return "MCP connecté sur le port {0}".clone()
+    }
+    if s == "Conectando con el servidor MCP…" {
+        return "Connexion au serveur MCP…".clone()
+    }
+    if s == "Subido a WebDAV: {0} scripts" {
+        return "Envoyé vers WebDAV: {0} scripts".clone()
+    }
+    if s == "WebDAV: {0} nuevos, {1} actualizados, {2} sin cambios" {
+        return "WebDAV: {0} nouveaux, {1} mis à jour, {2} inchangés".clone()
+    }
+    if s == "ZIP exportado ({0} scripts)" {
+        return "ZIP exporté ({0} scripts)".clone()
+    }
+    if s == "Ejecutado «{0}» en esta página" {
+        return "Exécuté «{0}» sur cette page".clone()
+    }
+    if s == "No se pudo ejecutar: {0}" {
+        return "Impossible d'exécuter: {0}".clone()
+    }
+    if s == "Comando «{0}» enviado" {
+        return "Commande «{0}» envoyée".clone()
+    }
+    if s == "El comando ya no está disponible" {
+        return "La commande n'est plus disponible".clone()
+    }
+    if s == "Hay {0} actualización(es) disponibles en el Studio" {
+        return "Il y a {0} mise(s) à jour disponible(s) dans le Studio".clone()
+    }
+    if s == "No hay actualizaciones nuevas" {
+        return "Aucune nouvelle mise à jour".clone()
+    }
+    if s == "Activado {0} script" {
+        return "Activé {0} script".clone()
+    }
+    if s == "Activados {0} scripts" {
+        return "Activés {0} scripts".clone()
+    }
+    if s == "Desactivado {0} script" {
+        return "Désactivé {0} script".clone()
+    }
+    if s == "Desactivados {0} scripts" {
+        return "Désactivés {0} scripts".clone()
+    }
+    if s == "Importado {0} script" {
+        return "Importé {0} script".clone()
+    }
+    if s == "Importados {0} scripts" {
+        return "Importés {0} scripts".clone()
+    }
+    if s == "Instalado {0} script." {
+        return "Installé {0} script.".clone()
+    }
+    if s == "Instalados {0} scripts." {
+        return "Installés {0} scripts.".clone()
+    }
+    if s == "Verificación en Lista Negra" {
+        return "Vérification de la liste noire".clone()
+    }
+    if s == "Fuente de lista negra de userscript:" {
+        return "Source de liste noire d'userscripts:".clone()
+    }
+    if s == "Solo manual" {
+        return "Manuel uniquement".clone()
+    }
+    if s == "Remoto + manual (no disponible)" {
+        return "Distant + manuel (non disponible)".clone()
+    }
+    if s == "Userscript manual y lista negra @require:" {
+        return "Userscripts manuels et liste noire @require:".clone()
+    }
+    if s == "Las líneas que empiezan por «/» son expresiones regulares (/patrón/flags); el resto se busca como texto literal en la URL del script (origen, @updateURL, @downloadURL) y en las URLs de @require y @resource. Si coinciden, la instalación, actualización o descarga se bloquea." {
+        return "Les lignes commençant par «/» sont des expressions régulières (/motif/flags) ; le reste est recherché comme texte littéral dans l'URL du script (source, @updateURL, @downloadURL) et dans les URL de @require et @resource. En cas de correspondance, l'installation, la mise à jour ou le téléchargement est bloqué.".clone()
+    }
+    if s == "Lista negra guardada" {
+        return "Liste noire enregistrée".clone()
+    }
+    if s == "No se pudo guardar la Lista negra" {
+        return "Impossible d'enregistrer la liste noire".clone()
+    }
+    if s == "Permitir que los scripts accedan a archivos locales:" {
+        return "Autoriser les scripts à accéder aux fichiers locaux:".clone()
+    }
+    if s == "Todos los archivos locales" {
+        return "Tous les fichiers locaux".clone()
+    }
+    if s == "Externos (@require y @resource)" {
+        return "Externes (@require et @resource)".clone()
+    }
+    if s == "Externos permite ejecutar los scripts en páginas file:// y cargar sus @require y @resource locales, pero bloquea las peticiones GM a otros archivos. Para que Chrome/Brave lean páginas y archivos file://, activa «Permitir acceso a las URL de archivo» en la página de detalles de la extensión (chrome://extensions)." {
+        return "Externes permet d'exécuter les scripts sur les pages file:// et de charger leurs fichiers locaux @require et @resource, mais bloque les requêtes GM vers d'autres fichiers. Pour que Chrome/Brave lise les pages et fichiers file://, activez «Autoriser l'accès aux URL de fichiers» sur la page de détails de l'extension (chrome://extensions).".clone()
+    }
+    if s == "Modo de configuración:" {
+        return "Mode de configuration:".clone()
+    }
+    if s == "Novato" {
+        return "Débutant".clone()
+    }
+    if s == "Principiante" {
+        return "Intermédiaire".clone()
+    }
+    if s == "Avanzado" {
+        return "Avancé".clone()
+    }
+    if s == "Idioma:" {
+        return "Langue:".clone()
+    }
+    if s == "Español" {
+        return "Español".clone()
+    }
+    if s == "English" {
+        return "English".clone()
+    }
+    if s == "Automático (navegador)" {
+        return "Automatique (navigateur)".clone()
+    }
+    if s == "Recargar pestañas automáticamente al activar o desactivar un script" {
+        return "Recharger automatiquement les onglets lors de l'activation ou de la désactivation d'un script".clone()
+    }
+    if s == "Detectar URLs de userscript (.user.js/.ts/.css/.scss) y abrir la página de instalación" {
+        return "Détecter les URL de userscript (.user.js/.ts/.css/.scss) et ouvrir la page d'installation".clone()
+    }
+    if s == "Al eliminar un script:" {
+        return "Lors de la suppression d'un script:".clone()
+    }
+    if s == "Papelera (se puede restaurar)" {
+        return "Corbeille (peut être restauré)".clone()
+    }
+    if s == "Eliminar permanentemente" {
+        return "Supprimer définitivement".clone()
+    }
+    if s == "Apariencia" {
+        return "Apparence".clone()
+    }
+    if s == "Diseño:" {
+        return "Thème:".clone()
+    }
+    if s == "Automático (sistema)" {
+        return "Automatique (système)".clone()
+    }
+    if s == "Claro (clásico)" {
+        return "Clair (classique)".clone()
+    }
+    if s == "Oscuro" {
+        return "Sombre".clone()
+    }
+    if s == "Tamaño de fuente del editor:" {
+        return "Taille de police de l'éditeur:".clone()
+    }
+    if s == "Tabulación:" {
+        return "Indentation:".clone()
+    }
+    if s == "2 espacios" {
+        return "2 espaces".clone()
+    }
+    if s == "4 espacios" {
+        return "4 espaces".clone()
+    }
+    if s == "Ajustar líneas largas (word wrap)" {
+        return "Ajuster les lignes longues (retour à la ligne)".clone()
+    }
+    if s == "Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)" {
+        return "Autocomplétion des directives @ et des API GM (Ctrl+Space)".clone()
+    }
+    if s == "Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada):" {
+        return "Modèle pour «+ Nouveau script» (facultatif ; si vide, le modèle JavaScript intégré est utilisé):".clone()
+    }
+    if s == "Guardar plantilla" {
+        return "Enregistrer le modèle".clone()
+    }
+    if s == "Etiquetas" {
+        return "Étiquettes".clone()
+    }
+    if s == "Etiquetas del sistema:" {
+        return "Étiquettes système:".clone()
+    }
+    if s == "Nueva etiqueta:" {
+        return "Nouvelle étiquette:".clone()
+    }
+    if s == "Añadir" {
+        return "Ajouter".clone()
+    }
+    if s == "Actualización de Userscript" {
+        return "Mise à jour du script".clone()
+    }
+    if s == "Intervalo de verificación:" {
+        return "Intervalle de vérification:".clone()
+    }
+    if s == "Cada hora" {
+        return "Toutes les heures".clone()
+    }
+    if s == "Cada 6 horas" {
+        return "Toutes les 6 heures".clone()
+    }
+    if s == "Cada 12 horas" {
+        return "Toutes les 12 heures".clone()
+    }
+    if s == "Cada Día" {
+        return "Chaque jour".clone()
+    }
+    if s == "Cada semana" {
+        return "Chaque semaine".clone()
+    }
+    if s == "Instalación automática" {
+        return "Installation automatique".clone()
+    }
+    if s == "Intervalo de comprobación (horas):" {
+        return "Intervalle de vérification (heures):".clone()
+    }
+    if s == "Seguridad" {
+        return "Sécurité".clone()
+    }
+    if s == "Lista negra de dominios (uno por línea o separados por comas; ningún userscript se ejecuta en ellos):" {
+        return "Liste noire de domaines (un par ligne ou séparés par des virgules ; aucun userscript ne s'exécute sur ces domaines):".clone()
+    }
+    if s == "Integración MCP" {
+        return "Intégration MCP".clone()
+    }
+    if s == "Código de conexión:" {
+        return "Code de connexion:".clone()
+    }
+    if s == "Conectar" {
+        return "Connecter".clone()
+    }
+    if s == "Desconectar" {
+        return "Déconnecter".clone()
+    }
+    if s == "Desconectado" {
+        return "Déconnecté".clone()
+    }
+    if s == "Sincronización WebDAV" {
+        return "Synchronisation WebDAV".clone()
+    }
+    if s == "URL del archivo WebDAV:" {
+        return "URL du fichier WebDAV:".clone()
+    }
+    if s == "Usuario:" {
+        return "Nom d'utilisateur:".clone()
+    }
+    if s == "Contraseña / token:" {
+        return "Mot de passe / jeton:".clone()
+    }
+    if s == "Subir ahora" {
+        return "Envoyer maintenant".clone()
+    }
+    if s == "Descargar y fusionar" {
+        return "Télécharger et fusionner".clone()
+    }
+    if s == "Incluir almacenamiento de scripts" {
+        return "Inclure le stockage des scripts".clone()
+    }
+    if s == "Incluir configuración de Tampermonkey" {
+        return "Inclure les paramètres de Tampermonkey".clone()
+    }
+    if s == "Incluir recursos de scripts externos" {
+        return "Inclure les ressources de scripts externes".clone()
+    }
+    if s == "Nube" {
+        return "Nuage".clone()
+    }
+    if s == "Tipo:" {
+        return "Type:".clone()
+    }
+    if s == "WebDAV (Nextcloud, OwnCloud…)" {
+        return "WebDAV (Nextcloud, OwnCloud…)".clone()
+    }
+    if s == "Google Drive (no disponible)" {
+        return "Google Drive (non disponible)".clone()
+    }
+    if s == "Dropbox (no disponible)" {
+        return "Dropbox (non disponible)".clone()
+    }
+    if s == "OneDrive (no disponible)" {
+        return "OneDrive (non disponible)".clone()
+    }
+    if s == "Mostrar copias de seguridad" {
+        return "Afficher les copies de sauvegarde".clone()
+    }
+    if s == "Revocar token de acceso" {
+        return "Révoquer le jeton d'accès".clone()
+    }
+    if s == "Importar desde archivo" {
+        return "Importer depuis un fichier".clone()
+    }
+    if s == "Copia de seguridad (.json):" {
+        return "Fichier de sauvegarde (.json):".clone()
+    }
+    if s == "Userscripts (.js, .ts, .css, .scss):" {
+        return "Userscripts (.js, .ts, .css, .scss):".clone()
+    }
+    if s == "Zip" {
+        return "Zip".clone()
+    }
+    if s == "Importar desde URL" {
+        return "Importer depuis une URL".clone()
+    }
+    if s == "Instalar" {
+        return "Installer".clone()
+    }
+    if s == "Cancelar" {
+        return "Annuler".clone()
+    }
+    if s == "Userscripts" {
+        return "Userscripts".clone()
+    }
+    if s == "Nuevo userscript" {
+        return "Nouveau userscript".clone()
+    }
+    if s == "Buscar actualizaciones ahora" {
+        return "Rechercher les mises à jour maintenant".clone()
+    }
+    if s == "Abrir página de extensiones" {
+        return "Ouvrir la page des extensions".clone()
+    }
+    if s == "Papelera" {
+        return "Corbeille".clone()
+    }
+    if s == "Los scripts eliminados se guardan aquí si el modo de papelera está activo." {
+        return "Les scripts supprimés sont conservés ici si le mode Corbeille est activé.".clone()
+    }
+    if s == "No hay ningún script instalado" {
+        return "Aucun script n'est installé".clone()
+    }
+    if s == "Obtener algunos scripts…" {
+        return "Obtenir quelques scripts…".clone()
+    }
+    if s == "Ningún script coincide con el filtro de búsqueda." {
+        return "Aucun script ne correspond au filtre de recherche.".clone()
+    }
+    if s == "Buscar actualizaciones de usuarioscripts" {
+        return "Rechercher les mises à jour de userscripts".clone()
+    }
+    if s == "Crear un nuevo script…" {
+        return "Créer un nouveau script…".clone()
+    }
+    if s == "Panel de control" {
+        return "Tableau de bord".clone()
+    }
+    if s == "Búsqueda de Userscript" {
+        return "Recherche de userscripts".clone()
+    }
+    if s == "Integración de Búsqueda de Userscript:" {
+        return "Intégration de la recherche de userscripts:".clone()
+    }
+    if s == "Al hacer clic" {
+        return "Au clic".clone()
+    }
+    if s == "En el menú de acción" {
+        return "Dans le menu d'actions".clone()
+    }
+    if s == "Añadir al texto de la insignia del icono" {
+        return "Ajouter au texte du badge de l'icône".clone()
+    }
+    if s == "Buscar nuevos scripts…" {
+        return "Rechercher de nouveaux scripts…".clone()
+    }
+    if s == "Atajos de teclado" {
+        return "Raccourcis clavier".clone()
+    }
+    if s == "Ayuda y funcionamiento" {
+        return "Aide et fonctionnement".clone()
+    }
+    if s == "Servicio de Favicon:" {
+        return "Service de favicon:".clone()
+    }
+    if s == "Nativo" {
+        return "Natif".clone()
+    }
+    if s == "Externos" {
+        return "Externes".clone()
+    }
+    if s == "Intervalo de Actualización:" {
+        return "Intervalle de mise à jour:".clone()
+    }
+    if s == "Siempre" {
+        return "Toujours".clone()
+    }
+    if s == "Nunca" {
+        return "Jamais".clone()
+    }
+    if s == "Cada Semana" {
+        return "Chaque semaine".clone()
+    }
+    if s == "Cada Mes" {
+        return "Chaque mois".clone()
+    }
+    if s == "Actualizar scripts deshabilitados" {
+        return "Mettre à jour les scripts désactivés".clone()
+    }
+    if s == "Menú de Acciones" {
+        return "Menu d'actions".clone()
+    }
+    if s == "Ocultar scripts deshabilitados" {
+        return "Masquer les scripts désactivés".clone()
+    }
+    if s == "Columnas:" {
+        return "Colonnes:".clone()
+    }
+    if s == "Orden de userscript:" {
+        return "Ordre des userscripts:".clone()
+    }
+    if s == "Información de la insignia del icono:" {
+        return "Informations sur le badge de l'icône:".clone()
+    }
+    if s == "Color de la insignia del icono:" {
+        return "Couleur du badge de l'icône:".clone()
+    }
+    if s == "Sin texto" {
+        return "Sans texte".clone()
+    }
+    if s == "Instancias de ejecución de todos los tiempos" {
+        return "Instances d'exécution de tous les temps".clone()
+    }
+    if s == "Instancias de scripts en ejecución" {
+        return "Instances de scripts en cours d'exécution".clone()
+    }
+    if s == "Scripts únicos en ejecución" {
+        return "Scripts uniques en cours d'exécution".clone()
+    }
+    if s == "Posición" {
+        return "Position".clone()
+    }
+    if s == "Filtrar scripts" {
+        return "Filtrer les scripts".clone()
+    }
+    if s == "Nuevo script" {
+        return "Nouveau script".clone()
+    }
+    if s == "Volver al editor" {
+        return "Retour à l'éditeur".clone()
+    }
+    if s == "Deshabilitado (scripts en pausa)" {
+        return "Désactivé (scripts en pause)".clone()
+    }
+    if s == "«{0}» quiere acceder a {1}" {
+        return "«{0}» souhaite accéder à {1}".clone()
+    }
+    if s == "Acceso prohibido" {
+        return "Accès interdit".clone()
+    }
+    if s == "Permiso guardado · reintenta la petición" {
+        return "Autorisation enregistrée · relancez la requête".clone()
+    }
+    if s == "Permitir una vez" {
+        return "Autoriser une fois".clone()
+    }
+    if s == "Permitir siempre" {
+        return "Toujours autoriser".clone()
+    }
+    if s == "Prohibir" {
+        return "Interdire".clone()
+    }
+    if s == "Userscripts nativos · Blood {0}" {
+        return "Userscripts natifs · Blood {0}".clone()
+    }
+    if s == "No se pudo hablar con el service worker: {0}" {
+        return "Impossible de communiquer avec le service worker: {0}".clone()
+    }
+    if s == "sin respuesta" {
+        return "sans réponse".clone()
+    }
+    if s == "Página no soportada (solo http/https)" {
+        return "Page non prise en charge (http/https uniquement)".clone()
+    }
+    if s == "Página actual:" {
+        return "Page actuelle:".clone()
+    }
+    if s == "{0}/{1} activos · {2} en esta página" {
+        return "{0}/{1} actifs · {2} sur cette page".clone()
+    }
+    if s == "No hay scripts instalados" {
+        return "Aucun script installé".clone()
+    }
+    if s == "Instala tus propios userscripts (.user.js, .ts, .scss…) desde el gestor: pegar código, importar archivos o desde una URL." {
+        return "Installez vos propres userscripts (.user.js, .ts, .scss…) depuis le gestionnaire: coller du code, importer des fichiers ou depuis une URL.".clone()
+    }
+    if s == "Abrir gestor" {
+        return "Ouvrir le gestionnaire".clone()
+    }
+    if s == "Mostrar scripts deshabilitados" {
+        return "Afficher les scripts désactivés".clone()
+    }
+    if s == "● En esta página" {
+        return "● Sur cette page".clone()
+    }
+    if s == "{0} APIs GM" {
+        return "{0} API GM".clone()
+    }
+    if s == "{0} patrón" {
+        return "{0} motif".clone()
+    }
+    if s == "{0} patrones" {
+        return "{0} motifs".clone()
+    }
+    if s == "Ejecutar en esta página" {
+        return "Exécuter sur cette page".clone()
+    }
+    if s == "Ejecutar «{0}» ahora en esta pestaña" {
+        return "Exécuter «{0}» maintenant dans cet onglet".clone()
+    }
+    if s == "Activa el script para poder ejecutarlo" {
+        return "Activez le script pour pouvoir l'exécuter".clone()
+    }
+    if s == "La URL actual no coincide con los patrones del script" {
+        return "L'URL actuelle ne correspond pas aux motifs du script".clone()
+    }
+    if s == "Activar {0}" {
+        return "Activer {0}".clone()
+    }
+    if s == "No se pudo recargar" {
+        return "Impossible de recharger".clone()
+    }
+    if s == "Pega la URL en la barra si no se abrió" {
+        return "Collez l'URL dans la barre d'adresse si elle ne s'est pas ouverte".clone()
+    }
+    if s == "Tampermonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
+        return "Tampermonkey: ouvrez {0} → Détails → activez \"Allow User Scripts\" et rechargez l'extension.".clone()
+    }
+    if s == "Falta activar el permiso de user scripts." {
+        return "L'autorisation des user scripts n'est pas activée.".clone()
+    }
+    if s == "En brave://extensions → Detalles de Tampermonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
+        return "Dans brave://extensions → Détails de Tampermonkey, activez «Allow User Scripts» et rechargez l'extension.".clone()
+    }
+    if s == "Abrir extensiones" {
+        return "Ouvrir les extensions".clone()
+    }
+    if s == "Copiar instrucciones" {
+        return "Copier les instructions".clone()
+    }
+    if s == "Comprobando pestaña…" {
+        return "Vérification de l'onglet…".clone()
+    }
+    if s == "Userscripts nativos · MV3" {
+        return "Userscripts natifs · MV3".clone()
+    }
+    if s == "Abrir el gestor de scripts" {
+        return "Ouvrir le gestionnaire de scripts".clone()
+    }
+    if s == "Recargar la pestaña actual" {
+        return "Recharger l'onglet actuel".clone()
+    }
+    if s == "Activar o pausar todos los usuarioscripts" {
+        return "Activer ou mettre en pause tous les userscripts".clone()
+    }
+    if s == "Buscar nuevos scripts en Greasy Fork" {
+        return "Rechercher de nouveaux scripts sur Greasy Fork".clone()
+    }
+    if s == "Acciones de Bloodmonkey" {
+        return "Actions de Bloodmonkey".clone()
+    }
+    if s == "Buscar actualizaciones de los usuarioscripts instalados" {
+        return "Rechercher des mises à jour pour les userscripts installés".clone()
+    }
+    if s == "Crear un nuevo usuarioscript" {
+        return "Créer un nouvel userscript".clone()
+    }
+    if s == "Abrir Utilidades del panel" {
+        return "Ouvrir les Utilitaires du tableau de bord".clone()
+    }
+    if s == "Abrir el panel de control (Studio)" {
+        return "Ouvrir le tableau de bord (Studio)".clone()
+    }
+    if s == "Instalar userscript · Tampermonkey" {
+        return "Installer userscript · Tampermonkey".clone()
+    }
+    if s == "Descargando el userscript…" {
+        return "Téléchargement du userscript…".clone()
+    }
+    if s == "NOMBRE" {
+        return "NOM".clone()
+    }
+    if s == "AUTOR" {
+        return "AUTEUR".clone()
+    }
+    if s == "DESCRIPCIÓN" {
+        return "DESCRIPTION".clone()
+    }
+    if s == "FUENTE" {
+        return "SOURCE".clone()
+    }
+    if s == "INCLUIR" {
+        return "INCLURE".clone()
+    }
+    if s == "Código fuente" {
+        return "Code source".clone()
+    }
+    if s == "¡Los scripts maliciosos pueden violar tu privacidad y actuar en tu nombre! Solo debes instalar scripts de fuentes en las que confíes." {
+        return "Les scripts malveillants peuvent porter atteinte à votre vie privée et agir en votre nom ! N'installez que des scripts provenant de sources fiables.".clone()
+    }
+    if s == "Puedes instalarlo manualmente desde el Studio (abrir gestor → Instalar desde URL…)." {
+        return "Vous pouvez l'installer manuellement depuis le Studio (ouvrir le gestionnaire → Installer depuis URL…).".clone()
+    }
+    if s == "Abrir Studio" {
+        return "Ouvrir Studio".clone()
+    }
+    if s == "Aviso: {0}" {
+        return "Avertissement: {0}".clone()
+    }
+    if s == "Publicidad" {
+        return "Publicité".clone()
+    }
+    if s == "Seguimiento" {
+        return "Traçage".clone()
+    }
+    if s == "Minería" {
+        return "Minage".clone()
+    }
+    if s == "Contiene {0}" {
+        return "Contient {0}".clone()
+    }
+    if s == "Contiene {0}: {1}" {
+        return "Contient {0}: {1}".clone()
+    }
+    if s == "Sin descripción." {
+        return "Aucune description.".clone()
+    }
+    if s == "por {0}" {
+        return "par {0}".clone()
+    }
+    if s == "mundo: {0}" {
+        return "monde: {0}".clone()
+    }
+    if s == "+{0} más" {
+        return "+{0} de plus".clone()
+    }
+    if s == "⚠ El script declara @connect * (puede acceder a cualquier dominio)." {
+        return "⚠ Le script déclare @connect * (il peut accéder à n'importe quel domaine).".clone()
+    }
+    if s == "Este userscript se ejecutará en las páginas que coincidan con sus @match y podrá usar las APIs que declara. Instálalo solo si confías en su origen." {
+        return "Ce userscript s'exécutera sur les pages correspondant à ses @match et pourra utiliser les API qu'il déclare. Installez-le uniquement si vous faites confiance à son origine.".clone()
+    }
+    if s == "{0} caracteres" {
+        return "{0} caractères".clone()
+    }
+    if s == "El script no tiene metadatos o @match válidos" {
+        return "Le script n'a pas de métadonnées ni de @match valides".clone()
+    }
+    if s == "Instalando…" {
+        return "Installation…".clone()
+    }
+    if s == "No se pudo instalar: {0}" {
+        return "Impossible d'installer: {0}".clone()
+    }
+    if s == "Instalado «{0}» v{1}." {
+        return "Installé «{0}» v{1}.".clone()
+    }
+    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey." {
+        return "«Allow User Scripts» n'est pas activé dans brave://extensions → Détails de Tampermonkey.".clone()
+    }
+    if s == "URL no válida." {
+        return "URL non valide.".clone()
+    }
+    if s == "No se pudo descargar el script: {0}" {
+        return "Impossible de télécharger le script: {0}".clone()
+    }
+    if s == "error de red" {
+        return "erreur réseau".clone()
+    }
+    if s == "El núcleo Blood no está disponible." {
+        return "Le noyau Blood n'est pas disponible.".clone()
+    }
+    if s == "El archivo descargado no parece un userscript (no tiene cabecera // ==UserScript==)." {
+        return "Le fichier téléchargé ne semble pas être un userscript (aucun en-tête // ==UserScript==).".clone()
+    }
+    if s == "Error inesperado: {0}" {
+        return "Erreur inattendue: {0}".clone()
+    }
+    if s == "Actualización disponible: {0} v{1}" {
+        return "Mise à jour disponible: {0} v{1}".clone()
+    }
+    if s == "Hay {0} actualizaciones de userscripts disponibles" {
+        return "{0} mises à jour de userscripts disponibles".clone()
+    }
+    if s == "Actualizado: {0} v{1}" {
+        return "Mis à jour: {0} v{1}".clone()
+    }
+    if s == "Se actualizaron {0} userscripts" {
+        return "{0} userscripts ont été mis à jour".clone()
+    }
+    if s == "Instalar userscript con Tampermonkey" {
+        return "Installer le userscript avec Tampermonkey".clone()
+    }
+    if s == "Por favor, habilita la configuración de extensión «Permitir scripts de usuario»." {
+        return "Veuillez activer le paramètre d'extension «Allow User Scripts».".clone()
+    }
+    if s == "Abre la página de extensiones → Detalles de Tampermonkey → activa el interruptor" {
+        return "Ouvrez la page des extensions → Détails de Tampermonkey → activez l'interrupteur".clone()
+    }
+    if s == "Permitir secuencias de comandos del usuario" {
+        return "Autoriser les scripts utilisateur".clone()
+    }
+    if s == "Después pulsa «Recargar» o el botón Recargar de la tarjeta." {
+        return "Puis cliquez sur «Recharger» ou sur le bouton Recharger de la carte.".clone()
+    }
+    if s == "Ya lo activé: comprobar" {
+        return "Je l'ai activé: vérifier".clone()
+    }
+    if s == "Userscripts en pausa." {
+        return "Userscripts en pause.".clone()
+    }
+    if s == "El interruptor «Habilitado» del popup está desactivado: ningún usuarioscript se ejecuta en las páginas." {
+        return "L'interrupteur «Activé» du popup est désactivé: aucun userscript ne s'exécute sur les pages.".clone()
+    }
+    if s == "Reanudar scripts" {
+        return "Reprendre les scripts".clone()
+    }
+    if s == "Recargar" {
+        return "Recharger".clone()
+    }
+    if s == "Volver a la lista" {
+        return "Retour à la liste".clone()
+    }
+    if s == "-- Por favor, elige una opción --" {
+        return "-- Veuillez choisir une option --".clone()
+    }
+    if s == "para que un asistente de IA pueda listar, leer, crear, parchear, validar y borrar tus userscripts. Pide el código con la herramienta" {
+        return "pour qu'un assistant IA puisse lister, lire, créer, patcher, valider et supprimer vos userscripts. Obtenez le code avec l'outil".clone()
+    }
+    if s == "y pégalo aquí." {
+        return "et collez-le ici.".clone()
+    }
+    if s == "Sube o descarga tu respaldo (scripts, ajustes y permisos) a un archivo JSON en un servidor WebDAV: Nextcloud, OwnCloud," {
+        return "Téléversez ou téléchargez votre sauvegarde (scripts, paramètres et autorisations) dans un fichier JSON sur un serveur WebDAV: Nextcloud, OwnCloud,".clone()
+    }
+    if s == ", etc. Las credenciales nunca se exportan." {
+        return ", etc. Les identifiants ne sont jamais exportés.".clone()
+    }
+    if s == "Instalar desde URL…" {
+        return "Installer depuis une URL…".clone()
+    }
+    if s == "Gestor dinámico de userscripts para Brave / Chromium (Manifest V3). Núcleo Blood" {
+        return "Gestionnaire dynamique d'userscripts pour Brave / Chromium (Manifest V3). Noyau Blood".clone()
+    }
+    if s == "Instala, edita y ejecuta tus propios userscripts sin scripts empaquetados ni catálogo fijo. Los scripts viven en chrome.storage.local y se registran con la API chrome.userScripts (mundo aislado USER_SCRIPT con worldId propio, o MAIN con puente). La lógica (metadatos, plan, matching, @connect, versiones, presentación de la lista y transpiladores TypeScript/SCSS) corre en el núcleo Blood compilado a WebAssembly." {
+        return "Installez, modifiez et exécutez vos propres userscripts sans scripts intégrés ni catalogue fixe. Les scripts résident dans chrome.storage.local et sont enregistrés avec l'API chrome.userScripts (monde isolé USER_SCRIPT avec son propre worldId, ou MAIN avec un pont). La logique (métadonnées, plan, matching, @connect, versions, présentation de la liste et transpileurs TypeScript/SCSS) s'exécute dans le noyau Blood compilé en WebAssembly.".clone()
+    }
+    if s == "Extensión" {
+        return "Extension".clone()
+    }
+    if s == "Núcleo Blood" {
+        return "Noyau Blood".clone()
+    }
+    if s == "Scripts instalados" {
+        return "Scripts installés".clone()
+    }
+    if s == "Permisos" {
+        return "Autorisations".clone()
+    }
+    if s == ": CodeMirror con resaltado, búsqueda (Ctrl+F), autocompletado de @ y APIs GM (Ctrl+Espacio), chequeo de sintaxis con Acorn y plantillas JS/TS/SCSS." {
+        return ": CodeMirror avec coloration syntaxique, recherche (Ctrl+F), autocomplétion des directives @ et des API GM (Ctrl+Space), vérification de syntaxe avec Acorn et modèles JS/TS/SCSS.".clone()
+    }
+    if s == ": todos los GM_* clásicos y el namespace GM.* con promesas; almacenamiento, estilos, elementos, recursos, menú, notificaciones, pestañas, cookies, audio y XHR completo." {
+        return ": toutes les API GM_* classiques et le namespace GM.* à base de promesses; stockage, styles, éléments, ressources, menu, notifications, onglets, cookies, audio et XHR complet.".clone()
+    }
+    if s == ": @connect aplicado con avisos y permisos revocables; SRI en @require/@resource; avisos @antifeature en la instalación." {
+        return ": @connect appliqué avec avertissements et autorisations révocables; SRI sur @require/@resource; avertissements @antifeature à l'installation.".clone()
+    }
+    if s == ": actualizaciones automáticas, página de instalación con confirmación, papelera, respaldo JSON y exportación/importación." {
+        return ": mises à jour automatiques, page de confirmation d'installation, corbeille, sauvegarde JSON et export/import.".clone()
+    }
+    if s == "Incluye servidor MCP propio, sincronización WebDAV, despliegue gestionado con chrome.storage.managed, @include/@exclude con regex, @run-at document-body y context-menu, editor de almacenamiento GM y mensajería entre userscripts. Pendiente del roadmap: editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox. Detalle en docs/TAMPERMONKEY_PARITY.md." {
+        return ": inclut son propre serveur MCP, la synchronisation WebDAV, le déploiement géré avec chrome.storage.managed, @include/@exclude avec regex, @run-at document-body et context-menu, un éditeur de stockage GM et la messagerie entre userscripts. En attente dans la feuille de route: éditeur externe VS Code, synchronisation OAuth (Drive/Dropbox/OneDrive) et portage Firefox. Détails dans docs/TAMPERMONKEY_PARITY.md.".clone()
+    }
+    if s == "— Guardar el script en el editor" {
+        return "— Enregistrer le script dans l'éditeur".clone()
+    }
+    if s == "— Buscar en el editor (CodeMirror)" {
+        return "— Rechercher dans l'éditeur (CodeMirror)".clone()
+    }
+    if s == "— Autocompletado de directivas @ y APIs GM" {
+        return "— Autocomplétion des directives @ et des API GM".clone()
+    }
+    if s == "— Deshacer / rehacer en el editor" {
+        return "— Annuler / rétablir dans l'éditeur".clone()
+    }
+    if s == "— Abrir el script seleccionado en la lista" {
+        return "— Ouvrir le script sélectionné dans la liste".clone()
+    }
+    if s == ": pestaña Userscripts instalados → botón + de la barra de pestañas, o Utilidades → Importar desde URL / Importar desde archivo." {
+        return ": onglet Userscripts installés → bouton + de la barre d'onglets, ou Utilitaires → Importer depuis une URL / Importer depuis un fichier.".clone()
+    }
+    if s == ": los scripts habilitados se registran con chrome.userScripts y se ejecutan solos en las páginas que coinciden con sus @match/@include." {
+        return ": les scripts activés sont enregistrés avec chrome.userScripts et s'exécutent automatiquement sur les pages correspondant à leurs motifs @match/@include.".clone()
+    }
+    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Tampermonkey." {
+        return ": les scripts avec @run-at context-menu se lancent depuis le popup (Exécuter sur cette page) ou depuis le menu contextuel de Tampermonkey.".clone()
+    }
+    if s == ": si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en brave://extensions." {
+        return ": si «Allow User Scripts» est absent, le Studio et le popup affichent un avis avec les instructions pour l'activer sur brave://extensions.".clone()
+    }
+    if s == ": integración con asistentes de IA y sincronización de respaldos en Configuración." {
+        return ": intégration avec les assistants IA et synchronisation des sauvegardes dans Paramètres.".clone()
+    }
+    if s == "Tam - Tu bot de servicio" {
+        return "Tam - Votre bot de service".clone()
+    }
+    if s == "¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?" {
+        return "Vous voulez savoir comment autoriser Tampermonkey à accéder aux URI de fichiers locaux ?".clone()
+    }
+    if s == "¿Necesitas ayuda para sincronizar todos tus scripts instalados con otro navegador?" {
+        return "Besoin d'aide pour synchroniser tous vos scripts installés avec un autre navigateur ?".clone()
+    }
+    if s == "¿Te gustaría saber cómo exportar e importar tus scripts?" {
+        return "Vous souhaitez savoir comment exporter et importer vos scripts ?".clone()
+    }
+    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Tampermonkey?" {
+        return "Besoin d'aide pour trouver la sortie de la console de Tampermonkey ?".clone()
+    }
+    if s == "Desactivar" {
+        return "Désactiver".clone()
+    }
+    if s == "Tema claro / oscuro" {
+        return "Thème clair / sombre".clone()
+    }
+    if s == "Recarga la extensión" {
+        return "Recharger l'extension".clone()
+    }
+    if s == "Secciones" {
+        return "Sections".clone()
+    }
+    if s == "Cerrar el editor" {
+        return "Fermer l'éditeur".clone()
+    }
+    if s == "Ordenar" {
+        return "Trier".clone()
+    }
+    if s == "Filtrar" {
+        return "Filtrer".clone()
+    }
+    if s == "Filtrar por etiqueta" {
+        return "Filtrer par étiquette".clone()
+    }
+    if s == "Seleccionar todos" {
+        return "Tout sélectionner".clone()
+    }
+    if s == "Seleccionar todos los scripts" {
+        return "Sélectionner tous les scripts".clone()
+    }
+    if s == "Número de fila" {
+        return "Numéro de ligne".clone()
+    }
+    if s == "Acción para los scripts seleccionados" {
+        return "Action pour les scripts sélectionnés".clone()
+    }
+    if s == "Pestañas del script" {
+        return "Onglets du script".clone()
+    }
+    if s == "Menú del editor" {
+        return "Menu de l'éditeur".clone()
+    }
+    if s == "Guardar (Ctrl+S)" {
+        return "Enregistrer (Ctrl+S)".clone()
+    }
+    if s == "p. ej. descargas" {
+        return "p. ex. téléchargements".clone()
+    }
+    if s == "Script movido a la papelera" {
+        return "Script déplacé dans la corbeille".clone()
+    }
+    if s == "Script eliminado" {
+        return "Script supprimé".clone()
+    }
+    if s == "Clave GM eliminada" {
+        return "Clé GM supprimée".clone()
+    }
+    if s == "Clave GM guardada (recarga la página del sitio para que el script la lea)" {
+        return "Clé GM enregistrée (rechargez la page du site pour que le script la lise)".clone()
+    }
+    if s == "No se pudo guardar en el almacenamiento GM" {
+        return "Impossible d'enregistrer dans le stockage GM".clone()
+    }
+    if s == "Script gestionado por política: no se puede eliminar" {
+        return "Script géré par stratégie: impossible de le supprimer".clone()
+    }
+    if s == "Error desconocido" {
+        return "Erreur inconnue".clone()
+    }
+    if s == "El archivo descargado no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar." {
+        return "Le fichier téléchargé ne contient pas d'en-tête ==UserScript== ; un modèle avec un @match d'exemple a été ouvert. Ajustez les @match et cliquez sur Enregistrer.".clone()
+    }
+    if s == "No se pudo instalar." {
+        return "Impossible d'installer.".clone()
+    }
+    if s == "@run-at guardado · recarga la página para aplicarlo" {
+        return "@run-at enregistré · rechargez la page pour l'appliquer".clone()
+    }
+    if s == "Ajuste de actualizaciones guardado" {
+        return "Paramètre de mise à jour enregistré".clone()
+    }
+    if s == "Activado · recarga la página para aplicarlo" {
+        return "Activé · rechargez la page pour l'appliquer".clone()
+    }
+    if s == "Desactivado · recarga la página para aplicarlo" {
+        return "Désactivé · rechargez la page pour l'appliquer".clone()
+    }
+    if s == "Búsqueda de Userscript guardada" {
+        return "Recherche d'userscript enregistrée".clone()
+    }
+    if s == "No se pudo guardar la búsqueda de Userscript" {
+        return "Impossible d'enregistrer la recherche d'userscript".clone()
+    }
+    if s == "No se pudieron guardar las etiquetas" {
+        return "Impossible d'enregistrer les étiquettes".clone()
+    }
+    if s == "Plantilla guardada" {
+        return "Modèle enregistré".clone()
+    }
+    if s == "No se pudo guardar la plantilla" {
+        return "Impossible d'enregistrer le modèle".clone()
+    }
+    if s == "Scripts reanudados" {
+        return "Scripts repris".clone()
+    }
+    if s == "No se pudieron reanudar los scripts" {
+        return "Impossible de reprendre les scripts".clone()
+    }
+    if s == "Intervalo de Actualización guardado" {
+        return "Intervalle de mise à jour enregistré".clone()
+    }
+    if s == "No se pudo guardar el intervalo" {
+        return "Impossible d'enregistrer l'intervalle".clone()
+    }
+    if s == "Menú de Acciones guardado" {
+        return "Menu des actions enregistré".clone()
+    }
+    if s == "No se pudo guardar el Menú de Acciones" {
+        return "Impossible d'enregistrer le menu des actions".clone()
+    }
+    if s == "Token de acceso revocado (credenciales WebDAV borradas)" {
+        return "Jeton d'accès révoqué (identifiants WebDAV supprimés)".clone()
+    }
+    if s == "No se pudo revocar el token" {
+        return "Impossible de révoquer le jeton".clone()
+    }
+    if s == "Blood no disponible" {
+        return "Blood non disponible".clone()
+    }
+    if s == "Tu gestor de userscripts" {
+        return "Votre gestionnaire de userscripts".clone()
+    }
+    if s == "Actualizaciones disponibles ({0})" {
+        return "Mises à jour disponibles ({0})".clone()
+    }
+    if s == " · modificado localmente (se sobrescribirá)" {
+        return " · modifié localement (sera écrasé)".clone()
+    }
+    if s == "Actualizar" {
+        return "Mettre à jour".clone()
+    }
+    if s == "Descartar" {
+        return "Ignorer".clone()
+    }
+    if s == "La papelera está vacía." {
+        return "La corbeille est vide.".clone()
+    }
+    if s == "eliminado {0}" {
+        return "supprimé {0}".clone()
+    }
+    if s == "Restaurar" {
+        return "Restaurer".clone()
+    }
+    if s == "Vaciar papelera" {
+        return "Vider la corbeille".clone()
+    }
+    if s == "¿Vaciar la papelera? No se puede deshacer." {
+        return "Vider la corbeille ? Cette action est irréversible.".clone()
+    }
+    if s == "{0} seleccionado" {
+        return "{0} sélectionné".clone()
+    }
+    if s == "{0} seleccionados" {
+        return "{0} sélectionnés".clone()
+    }
+    if s == "¿Eliminar {0} script(s) seleccionado(s)?" {
+        return "Supprimer {0} script(s) sélectionné(s) ?".clone()
+    }
+    if s == " No se puede deshacer." {
+        return " Cette action est irréversible.".clone()
+    }
+    if s == " Se moverán a la papelera." {
+        return " Ils seront déplacés dans la corbeille.".clone()
+    }
+    if s == "Se ejecuta en cualquier sitio web" {
+        return "S'exécute sur n'importe quel site web".clone()
+    }
+    if s == "Abrir {0} · {1}" {
+        return "Ouvrir {0} · {1}".clone()
+    }
+    if s == "{0} dominios asociados" {
+        return "{0} domaines associés".clone()
+    }
+    if s == "Abrir sitio: {0}" {
+        return "Ouvrir le site: {0}".clone()
+    }
+    if s == "Abrir sitio del script" {
+        return "Ouvrir le site du script".clone()
+    }
+    if s == "Seleccionar «{0}»" {
+        return "Sélectionner «{0}»".clone()
+    }
+    if s == "Seleccionar {0}" {
+        return "Sélectionner {0}".clone()
+    }
+    if s == "Activar" {
+        return "Activer".clone()
+    }
+    if s == "Se ejecuta en sitios https" {
+        return "S'exécute sur les sites https".clone()
+    }
+    if s == "Sin sitios http(s)" {
+        return "Aucun site http(s)".clone()
+    }
+    if s == "{0} bytes de código" {
+        return "{0} octets de code".clone()
+    }
+    if s == "Página de inicio: {0}" {
+        return "Page d'accueil: {0}".clone()
+    }
+    if s == "Abrir página de inicio de {0}" {
+        return "Ouvrir la page d'accueil de {0}".clone()
+    }
+    if s == "Sin página de inicio" {
+        return "Aucune page d'accueil".clone()
+    }
+    if s == "CodeMirror · {0} · Lín {1}, Col {2}" {
+        return "CodeMirror · {0} · Ligne {1}, Col {2}".clone()
+    }
+    if s == "Script" {
+        return "Script".clone()
+    }
+    if s == "sin guardar" {
+        return "non enregistré".clone()
+    }
+    if s == "Permisos @connect:" {
+        return "Autorisations @connect:".clone()
+    }
+    if s == "todos los dominios ✕" {
+        return "tous les domaines ✕".clone()
+    }
+    if s == "Revocar permiso para todos los dominios" {
+        return "Révoquer l'autorisation pour tous les domaines".clone()
+    }
+    if s == "Revocar permiso" {
+        return "Révoquer l'autorisation".clone()
+    }
+    if s == "{0} clave" {
+        return "{0} clé".clone()
+    }
+    if s == "{0} claves" {
+        return "{0} clés".clone()
+    }
+    if s == "Borrar la clave «{0}» del almacenamiento GM" {
+        return "Supprimer la clé « {0} » du stockage GM".clone()
+    }
+    if s == "¿Borrar la clave GM «{0}» en {1}?" {
+        return "Supprimer la clé GM « {0} » dans {1} ?".clone()
+    }
+    if s == "nueva clave" {
+        return "nouvelle clé".clone()
+    }
+    if s == "valor JSON, p. ej. \"hola\" o {\"a\":1}" {
+        return "valeur JSON, p. ex. \"hello\" ou {\"a\":1}".clone()
+    }
+    if s == "Hay cambios sin guardar. ¿Descartarlos y cerrar el editor?" {
+        return "Il y a des modifications non enregistrées. Les abandonner et fermer l'éditeur ?".clone()
+    }
+    if s == "¿Guardar los cambios de «{0}»?" {
+        return "Enregistrer les modifications de « {0} » ?".clone()
+    }
+    if s == "Política gestionada activa" {
+        return "Politique gérée active".clone()
+    }
+    if s == "Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
+        return "Tampermonkey est configuré par votre administrateur (chrome.storage.managed). Les paramètres et les scripts forcés sont verrouillés dans le Studio.".clone()
+    }
+    if s == "Ajustes forzados: {0}" {
+        return "Paramètres forcés: {0}".clone()
+    }
+    if s == "Scripts forzados: {0}" {
+        return "Scripts forcés: {0}".clone()
+    }
+    if s == "Dominios bloqueados (sin userscripts): {0}" {
+        return "Domaines bloqués (sans userscripts): {0}".clone()
+    }
+    if s == "Edición de scripts deshabilitada" {
+        return "Édition des scripts désactivée".clone()
+    }
+    if s == "Eliminación de scripts deshabilitada" {
+        return "Suppression des scripts désactivée".clone()
+    }
+    if s == "Avisos: {0}" {
+        return "Avertissements: {0}".clone()
+    }
+    if s == "Forzado por la política gestionada" {
+        return "Forcé par la politique gérée".clone()
+    }
+    if s == "Sin etiquetas del sistema (añade alguna abajo)" {
+        return "Aucune étiquette système (ajoutez-en une ci-dessous)".clone()
+    }
+    if s == "Quitar etiqueta «{0}»" {
+        return "Supprimer l'étiquette « {0} »".clone()
+    }
+    if s == "Quitar etiqueta {0}" {
+        return "Supprimer l'étiquette {0}".clone()
+    }
+    if s == "Cada {0} horas" {
+        return "Toutes les {0} heures".clone()
+    }
+    if s == "Configurado" {
+        return "Configuré".clone()
+    }
+    if s == "Sin configurar" {
+        return "Non configuré".clone()
+    }
+    if s == "Conectado (puerto {0})" {
+        return "Connecté (port {0})".clone()
+    }
+    if s == "Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?" {
+        return "Tampermonkey va se recharger pour appliquer les modifications. Continuer ?".clone()
+    }
+    if s == "Copiado ✓" {
+        return "Copié ✓".clone()
+    }
+    if s == "Buscando…" {
+        return "Recherche…".clone()
+    }
+    if s == "Subido ({0} scripts)" {
+        return "Téléversé ({0} scripts)".clone()
+    }
+    if s == "Error: {0}" {
+        return "Erreur: {0}".clone()
+    }
+    if s == "no se pudo subir" {
+        return "impossible de téléverser".clone()
+    }
+    if s == "no se pudo descargar" {
+        return "impossible de télécharger".clone()
+    }
+    if s == "Descargado: {0} nuevos, {1} actualizados" {
+        return "Téléchargés: {0} nouveaux, {1} mis à jour".clone()
+    }
+    if s == "Guardado y compilado con el núcleo Blood ({0})" {
+        return "Enregistré et compilé avec le noyau Blood ({0})".clone()
+    }
+    if s == "⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute." {
+        return "⚠ Le script est enregistré, mais « Autoriser les scripts utilisateur » doit être activé pour qu'il s'exécute.".clone()
+    }
+    if s == "WebDAV: {0}" {
+        return "WebDAV: {0}".clone()
+    }
+    if s == "Estilo" {
+        return "Style".clone()
+    }
+    if s == "Sitio: {0}" {
+        return "Site: {0}".clone()
+    }
+    if s == "Buscar actualizaciones…" {
+        return "Rechercher des mises à jour…".clone()
+    }
+    if s == "No se pudo buscar actualizaciones: {0}" {
+        return "Impossible de rechercher les mises à jour: {0}".clone()
+    }
+    if s == "Se actualizaron {0} usuarioscripts" {
+        return "{0} userscripts ont été mis à jour".clone()
+    }
+    if s == "(en Chrome:" {
+        return "(dans Chrome:".clone()
+    }
+    if s == "). Después pulsa «Recargar» o el botón Recargar de la tarjeta." {
+        return "). Cliquez ensuite sur « Recharger » ou sur le bouton Recharger de la carte.".clone()
+    }
+    if s == "Conecta con" {
+        return "Se connecter avec".clone()
+    }
+    if s == "Ciclo de vida" {
+        return "Cycle de vie".clone()
+    }
+    if s == "Ejecutar" {
+        return "Exécuter".clone()
+    }
+    if s == "Ejecución manual" {
+        return "Exécution manuelle".clone()
+    }
+    if s == "Permiso" {
+        return "Autorisation".clone()
+    }
+    if s == "MCP y WebDAV" {
+        return "MCP et WebDAV".clone()
+    }
+    if s == "productividad, twitch, descargas" {
+        return "productivité, twitch, téléchargements".clone()
+    }
+    if s == "Borrar" {
+        return "Supprimer".clone()
+    }
+    if s == "¡Actualizado a la versión {0}!" {
+        return "Mis à jour vers la version {0} !".clone()
+    }
+    if s == "Haz clic aquí para ver los cambios recientes" {
+        return "Cliquez ici pour voir les modifications récentes".clone()
+    }
+    if s == "¿Eliminar el script «{0}»? No se puede deshacer." {
+        return "Supprimer le script «{0}» ? Cette action est irréversible.".clone()
+    }
+    if s == "¿Eliminar el script «{0}»? Se moverá a la papelera." {
+        return "Supprimer le script «{0}» ? Il sera déplacé dans la corbeille.".clone()
+    }
+    if s == "Subida automática tras los cambios (y fusión al iniciar el navegador)" {
+        return "Envoi automatique après les modifications (et fusion au démarrage du navigateur)".clone()
+    }
+    if s == "Mantenimiento" {
+        return "Maintenance".clone()
+    }
+    if s == "Reiniciar extensión" {
+        return "Redémarrer l'extension".clone()
+    }
+    if s == "Restablecer valores de fábrica" {
+        return "Rétablir les valeurs par défaut".clone()
+    }
+    if s == "¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
+        return "Rétablir Tampermonkey aux valeurs par défaut ? Tous les scripts, paramètres et données seront supprimés.".clone()
+    }
+    if s == "No se pudo restablecer de fábrica: {0}" {
+        return "Impossible de rétablir les valeurs par défaut: {0}".clone()
+    }
+    if s == "Tampermonkey restablecido de fábrica" {
+        return "Tampermonkey rétabli aux valeurs par défaut".clone()
+    }
+    if s == "La política gestionada impide restablecer de fábrica." {
+        return "La stratégie gérée empêche le rétablissement des valeurs par défaut.".clone()
+    }
+    if s == "error" {
+        return "erreur".clone()
+    }
+    "".clone()
+}
+
+fn de_lookup(s: str) -> str {
+    if s == "Userscripts instalados" {
+        return "Installierte userscripts".clone()
+    }
+    if s == "Configuración" {
+        return "Einstellungen".clone()
+    }
+    if s == "Utilidades" {
+        return "Werkzeuge".clone()
+    }
+    if s == "Ayuda" {
+        return "Hilfe".clone()
+    }
+    if s == "Nombre (A–Z)" {
+        return "Name (A–Z)".clone()
+    }
+    if s == "Última modificación" {
+        return "Zuletzt geändert".clone()
+    }
+    if s == "Activados primero" {
+        return "Aktivierte zuerst".clone()
+    }
+    if s == "Número de sitios" {
+        return "Anzahl Websites".clone()
+    }
+    if s == "Más ejecutados" {
+        return "Meist ausgeführt".clone()
+    }
+    if s == "Versión" {
+        return "Version".clone()
+    }
+    if s == "Tamaño" {
+        return "Größe".clone()
+    }
+    if s == "Todos" {
+        return "Alle".clone()
+    }
+    if s == "Activados" {
+        return "Aktiviert".clone()
+    }
+    if s == "Desactivados" {
+        return "Deaktiviert".clone()
+    }
+    if s == "Con actualización" {
+        return "Mit Update".clone()
+    }
+    if s == "Todas las etiquetas" {
+        return "Alle Tags".clone()
+    }
+    if s == "Buscar scripts… (Ctrl+K)" {
+        return "Scripts suchen… (Ctrl+K)".clone()
+    }
+    if s == "Importar archivos…" {
+        return "Dateien importieren…".clone()
+    }
+    if s == "Habilitado" {
+        return "Aktiviert".clone()
+    }
+    if s == "Nombre" {
+        return "Name".clone()
+    }
+    if s == "Sitios" {
+        return "Websites".clone()
+    }
+    if s == "Funciones" {
+        return "Funktionen".clone()
+    }
+    if s == "Página de inicio" {
+        return "Startseite".clone()
+    }
+    if s == "Última actualización" {
+        return "Zuletzt aktualisiert".clone()
+    }
+    if s == "Acciones" {
+        return "Aktionen".clone()
+    }
+    if s == "Aplicar esto a todos los scripts seleccionados:" {
+        return "Auf alle ausgewählten Scripts anwenden:".clone()
+    }
+    if s == "Habilitar" {
+        return "Aktivieren".clone()
+    }
+    if s == "Deshabilitar" {
+        return "Deaktivieren".clone()
+    }
+    if s == "Exportar" {
+        return "Exportieren".clone()
+    }
+    if s == "Eliminar" {
+        return "Löschen".clone()
+    }
+    if s == "Aplicar" {
+        return "Anwenden".clone()
+    }
+    if s == "Editor" {
+        return "Editor".clone()
+    }
+    if s == "Archivo" {
+        return "Datei".clone()
+    }
+    if s == "Editar" {
+        return "Bearbeiten".clone()
+    }
+    if s == "Selección" {
+        return "Auswahl".clone()
+    }
+    if s == "Buscar" {
+        return "Suchen".clone()
+    }
+    if s == "Ir a" {
+        return "Gehe zu".clone()
+    }
+    if s == "Desarrollador" {
+        return "Entwickler".clone()
+    }
+    if s == "Guardar" {
+        return "Speichern".clone()
+    }
+    if s == "Descartar cambios" {
+        return "Änderungen verwerfen".clone()
+    }
+    if s == "Exportar…" {
+        return "Exportieren…".clone()
+    }
+    if s == "Cerrar" {
+        return "Schließen".clone()
+    }
+    if s == "Deshacer" {
+        return "Rückgängig".clone()
+    }
+    if s == "Rehacer" {
+        return "Wiederholen".clone()
+    }
+    if s == "Cortar" {
+        return "Ausschneiden".clone()
+    }
+    if s == "Copiar" {
+        return "Kopieren".clone()
+    }
+    if s == "Pegar" {
+        return "Einfügen".clone()
+    }
+    if s == "Seleccionar todo" {
+        return "Alles auswählen".clone()
+    }
+    if s == "Alternar comentario" {
+        return "Kommentar umschalten".clone()
+    }
+    if s == "Seleccionar línea" {
+        return "Zeile auswählen".clone()
+    }
+    if s == "Comentar selección" {
+        return "Auswahl kommentieren".clone()
+    }
+    if s == "Buscar…" {
+        return "Suchen…".clone()
+    }
+    if s == "Buscar siguiente" {
+        return "Weitersuchen".clone()
+    }
+    if s == "Buscar anterior" {
+        return "Rückwärts suchen".clone()
+    }
+    if s == "Reemplazar…" {
+        return "Ersetzen…".clone()
+    }
+    if s == "Ir a línea…" {
+        return "Zu Zeile springen…".clone()
+    }
+    if s == "Ir al principio" {
+        return "Zum Anfang springen".clone()
+    }
+    if s == "Ir al final" {
+        return "Zum Ende springen".clone()
+    }
+    if s == "Aumentar sangría" {
+        return "Einzug vergrößern".clone()
+    }
+    if s == "Reducir sangría" {
+        return "Einzug verkleinern".clone()
+    }
+    if s == "Mover línea arriba" {
+        return "Zeile nach oben verschieben".clone()
+    }
+    if s == "Mover línea abajo" {
+        return "Zeile nach unten verschieben".clone()
+    }
+    if s == "Eliminar línea" {
+        return "Zeile löschen".clone()
+    }
+    if s == "Unir líneas" {
+        return "Zeilen verbinden".clone()
+    }
+    if s == "Auto-indentar" {
+        return "Automatisch einrücken".clone()
+    }
+    if s == "Detalles" {
+        return "Details".clone()
+    }
+    if s == "General" {
+        return "Allgemein".clone()
+    }
+    if s == "Ejecutar en:" {
+        return "Ausführen bei:".clone()
+    }
+    if s == "Lenguaje:" {
+        return "Sprache:".clone()
+    }
+    if s == "Predeterminado" {
+        return "Standard".clone()
+    }
+    if s == "Página (MAIN)" {
+        return "Seite (MAIN)".clone()
+    }
+    if s == "Aislado" {
+        return "Isoliert".clone()
+    }
+    if s == "Automático" {
+        return "Automatisch".clone()
+    }
+    if s == "Buscar actualizaciones" {
+        return "Nach Updates suchen".clone()
+    }
+    if s == "Etiquetas de script" {
+        return "Script-Tags".clone()
+    }
+    if s == "Etiquetas:" {
+        return "Tags:".clone()
+    }
+    if s == "Guardar etiquetas" {
+        return "Tags speichern".clone()
+    }
+    if s == "Almacenamiento GM" {
+        return "GM-Speicher".clone()
+    }
+    if s == "Metadatos de la cabecera" {
+        return "Header-Metadaten".clone()
+    }
+    if s == "Tamaño:" {
+        return "Größe:".clone()
+    }
+    if s == "Última actualización:" {
+        return "Zuletzt aktualisiert:".clone()
+    }
+    if s == "UUID:" {
+        return "UUID:".clone()
+    }
+    if s == "Ejecuciones:" {
+        return "Ausführungen:".clone()
+    }
+    if s == "Origen:" {
+        return "Quelle:".clone()
+    }
+    if s == "Aviso:" {
+        return "Warnung:".clone()
+    }
+    if s == "Sin datos GM sincronizados todavía. Se actualizan solos cuando el script se ejecuta en una página; también se incluyen en Exportar/WebDAV. Para editar o borrar una clave hace falta tener abierta una pestaña del sitio del script." {
+        return "Noch keine GM-Daten synchronisiert. Sie werden automatisch aktualisiert, wenn das Script auf einer Seite ausgeführt wird; sie sind auch in Exportieren/WebDAV enthalten. Zum Bearbeiten oder Löschen eines Schlüssels muss ein Tab der Website des Scripts geöffnet sein.".clone()
+    }
+    if s == "Habilitar editor mejorado" {
+        return "Erweiterten Editor aktivieren".clone()
+    }
+    if s == "Tema:" {
+        return "Design:".clone()
+    }
+    if s == "Tamaño de fuente:" {
+        return "Schriftgröße:".clone()
+    }
+    if s == "Mapeo de teclas:" {
+        return "Tastenbelegung:".clone()
+    }
+    if s == "Ancho de sangría:" {
+        return "Einrückungsbreite:".clone()
+    }
+    if s == "Tamaño de tabulador:" {
+        return "Tabulatorgröße:".clone()
+    }
+    if s == "Sangrar con:" {
+        return "Einrücken mit:".clone()
+    }
+    if s == "Pestañas" {
+        return "Tabulatoren".clone()
+    }
+    if s == "Espacios" {
+        return "Leerzeichen".clone()
+    }
+    if s == "Modo de tabulador:" {
+        return "Tabulatormodus:".clone()
+    }
+    if s == "Clásico" {
+        return "Klassisch".clone()
+    }
+    if s == "Inteligente" {
+        return "Intelligent".clone()
+    }
+    if s == "Sangría" {
+        return "Einrückung".clone()
+    }
+    if s == "Resaltar coincidencias de selección:" {
+        return "Übereinstimmungen der Auswahl hervorheben:".clone()
+    }
+    if s == "Cursor" {
+        return "Cursor".clone()
+    }
+    if s == "Encendido" {
+        return "Ein".clone()
+    }
+    if s == "Apagado" {
+        return "Aus".clone()
+    }
+    if s == "Ajuste de línea" {
+        return "Zeilenumbruch".clone()
+    }
+    if s == "Volver a sangrar al escribir" {
+        return "Beim Tippen neu einrücken".clone()
+    }
+    if s == "Guardar contenido cuando el editor pierde el enfoque" {
+        return "Inhalt speichern, wenn der Editor den Fokus verliert".clone()
+    }
+    if s == "No mostrar diálogo de confirmación al guardar" {
+        return "Keinen Bestätigungsdialog beim Speichern anzeigen".clone()
+    }
+    if s == "Resaltar espacios finales" {
+        return "Leerzeichen am Zeilenende hervorheben".clone()
+    }
+    if s == "Eliminar espacios en blanco al final de las líneas modificadas" {
+        return "Leerzeichen am Zeilenende in geänderten Zeilen entfernen".clone()
+    }
+    if s == "Comprobación de sintaxis automática al escribir" {
+        return "Automatische Syntaxprüfung beim Tippen".clone()
+    }
+    if s == "Tamaño máximo de la comprobación de sintaxis automática:" {
+        return "Maximale Größe für die automatische Syntaxprüfung:".clone()
+    }
+    if s == "Configuración de Linter Personalizada:" {
+        return "Benutzerdefinierte Linter-Konfiguration:".clone()
+    }
+    if s == "Preferencias del editor guardadas" {
+        return "Editor-Einstellungen gespeichert".clone()
+    }
+    if s == "Desactivado" {
+        return "Deaktiviert".clone()
+    }
+    if s == "Mostrar notificación" {
+        return "Benachrichtigung anzeigen".clone()
+    }
+    if s == "Abrir registro de cambios" {
+        return "Änderungsprotokoll öffnen".clone()
+    }
+    if s == "Mostrar notificación de actualización:" {
+        return "Update-Benachrichtigung anzeigen:".clone()
+    }
+    if s == "CSS Personalizado:" {
+        return "Benutzerdefiniertes CSS:".clone()
+    }
+    if s == "Menú contextual" {
+        return "Kontextmenü".clone()
+    }
+    if s == "Habilitar menú contextual" {
+        return "Kontextmenü aktivieren".clone()
+    }
+    if s == "Userscripts que usan @run-at context-menu" {
+        return "Userscripts mit @run-at context-menu".clone()
+    }
+    if s == "Comandos de menú de userscript" {
+        return "Script-Menübefehle".clone()
+    }
+    if s == "No me preguntes por actualizaciones de scripts sencillas" {
+        return "Nicht nach einfachen Script-Updates fragen".clone()
+    }
+    if s == "Ocultar notificación después de:" {
+        return "Benachrichtigung ausblenden nach:".clone()
+    }
+    if s == "15 Segundos" {
+        return "15 Sekunden".clone()
+    }
+    if s == "30 Segundos" {
+        return "30 Sekunden".clone()
+    }
+    if s == "1 Minuto" {
+        return "1 Minute".clone()
+    }
+    if s == "5 Minutos" {
+        return "5 Minuten".clone()
+    }
+    if s == "1 Hora" {
+        return "1 Stunde".clone()
+    }
+    if s == "Notificación de actualización guardada" {
+        return "Update-Benachrichtigung gespeichert".clone()
+    }
+    if s == "No se pudo guardar la notificación de actualización" {
+        return "Update-Benachrichtigung konnte nicht gespeichert werden".clone()
+    }
+    if s == "CSS Personalizado guardado" {
+        return "Benutzerdefiniertes CSS gespeichert".clone()
+    }
+    if s == "No se pudo guardar el CSS Personalizado" {
+        return "Benutzerdefiniertes CSS konnte nicht gespeichert werden".clone()
+    }
+    if s == "Menú contextual guardado" {
+        return "Kontextmenü gespeichert".clone()
+    }
+    if s == "No se pudo guardar el Menú contextual" {
+        return "Kontextmenü konnte nicht gespeichert werden".clone()
+    }
+    if s == "Modo de filtro de página:" {
+        return "Seitenfilter-Modus:".clone()
+    }
+    if s == "Lista negra" {
+        return "Schwarzliste".clone()
+    }
+    if s == "Lista blanca" {
+        return "Weißliste".clone()
+    }
+    if s == "Ambos" {
+        return "Beide".clone()
+    }
+    if s == "Páginas en lista blanca:" {
+        return "Seiten auf der Weißliste:".clone()
+    }
+    if s == "Páginas en lista negra:" {
+        return "Seiten auf der Schwarzliste:".clone()
+    }
+    if s == "Verificar @connect:" {
+        return "@connect prüfen:".clone()
+    }
+    if s == "Casual" {
+        return "Locker".clone()
+    }
+    if s == "Preguntar si es desconocido" {
+        return "Bei Unbekanntem nachfragen".clone()
+    }
+    if s == "Estricto" {
+        return "Streng".clone()
+    }
+    if s == "Siempre preguntar" {
+        return "Immer fragen".clone()
+    }
+    if s == "Permitir que los scripts accedan a las cookies:" {
+        return "Skripten den Zugriff auf Cookies erlauben:".clone()
+    }
+    if s == "Todo" {
+        return "Alle".clone()
+    }
+    if s == "Todos excepto las cookies protegidas (HttpOnly)" {
+        return "Alle außer geschützten Cookies (HttpOnly)".clone()
+    }
+    if s == "Integridad de subrecursos:" {
+        return "Integrität von Unterressourcen:".clone()
+    }
+    if s == "Validar si es posible" {
+        return "Validieren, falls unterstützt".clone()
+    }
+    if s == "Validar si se proporciona" {
+        return "Validieren, falls angegeben".clone()
+    }
+    if s == "Forzar" {
+        return "Erzwingen".clone()
+    }
+    if s == "Modo Sandbox:" {
+        return "Sandbox-Modus:".clone()
+    }
+    if s == "Forzar Sin Formato" {
+        return "Rohformat erzwingen".clone()
+    }
+    if s == "Forzar DOM" {
+        return "DOM erzwingen".clone()
+    }
+    if s == "Descargas" {
+        return "Downloads".clone()
+    }
+    if s == "Modo de Descarga:" {
+        return "Download-Modus:".clone()
+    }
+    if s == "API del Navegador" {
+        return "Browser-API".clone()
+    }
+    if s == "Extensiones de archivo en lista blanca:" {
+        return "Dateiendungen auf der Weißliste:".clone()
+    }
+    if s == "Solo los archivos con estas extensiones se pueden guardar en el disco duro. ¡Ten cuidado de no permitir extensiones de archivo que representen ejecutables en tu sistema operativo!" {
+        return "Nur Dateien mit diesen Endungen können auf der Festplatte gespeichert werden. Es sollte darauf geachtet werden, keine Dateiendungen zu erlauben, die ausführbare Dateien für das Betriebssystem darstellen!".clone()
+    }
+    if s == "Descargas guardadas" {
+        return "Downloads gespeichert".clone()
+    }
+    if s == "No se pudieron guardar las Descargas" {
+        return "Downloads konnten nicht gespeichert werden".clone()
+    }
+    if s == "Ajustes guardados" {
+        return "Einstellungen gespeichert".clone()
+    }
+    if s == "Cambios sin guardar" {
+        return "Ungespeicherte Änderungen".clone()
+    }
+    if s == "Guardando…" {
+        return "Speichern…".clone()
+    }
+    if s == "Guardado" {
+        return "Gespeichert".clone()
+    }
+    if s == "Guardado con avisos" {
+        return "Mit Warnungen gespeichert".clone()
+    }
+    if s == "Error de sintaxis JS" {
+        return "JS-Syntaxfehler".clone()
+    }
+    if s == "No se guardó" {
+        return "Nicht gespeichert".clone()
+    }
+    if s == "No se pudo cambiar el estado" {
+        return "Status konnte nicht geändert werden".clone()
+    }
+    if s == "Script restaurado" {
+        return "Skript wiederhergestellt".clone()
+    }
+    if s == "Etiquetas guardadas" {
+        return "Tags gespeichert".clone()
+    }
+    if s == "Servicio de Favicon guardado" {
+        return "Favicon-Dienst gespeichert".clone()
+    }
+    if s == "Script gestionado por política: no se puede editar" {
+        return "Richtlinienverwaltetes Skript: Bearbeiten nicht möglich".clone()
+    }
+    if s == "No se pudo exportar" {
+        return "Export nicht möglich".clone()
+    }
+    if s == "No se pudo instalar" {
+        return "Installation nicht möglich".clone()
+    }
+    if s == "No hay scripts que exportar" {
+        return "Keine Skripte zum Exportieren".clone()
+    }
+    if s == "Selecciona al menos un script con las casillas de la izquierda" {
+        return "Mindestens ein Skript über die Kontrollkästchen links auswählen".clone()
+    }
+    if s == "Elige una acción para los scripts seleccionados" {
+        return "Aktion für die ausgewählten Skripte auswählen".clone()
+    }
+    if s == "Escribe el nombre de la clave" {
+        return "Schlüsselnamen eingeben".clone()
+    }
+    if s == "Escribe una etiqueta" {
+        return "Tag eingeben".clone()
+    }
+    if s == "Valor JSON no válido" {
+        return "Ungültiger JSON-Wert".clone()
+    }
+    if s == "MCP desconectado" {
+        return "MCP getrennt".clone()
+    }
+    if s == "Ese proveedor todavía no está disponible: usa WebDAV" {
+        return "Dieser Anbieter ist noch nicht verfügbar: WebDAV verwenden".clone()
+    }
+    if s == "Google Drive, Dropbox y OneDrive todavía no están disponibles: usa WebDAV en Configuración" {
+        return "Google Drive, Dropbox und OneDrive sind noch nicht verfügbar: WebDAV in den Einstellungen verwenden".clone()
+    }
+    if s == "URL no válida: usa una dirección http:// o https://" {
+        return "Ungültige URL: eine Adresse http:// oder https:// verwenden".clone()
+    }
+    if s == "Pega el código de conexión que te da la herramienta scriptdeck_get_connection_code" {
+        return "Den Verbindungscode einfügen, den das Werkzeug scriptdeck_get_connection_code liefert".clone()
+    }
+    if s == "Configura primero la URL WebDAV en Configuración (modo Avanzado)" {
+        return "Zuerst die WebDAV-URL in den Einstellungen (Modus Erweitert) festlegen".clone()
+    }
+    if s == "Cambia el Modo de configuración a Avanzado para ver la sincronización WebDAV" {
+        return "Konfigurationsmodus auf Erweitert umstellen, um die WebDAV-Synchronisierung zu sehen".clone()
+    }
+    if s == "Recarga la pestaña para aplicar" {
+        return "Tab neu laden, um die Änderung anzuwenden".clone()
+    }
+    if s == "Userscripts activados" {
+        return "Userscripts aktiviert".clone()
+    }
+    if s == "Userscripts en pausa" {
+        return "Userscripts pausiert".clone()
+    }
+    if s == "Instrucciones copiadas" {
+        return "Anweisungen kopiert".clone()
+    }
+    if s == "No se pudo copiar" {
+        return "Kopieren nicht möglich".clone()
+    }
+    if s == "No se pudo enviar el comando" {
+        return "Befehl konnte nicht gesendet werden".clone()
+    }
+    if s == "Buscando actualizaciones…" {
+        return "Suche nach Updates…".clone()
+    }
+    if s == "Mapeo de teclas" {
+        return "Tastenbelegung".clone()
+    }
+    if s == "Modo de inclusión de Userscript @include:" {
+        return "@include-Modus für Userscripts:".clone()
+    }
+    if s == "Tratar como @match" {
+        return "Wie @match behandeln".clone()
+    }
+    if s == "Inseguro" {
+        return "Unsicher".clone()
+    }
+    if s == "Desactivado ignora @include; Tratar como @match lo interpreta como patrones de Chrome; Inseguro y Predeterminado mantienen el comportamiento clásico (comodines y regex)." {
+        return "Deaktiviert ignoriert @include; Wie @match behandeln interpretiert es als Chrome-Muster; Unsicher und Standard behalten das klassische Verhalten (Globs und Regex) bei.".clone()
+    }
+    if s == "Actualizado a v{0}." {
+        return "Auf v{0} aktualisiert.".clone()
+    }
+    if s == "Actualizado a v{0}" {
+        return "Auf v{0} aktualisiert".clone()
+    }
+    if s == "No se pudo actualizar: {0}" {
+        return "Aktualisierung nicht möglich: {0}".clone()
+    }
+    if s == "Activados {0} script(s)" {
+        return "{0} Skript(e) aktiviert".clone()
+    }
+    if s == "Desactivados {0} script(s)" {
+        return "{0} Skript(e) deaktiviert".clone()
+    }
+    if s == " ({0} con error)" {
+        return " ({0} mit Fehler)".clone()
+    }
+    if s == "Exportados {0} scripts (JSON)" {
+        return "{0} Skripte exportiert (JSON)".clone()
+    }
+    if s == "Eliminados {0} scripts" {
+        return "{0} Skripte gelöscht".clone()
+    }
+    if s == "No se pudo cambiar: {0}" {
+        return "Änderung nicht möglich: {0}".clone()
+    }
+    if s == "Error al registrar: {0}" {
+        return "Fehler beim Registrieren: {0}".clone()
+    }
+    if s == "Activado «{0}»" {
+        return "«{0}» aktiviert".clone()
+    }
+    if s == "Desactivado «{0}»" {
+        return "«{0}» deaktiviert".clone()
+    }
+    if s == "Exportado como {0}" {
+        return "Als {0} exportiert".clone()
+    }
+    if s == "No se pudo eliminar: {0}" {
+        return "Löschen nicht möglich: {0}".clone()
+    }
+    if s == "Valor JSON no válido para «{0}»" {
+        return "Ungültiger JSON-Wert für «{0}»".clone()
+    }
+    if s == "No se pudo abrir el script: {0}" {
+        return "Skript konnte nicht geöffnet werden: {0}".clone()
+    }
+    if s == "Error de sintaxis JavaScript{0}. Corrige el código antes de guardar." {
+        return "JavaScript-Syntaxfehler{0}. Code vor dem Speichern korrigieren.".clone()
+    }
+    if s == "Guardado «{0}» v{1}" {
+        return "«{0}» v{1} gespeichert".clone()
+    }
+    if s == "«{0}» no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar." {
+        return "«{0}» hat keine ==UserScript==-Kopfzeile; eine Vorlage mit Beispiel-@match wurde geöffnet. @match anpassen und auf Speichern klicken.".clone()
+    }
+    if s == "Importados {0} script(s)" {
+        return "{0} Skript(e) importiert".clone()
+    }
+    if s == "Instalado {0} script(s)." {
+        return "{0} Skript(e) installiert.".clone()
+    }
+    if s == "Instalados {0} script(s)." {
+        return "{0} Skript(e) installiert.".clone()
+    }
+    if s == "No se pudo descargar: {0}" {
+        return "Download nicht möglich: {0}".clone()
+    }
+    if s == "Instalado «{0}»" {
+        return "Installiert «{0}»".clone()
+    }
+    if s == "No se pudieron guardar: {0}" {
+        return "Speichern nicht möglich: {0}".clone()
+    }
+    if s == "✖ Error al registrar: {0}" {
+        return "✖ Fehler beim Registrieren: {0}".clone()
+    }
+    if s == "Revisados {0} scripts: {1} actualización(es) disponible(s)" {
+        return "{0} Scripts geprüft: {1} Aktualisierung(en) verfügbar".clone()
+    }
+    if s == " · {0} con error" {
+        return " · {0} mit Fehler".clone()
+    }
+    if s == "No se pudieron buscar actualizaciones: {0}" {
+        return "Suche nach Updates nicht möglich: {0}".clone()
+    }
+    if s == "No se pudo exportar: {0}" {
+        return "Export nicht möglich: {0}".clone()
+    }
+    if s == "Respaldo exportado ({0} scripts)" {
+        return "Backup exportiert ({0} Scripts)".clone()
+    }
+    if s == "Respaldo importado: {0} script(s)" {
+        return "Backup importiert: {0} Script(s)".clone()
+    }
+    if s == "No se pudo importar: {0}" {
+        return "Import nicht möglich: {0}".clone()
+    }
+    if s == "El archivo no es un JSON válido: {0}" {
+        return "Die Datei ist kein gültiges JSON: {0}".clone()
+    }
+    if s == "MCP conectado en el puerto {0}" {
+        return "MCP verbunden auf Port {0}".clone()
+    }
+    if s == "Conectando con el servidor MCP…" {
+        return "Verbindung zum MCP-Server wird hergestellt…".clone()
+    }
+    if s == "Subido a WebDAV: {0} scripts" {
+        return "Nach WebDAV hochgeladen: {0} Scripts".clone()
+    }
+    if s == "WebDAV: {0} nuevos, {1} actualizados, {2} sin cambios" {
+        return "WebDAV: {0} neu, {1} aktualisiert, {2} unverändert".clone()
+    }
+    if s == "ZIP exportado ({0} scripts)" {
+        return "ZIP exportiert ({0} Scripts)".clone()
+    }
+    if s == "Ejecutado «{0}» en esta página" {
+        return "«{0}» auf dieser Seite ausgeführt".clone()
+    }
+    if s == "No se pudo ejecutar: {0}" {
+        return "Ausführung nicht möglich: {0}".clone()
+    }
+    if s == "Comando «{0}» enviado" {
+        return "Befehl «{0}» gesendet".clone()
+    }
+    if s == "El comando ya no está disponible" {
+        return "Der Befehl ist nicht mehr verfügbar".clone()
+    }
+    if s == "Hay {0} actualización(es) disponibles en el Studio" {
+        return "Im Studio sind {0} Aktualisierung(en) verfügbar".clone()
+    }
+    if s == "No hay actualizaciones nuevas" {
+        return "Keine neuen Updates".clone()
+    }
+    if s == "Activado {0} script" {
+        return "{0} Script aktiviert".clone()
+    }
+    if s == "Activados {0} scripts" {
+        return "{0} Scripts aktiviert".clone()
+    }
+    if s == "Desactivado {0} script" {
+        return "{0} Script deaktiviert".clone()
+    }
+    if s == "Desactivados {0} scripts" {
+        return "{0} Scripts deaktiviert".clone()
+    }
+    if s == "Importado {0} script" {
+        return "{0} Script importiert".clone()
+    }
+    if s == "Importados {0} scripts" {
+        return "{0} Scripts importiert".clone()
+    }
+    if s == "Instalado {0} script." {
+        return "{0} Script installiert.".clone()
+    }
+    if s == "Instalados {0} scripts." {
+        return "{0} Scripts installiert.".clone()
+    }
+    if s == "Verificación en Lista Negra" {
+        return "Blacklist-Prüfung".clone()
+    }
+    if s == "Fuente de lista negra de userscript:" {
+        return "Userscript-Blacklist-Quelle:".clone()
+    }
+    if s == "Solo manual" {
+        return "Nur manuell".clone()
+    }
+    if s == "Remoto + manual (no disponible)" {
+        return "Remote + manuell (nicht verfügbar)".clone()
+    }
+    if s == "Userscript manual y lista negra @require:" {
+        return "Manuelle Userscript- und @require-Blacklist:".clone()
+    }
+    if s == "Las líneas que empiezan por «/» son expresiones regulares (/patrón/flags); el resto se busca como texto literal en la URL del script (origen, @updateURL, @downloadURL) y en las URLs de @require y @resource. Si coinciden, la instalación, actualización o descarga se bloquea." {
+        return "Zeilen, die mit «/» beginnen, sind reguläre Ausdrücke (/Muster/Flags); der Rest wird als wörtlicher Text in der Script-URL (Quelle, @updateURL, @downloadURL) sowie in den URLs von @require und @resource gesucht. Bei Übereinstimmung werden Installation, Aktualisierung oder Download blockiert.".clone()
+    }
+    if s == "Lista negra guardada" {
+        return "Blacklist gespeichert".clone()
+    }
+    if s == "No se pudo guardar la Lista negra" {
+        return "Blacklist konnte nicht gespeichert werden".clone()
+    }
+    if s == "Permitir que los scripts accedan a archivos locales:" {
+        return "Scripts den Zugriff auf lokale Dateien erlauben:".clone()
+    }
+    if s == "Todos los archivos locales" {
+        return "Alle lokalen Dateien".clone()
+    }
+    if s == "Externos (@require y @resource)" {
+        return "Externe (@require und @resource)".clone()
+    }
+    if s == "Externos permite ejecutar los scripts en páginas file:// y cargar sus @require y @resource locales, pero bloquea las peticiones GM a otros archivos. Para que Chrome/Brave lean páginas y archivos file://, activa «Permitir acceso a las URL de archivo» en la página de detalles de la extensión (chrome://extensions)." {
+        return "Externe erlaubt das Ausführen von Scripts auf file://-Seiten und das Laden ihrer lokalen @require- und @resource-Dateien, blockiert aber GM-Anfragen an andere Dateien. Damit Chrome/Brave file://-Seiten und -Dateien lesen können, «Zugriff auf Datei-URLs zulassen» auf der Seite mit den Details der Erweiterung (chrome://extensions) aktivieren.".clone()
+    }
+    if s == "Modo de configuración:" {
+        return "Konfigurationsmodus:".clone()
+    }
+    if s == "Novato" {
+        return "Neuling".clone()
+    }
+    if s == "Principiante" {
+        return "Anfänger".clone()
+    }
+    if s == "Avanzado" {
+        return "Erweitert".clone()
+    }
+    if s == "Idioma:" {
+        return "Sprache:".clone()
+    }
+    if s == "Español" {
+        return "Español".clone()
+    }
+    if s == "English" {
+        return "English".clone()
+    }
+    if s == "Automático (navegador)" {
+        return "Automatisch (Browser)".clone()
+    }
+    if s == "Recargar pestañas automáticamente al activar o desactivar un script" {
+        return "Tabs automatisch neu laden, wenn ein Skript aktiviert oder deaktiviert wird".clone()
+    }
+    if s == "Detectar URLs de userscript (.user.js/.ts/.css/.scss) y abrir la página de instalación" {
+        return "Userscript-URLs (.user.js/.ts/.css/.scss) erkennen und die Installationsseite öffnen".clone()
+    }
+    if s == "Al eliminar un script:" {
+        return "Beim Löschen eines Skripts:".clone()
+    }
+    if s == "Papelera (se puede restaurar)" {
+        return "Papierkorb (kann wiederhergestellt werden)".clone()
+    }
+    if s == "Eliminar permanentemente" {
+        return "Dauerhaft löschen".clone()
+    }
+    if s == "Apariencia" {
+        return "Darstellung".clone()
+    }
+    if s == "Diseño:" {
+        return "Design:".clone()
+    }
+    if s == "Automático (sistema)" {
+        return "Automatisch (System)".clone()
+    }
+    if s == "Claro (clásico)" {
+        return "Hell (klassisch)".clone()
+    }
+    if s == "Oscuro" {
+        return "Dunkel".clone()
+    }
+    if s == "Tamaño de fuente del editor:" {
+        return "Schriftgröße im Editor:".clone()
+    }
+    if s == "Tabulación:" {
+        return "Einrückung:".clone()
+    }
+    if s == "2 espacios" {
+        return "2 Leerzeichen".clone()
+    }
+    if s == "4 espacios" {
+        return "4 Leerzeichen".clone()
+    }
+    if s == "Ajustar líneas largas (word wrap)" {
+        return "Lange Zeilen umbrechen (word wrap)".clone()
+    }
+    if s == "Autocompletado de directivas @ y APIs GM (Ctrl+Espacio)" {
+        return "Autovervollständigung für @-Direktiven und GM-APIs (Ctrl+Leertaste)".clone()
+    }
+    if s == "Plantilla para «+ Nuevo script» (opcional; si está vacía se usa la plantilla JavaScript integrada):" {
+        return "Vorlage für «+ Neues Skript» (optional; wenn leer, wird die integrierte JavaScript-Vorlage verwendet):".clone()
+    }
+    if s == "Guardar plantilla" {
+        return "Vorlage speichern".clone()
+    }
+    if s == "Etiquetas" {
+        return "Tags".clone()
+    }
+    if s == "Etiquetas del sistema:" {
+        return "System-Tags:".clone()
+    }
+    if s == "Nueva etiqueta:" {
+        return "Neues Tag:".clone()
+    }
+    if s == "Añadir" {
+        return "Hinzufügen".clone()
+    }
+    if s == "Actualización de Userscript" {
+        return "Userscript-Update".clone()
+    }
+    if s == "Intervalo de verificación:" {
+        return "Prüfintervall:".clone()
+    }
+    if s == "Cada hora" {
+        return "Stündlich".clone()
+    }
+    if s == "Cada 6 horas" {
+        return "Alle 6 Stunden".clone()
+    }
+    if s == "Cada 12 horas" {
+        return "Alle 12 Stunden".clone()
+    }
+    if s == "Cada Día" {
+        return "Täglich".clone()
+    }
+    if s == "Cada semana" {
+        return "Wöchentlich".clone()
+    }
+    if s == "Instalación automática" {
+        return "Automatische Installation".clone()
+    }
+    if s == "Intervalo de comprobación (horas):" {
+        return "Prüfintervall (Stunden):".clone()
+    }
+    if s == "Seguridad" {
+        return "Sicherheit".clone()
+    }
+    if s == "Lista negra de dominios (uno por línea o separados por comas; ningún userscript se ejecuta en ellos):" {
+        return "Domain-Blackliste (eine pro Zeile oder durch Kommas getrennt; kein userscript wird darauf ausgeführt):".clone()
+    }
+    if s == "Integración MCP" {
+        return "MCP-Integration".clone()
+    }
+    if s == "Código de conexión:" {
+        return "Verbindungscode:".clone()
+    }
+    if s == "Conectar" {
+        return "Verbinden".clone()
+    }
+    if s == "Desconectar" {
+        return "Trennen".clone()
+    }
+    if s == "Desconectado" {
+        return "Getrennt".clone()
+    }
+    if s == "Sincronización WebDAV" {
+        return "WebDAV-Synchronisierung".clone()
+    }
+    if s == "URL del archivo WebDAV:" {
+        return "WebDAV-Datei-URL:".clone()
+    }
+    if s == "Usuario:" {
+        return "Benutzername:".clone()
+    }
+    if s == "Contraseña / token:" {
+        return "Passwort / Token:".clone()
+    }
+    if s == "Subir ahora" {
+        return "Jetzt hochladen".clone()
+    }
+    if s == "Descargar y fusionar" {
+        return "Herunterladen und zusammenführen".clone()
+    }
+    if s == "Incluir almacenamiento de scripts" {
+        return "Script-Speicher einschließen".clone()
+    }
+    if s == "Incluir configuración de Tampermonkey" {
+        return "Tampermonkey-Einstellungen einschließen".clone()
+    }
+    if s == "Incluir recursos de scripts externos" {
+        return "Externe Script-Ressourcen einschließen".clone()
+    }
+    if s == "Nube" {
+        return "Cloud".clone()
+    }
+    if s == "Tipo:" {
+        return "Typ:".clone()
+    }
+    if s == "WebDAV (Nextcloud, OwnCloud…)" {
+        return "WebDAV (Nextcloud, OwnCloud…)".clone()
+    }
+    if s == "Google Drive (no disponible)" {
+        return "Google Drive (nicht verfügbar)".clone()
+    }
+    if s == "Dropbox (no disponible)" {
+        return "Dropbox (nicht verfügbar)".clone()
+    }
+    if s == "OneDrive (no disponible)" {
+        return "OneDrive (nicht verfügbar)".clone()
+    }
+    if s == "Mostrar copias de seguridad" {
+        return "Sicherungen anzeigen".clone()
+    }
+    if s == "Revocar token de acceso" {
+        return "Zugriffstoken widerrufen".clone()
+    }
+    if s == "Importar desde archivo" {
+        return "Aus Datei importieren".clone()
+    }
+    if s == "Copia de seguridad (.json):" {
+        return "Sicherungsdatei (.json):".clone()
+    }
+    if s == "Userscripts (.js, .ts, .css, .scss):" {
+        return "Userscripts (.js, .ts, .css, .scss):".clone()
+    }
+    if s == "Zip" {
+        return "Zip".clone()
+    }
+    if s == "Importar desde URL" {
+        return "Aus URL importieren".clone()
+    }
+    if s == "Instalar" {
+        return "Installieren".clone()
+    }
+    if s == "Cancelar" {
+        return "Abbrechen".clone()
+    }
+    if s == "Userscripts" {
+        return "Userscripts".clone()
+    }
+    if s == "Nuevo userscript" {
+        return "Neues Userscript".clone()
+    }
+    if s == "Buscar actualizaciones ahora" {
+        return "Jetzt nach Updates suchen".clone()
+    }
+    if s == "Abrir página de extensiones" {
+        return "Erweiterungsseite öffnen".clone()
+    }
+    if s == "Papelera" {
+        return "Papierkorb".clone()
+    }
+    if s == "Los scripts eliminados se guardan aquí si el modo de papelera está activo." {
+        return "Gelöschte Scripts werden hier aufbewahrt, wenn der Papierkorb-Modus aktiviert ist.".clone()
+    }
+    if s == "No hay ningún script instalado" {
+        return "Kein Script installiert".clone()
+    }
+    if s == "Obtener algunos scripts…" {
+        return "Einige Scripts beziehen…".clone()
+    }
+    if s == "Ningún script coincide con el filtro de búsqueda." {
+        return "Kein Script entspricht dem Suchfilter.".clone()
+    }
+    if s == "Buscar actualizaciones de usuarioscripts" {
+        return "Nach Userscript-Updates suchen".clone()
+    }
+    if s == "Crear un nuevo script…" {
+        return "Neues Script erstellen…".clone()
+    }
+    if s == "Panel de control" {
+        return "Dashboard".clone()
+    }
+    if s == "Búsqueda de Userscript" {
+        return "Userscript-Suche".clone()
+    }
+    if s == "Integración de Búsqueda de Userscript:" {
+        return "Userscript-Suche-Integration:".clone()
+    }
+    if s == "Al hacer clic" {
+        return "Beim Klick".clone()
+    }
+    if s == "En el menú de acción" {
+        return "Im Aktionsmenü".clone()
+    }
+    if s == "Añadir al texto de la insignia del icono" {
+        return "Zum Text des Icon-Badges hinzufügen".clone()
+    }
+    if s == "Buscar nuevos scripts…" {
+        return "Nach neuen Scripts suchen…".clone()
+    }
+    if s == "Atajos de teclado" {
+        return "Tastenkürzel".clone()
+    }
+    if s == "Ayuda y funcionamiento" {
+        return "Hilfe und Funktionsweise".clone()
+    }
+    if s == "Servicio de Favicon:" {
+        return "Favicon-Dienst:".clone()
+    }
+    if s == "Nativo" {
+        return "Nativ".clone()
+    }
+    if s == "Externos" {
+        return "Extern".clone()
+    }
+    if s == "Intervalo de Actualización:" {
+        return "Aktualisierungsintervall:".clone()
+    }
+    if s == "Siempre" {
+        return "Immer".clone()
+    }
+    if s == "Nunca" {
+        return "Nie".clone()
+    }
+    if s == "Cada Semana" {
+        return "Wöchentlich".clone()
+    }
+    if s == "Cada Mes" {
+        return "Jeden Monat".clone()
+    }
+    if s == "Actualizar scripts deshabilitados" {
+        return "Deaktivierte Skripts aktualisieren".clone()
+    }
+    if s == "Menú de Acciones" {
+        return "Aktionsmenü".clone()
+    }
+    if s == "Ocultar scripts deshabilitados" {
+        return "Deaktivierte Skripts ausblenden".clone()
+    }
+    if s == "Columnas:" {
+        return "Spalten:".clone()
+    }
+    if s == "Orden de userscript:" {
+        return "Userscript-Reihenfolge:".clone()
+    }
+    if s == "Información de la insignia del icono:" {
+        return "Symbol-Badge-Information:".clone()
+    }
+    if s == "Color de la insignia del icono:" {
+        return "Symbol-Badge-Farbe:".clone()
+    }
+    if s == "Sin texto" {
+        return "Kein Text".clone()
+    }
+    if s == "Instancias de ejecución de todos los tiempos" {
+        return "Ausführungsinstanzen insgesamt".clone()
+    }
+    if s == "Instancias de scripts en ejecución" {
+        return "Laufende Skriptinstanzen".clone()
+    }
+    if s == "Scripts únicos en ejecución" {
+        return "Eindeutige laufende Skripts".clone()
+    }
+    if s == "Posición" {
+        return "Position".clone()
+    }
+    if s == "Filtrar scripts" {
+        return "Skripts filtern".clone()
+    }
+    if s == "Nuevo script" {
+        return "Neues Skript".clone()
+    }
+    if s == "Volver al editor" {
+        return "Zurück zum Editor".clone()
+    }
+    if s == "Deshabilitado (scripts en pausa)" {
+        return "Deaktiviert (Skripts pausiert)".clone()
+    }
+    if s == "«{0}» quiere acceder a {1}" {
+        return "«{0}» möchte auf {1} zugreifen".clone()
+    }
+    if s == "Acceso prohibido" {
+        return "Zugriff verweigert".clone()
+    }
+    if s == "Permiso guardado · reintenta la petición" {
+        return "Berechtigung gespeichert · Anfrage erneut versuchen".clone()
+    }
+    if s == "Permitir una vez" {
+        return "Einmal erlauben".clone()
+    }
+    if s == "Permitir siempre" {
+        return "Immer erlauben".clone()
+    }
+    if s == "Prohibir" {
+        return "Verweigern".clone()
+    }
+    if s == "Userscripts nativos · Blood {0}" {
+        return "Native Userscripts · Blood {0}".clone()
+    }
+    if s == "No se pudo hablar con el service worker: {0}" {
+        return "Keine Verbindung zum Service Worker: {0}".clone()
+    }
+    if s == "sin respuesta" {
+        return "keine Antwort".clone()
+    }
+    if s == "Página no soportada (solo http/https)" {
+        return "Nicht unterstützte Seite (nur http/https)".clone()
+    }
+    if s == "Página actual:" {
+        return "Aktuelle Seite:".clone()
+    }
+    if s == "{0}/{1} activos · {2} en esta página" {
+        return "{0}/{1} aktiv · {2} auf dieser Seite".clone()
+    }
+    if s == "No hay scripts instalados" {
+        return "Keine Skripts installiert".clone()
+    }
+    if s == "Instala tus propios userscripts (.user.js, .ts, .scss…) desde el gestor: pegar código, importar archivos o desde una URL." {
+        return "Eigene Userscripts (.user.js, .ts, .scss…) über den Manager installieren: Code einfügen, Dateien importieren oder von einer URL.".clone()
+    }
+    if s == "Abrir gestor" {
+        return "Manager öffnen".clone()
+    }
+    if s == "Mostrar scripts deshabilitados" {
+        return "Deaktivierte Skripts anzeigen".clone()
+    }
+    if s == "● En esta página" {
+        return "● Auf dieser Seite".clone()
+    }
+    if s == "{0} APIs GM" {
+        return "{0} GM-APIs".clone()
+    }
+    if s == "{0} patrón" {
+        return "{0} Muster".clone()
+    }
+    if s == "{0} patrones" {
+        return "{0} Muster".clone()
+    }
+    if s == "Ejecutar en esta página" {
+        return "Auf dieser Seite ausführen".clone()
+    }
+    if s == "Ejecutar «{0}» ahora en esta pestaña" {
+        return "«{0}» jetzt in diesem Tab ausführen".clone()
+    }
+    if s == "Activa el script para poder ejecutarlo" {
+        return "Skript aktivieren, um es auszuführen".clone()
+    }
+    if s == "La URL actual no coincide con los patrones del script" {
+        return "Die aktuelle URL entspricht nicht den Mustern des Skripts".clone()
+    }
+    if s == "Activar {0}" {
+        return "{0} aktivieren".clone()
+    }
+    if s == "No se pudo recargar" {
+        return "Neu laden nicht möglich".clone()
+    }
+    if s == "Pega la URL en la barra si no se abrió" {
+        return "URL in die Adressleiste einfügen, falls sie nicht geöffnet wurde".clone()
+    }
+    if s == "Tampermonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
+        return "Tampermonkey: {0} öffnen → Details → \"Allow User Scripts\" aktivieren und die Erweiterung neu laden.".clone()
+    }
+    if s == "Falta activar el permiso de user scripts." {
+        return "Die Berechtigung für User Scripts ist nicht aktiviert.".clone()
+    }
+    if s == "En brave://extensions → Detalles de Tampermonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
+        return "In brave://extensions → Tampermonkey-Details «Allow User Scripts» aktivieren und die Erweiterung neu laden.".clone()
+    }
+    if s == "Abrir extensiones" {
+        return "Erweiterungen öffnen".clone()
+    }
+    if s == "Copiar instrucciones" {
+        return "Anweisungen kopieren".clone()
+    }
+    if s == "Comprobando pestaña…" {
+        return "Tab wird überprüft…".clone()
+    }
+    if s == "Userscripts nativos · MV3" {
+        return "Native Userscripts · MV3".clone()
+    }
+    if s == "Abrir el gestor de scripts" {
+        return "Skriptverwaltung öffnen".clone()
+    }
+    if s == "Recargar la pestaña actual" {
+        return "Aktuellen Tab neu laden".clone()
+    }
+    if s == "Activar o pausar todos los usuarioscripts" {
+        return "Alle Userscripts aktivieren oder pausieren".clone()
+    }
+    if s == "Buscar nuevos scripts en Greasy Fork" {
+        return "Neue Skripte auf Greasy Fork suchen".clone()
+    }
+    if s == "Acciones de Bloodmonkey" {
+        return "Bloodmonkey-Aktionen".clone()
+    }
+    if s == "Buscar actualizaciones de los usuarioscripts instalados" {
+        return "Installierte Userscripts auf Updates prüfen".clone()
+    }
+    if s == "Crear un nuevo usuarioscript" {
+        return "Neues Userscript erstellen".clone()
+    }
+    if s == "Abrir Utilidades del panel" {
+        return "Werkzeuge des Dashboards öffnen".clone()
+    }
+    if s == "Abrir el panel de control (Studio)" {
+        return "Dashboard öffnen (Studio)".clone()
+    }
+    if s == "Instalar userscript · Tampermonkey" {
+        return "Userscript installieren · Tampermonkey".clone()
+    }
+    if s == "Descargando el userscript…" {
+        return "Userscript wird heruntergeladen…".clone()
+    }
+    if s == "NOMBRE" {
+        return "NAME".clone()
+    }
+    if s == "AUTOR" {
+        return "AUTOR".clone()
+    }
+    if s == "DESCRIPCIÓN" {
+        return "BESCHREIBUNG".clone()
+    }
+    if s == "FUENTE" {
+        return "QUELLE".clone()
+    }
+    if s == "INCLUIR" {
+        return "EINBINDEN".clone()
+    }
+    if s == "Código fuente" {
+        return "Quellcode".clone()
+    }
+    if s == "¡Los scripts maliciosos pueden violar tu privacidad y actuar en tu nombre! Solo debes instalar scripts de fuentes en las que confíes." {
+        return "Schädliche Skripte können Ihre Privatsphäre verletzen und in Ihrem Namen handeln! Installieren Sie nur Skripte aus vertrauenswürdigen Quellen.".clone()
+    }
+    if s == "Puedes instalarlo manualmente desde el Studio (abrir gestor → Instalar desde URL…)." {
+        return "Installation ist manuell über das Studio möglich (Verwaltung öffnen → Von URL installieren…).".clone()
+    }
+    if s == "Abrir Studio" {
+        return "Studio öffnen".clone()
+    }
+    if s == "Aviso: {0}" {
+        return "Achtung: {0}".clone()
+    }
+    if s == "Publicidad" {
+        return "Werbung".clone()
+    }
+    if s == "Seguimiento" {
+        return "Tracking".clone()
+    }
+    if s == "Minería" {
+        return "Mining".clone()
+    }
+    if s == "Contiene {0}" {
+        return "Enthält {0}".clone()
+    }
+    if s == "Contiene {0}: {1}" {
+        return "Enthält {0}: {1}".clone()
+    }
+    if s == "Sin descripción." {
+        return "Keine Beschreibung.".clone()
+    }
+    if s == "por {0}" {
+        return "von {0}".clone()
+    }
+    if s == "mundo: {0}" {
+        return "Welt: {0}".clone()
+    }
+    if s == "+{0} más" {
+        return "+{0} weitere".clone()
+    }
+    if s == "⚠ El script declara @connect * (puede acceder a cualquier dominio)." {
+        return "⚠ Das Skript deklariert @connect * (kann auf jede Domain zugreifen).".clone()
+    }
+    if s == "Este userscript se ejecutará en las páginas que coincidan con sus @match y podrá usar las APIs que declara. Instálalo solo si confías en su origen." {
+        return "Dieses Userscript wird auf Seiten ausgeführt, die seinen @match-Mustern entsprechen, und kann die deklarierten APIs verwenden. Nur installieren, wenn der Ursprung vertrauenswürdig ist.".clone()
+    }
+    if s == "{0} caracteres" {
+        return "{0} Zeichen".clone()
+    }
+    if s == "El script no tiene metadatos o @match válidos" {
+        return "Das Skript hat keine gültigen Metadaten oder @match-Muster".clone()
+    }
+    if s == "Instalando…" {
+        return "Wird installiert…".clone()
+    }
+    if s == "No se pudo instalar: {0}" {
+        return "Installation fehlgeschlagen: {0}".clone()
+    }
+    if s == "Instalado «{0}» v{1}." {
+        return "»{0}« v{1} installiert.".clone()
+    }
+    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey." {
+        return "»Benutzerskripte zulassen« ist in brave://extensions → Tampermonkey-Details nicht aktiviert.".clone()
+    }
+    if s == "URL no válida." {
+        return "Ungültige URL.".clone()
+    }
+    if s == "No se pudo descargar el script: {0}" {
+        return "Skript konnte nicht heruntergeladen werden: {0}".clone()
+    }
+    if s == "error de red" {
+        return "Netzwerkfehler".clone()
+    }
+    if s == "El núcleo Blood no está disponible." {
+        return "Der Blood-Kern ist nicht verfügbar.".clone()
+    }
+    if s == "El archivo descargado no parece un userscript (no tiene cabecera // ==UserScript==)." {
+        return "Die heruntergeladene Datei sieht nicht wie ein userscript aus (kein // ==UserScript==-Header).".clone()
+    }
+    if s == "Error inesperado: {0}" {
+        return "Unerwarteter Fehler: {0}".clone()
+    }
+    if s == "Actualización disponible: {0} v{1}" {
+        return "Update verfügbar: {0} v{1}".clone()
+    }
+    if s == "Hay {0} actualizaciones de userscripts disponibles" {
+        return "{0} userscript-Updates verfügbar".clone()
+    }
+    if s == "Actualizado: {0} v{1}" {
+        return "Aktualisiert: {0} v{1}".clone()
+    }
+    if s == "Se actualizaron {0} userscripts" {
+        return "{0} userscripts wurden aktualisiert".clone()
+    }
+    if s == "Instalar userscript con Tampermonkey" {
+        return "userscript mit Tampermonkey installieren".clone()
+    }
+    if s == "Por favor, habilita la configuración de extensión «Permitir scripts de usuario»." {
+        return "Bitte die Erweiterungseinstellung »Benutzerskripte zulassen« aktivieren.".clone()
+    }
+    if s == "Abre la página de extensiones → Detalles de Tampermonkey → activa el interruptor" {
+        return "Erweiterungsseite öffnen → Tampermonkey-Details → einschalten".clone()
+    }
+    if s == "Permitir secuencias de comandos del usuario" {
+        return "Benutzerskripte zulassen".clone()
+    }
+    if s == "Después pulsa «Recargar» o el botón Recargar de la tarjeta." {
+        return "Dann »Neu laden« oder die Schaltfläche Neu laden auf der Karte anklicken.".clone()
+    }
+    if s == "Ya lo activé: comprobar" {
+        return "Ich habe es aktiviert: prüfen".clone()
+    }
+    if s == "Userscripts en pausa." {
+        return "Userscripts pausiert.".clone()
+    }
+    if s == "El interruptor «Habilitado» del popup está desactivado: ningún usuarioscript se ejecuta en las páginas." {
+        return "Der Schalter »Aktiviert« im Popup ist aus: kein userscript wird auf Seiten ausgeführt.".clone()
+    }
+    if s == "Reanudar scripts" {
+        return "Skripte fortsetzen".clone()
+    }
+    if s == "Recargar" {
+        return "Neu laden".clone()
+    }
+    if s == "Volver a la lista" {
+        return "Zurück zur Liste".clone()
+    }
+    if s == "-- Por favor, elige una opción --" {
+        return "-- Bitte eine Option wählen --".clone()
+    }
+    if s == "para que un asistente de IA pueda listar, leer, crear, parchear, validar y borrar tus userscripts. Pide el código con la herramienta" {
+        return "damit ein KI-Assistent Ihre userscripts auflisten, lesen, erstellen, patchen, validieren und löschen kann. Code mit dem Werkzeug abrufen".clone()
+    }
+    if s == "y pégalo aquí." {
+        return "und hier einfügen.".clone()
+    }
+    if s == "Sube o descarga tu respaldo (scripts, ajustes y permisos) a un archivo JSON en un servidor WebDAV: Nextcloud, OwnCloud," {
+        return "Backup (Skripte, Einstellungen und Berechtigungen) in eine JSON-Datei auf einem WebDAV-Server hochladen oder daraus herunterladen: Nextcloud, OwnCloud,".clone()
+    }
+    if s == ", etc. Las credenciales nunca se exportan." {
+        return ", usw. Zugangsdaten werden nie exportiert.".clone()
+    }
+    if s == "Instalar desde URL…" {
+        return "Von URL installieren…".clone()
+    }
+    if s == "Gestor dinámico de userscripts para Brave / Chromium (Manifest V3). Núcleo Blood" {
+        return "Dynamischer Userscript-Manager für Brave / Chromium (Manifest V3). Blood-Kern".clone()
+    }
+    if s == "Instala, edita y ejecuta tus propios userscripts sin scripts empaquetados ni catálogo fijo. Los scripts viven en chrome.storage.local y se registran con la API chrome.userScripts (mundo aislado USER_SCRIPT con worldId propio, o MAIN con puente). La lógica (metadatos, plan, matching, @connect, versiones, presentación de la lista y transpiladores TypeScript/SCSS) corre en el núcleo Blood compilado a WebAssembly." {
+        return "Eigene userscripts installieren, bearbeiten und ausführen – ohne mitgelieferte Skripte oder festen Katalog. Skripte liegen in chrome.storage.local und werden über die chrome.userScripts-API registriert (isolierte USER_SCRIPT-Welt mit eigener worldId oder MAIN mit Brücke). Die Logik (Metadaten, Plan, Matching, @connect, Versionen, Listendarstellung und TypeScript/SCSS-Transpiler) läuft im zu WebAssembly kompilierten Blood-Kern.".clone()
+    }
+    if s == "Extensión" {
+        return "Erweiterung".clone()
+    }
+    if s == "Núcleo Blood" {
+        return "Blood-Kern".clone()
+    }
+    if s == "Scripts instalados" {
+        return "Installierte Skripte".clone()
+    }
+    if s == "Permisos" {
+        return "Berechtigungen".clone()
+    }
+    if s == ": CodeMirror con resaltado, búsqueda (Ctrl+F), autocompletado de @ y APIs GM (Ctrl+Espacio), chequeo de sintaxis con Acorn y plantillas JS/TS/SCSS." {
+        return ": CodeMirror mit Hervorhebung, Suche (Ctrl+F), Autovervollständigung für @-Direktiven und GM-APIs (Ctrl+Leertaste), Syntaxprüfung mit Acorn und JS/TS/SCSS-Vorlagen.".clone()
+    }
+    if s == ": todos los GM_* clásicos y el namespace GM.* con promesas; almacenamiento, estilos, elementos, recursos, menú, notificaciones, pestañas, cookies, audio y XHR completo." {
+        return ": alle klassischen GM_* APIs und den Promise-basierten GM.*-Namespace; Speicher, Stile, Elemente, Ressourcen, Menü, Benachrichtigungen, Tabs, Cookies, Audio und vollständiges XHR.".clone()
+    }
+    if s == ": @connect aplicado con avisos y permisos revocables; SRI en @require/@resource; avisos @antifeature en la instalación." {
+        return ": @connect wird mit Abfragen und widerrufbaren Berechtigungen durchgesetzt; SRI bei @require/@resource; @antifeature-Warnungen bei der Installation.".clone()
+    }
+    if s == ": actualizaciones automáticas, página de instalación con confirmación, papelera, respaldo JSON y exportación/importación." {
+        return ": automatische Updates, Installationsbestätigungsseite, Papierkorb, JSON-Backup und Export/Import.".clone()
+    }
+    if s == "Incluye servidor MCP propio, sincronización WebDAV, despliegue gestionado con chrome.storage.managed, @include/@exclude con regex, @run-at document-body y context-menu, editor de almacenamiento GM y mensajería entre userscripts. Pendiente del roadmap: editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox. Detalle en docs/TAMPERMONKEY_PARITY.md." {
+        return "Enthält einen eigenen MCP-Server, WebDAV-Synchronisierung, verwaltete Bereitstellung mit chrome.storage.managed, Regex-@include/@exclude, @run-at document-body und context-menu, einen GM-Speichereditor und userscript-Messaging. Noch offen in der Roadmap: externer VS-Code-Editor, OAuth-Synchronisierung (Drive/Dropbox/OneDrive) und Firefox-Port. Details in docs/TAMPERMONKEY_PARITY.md.".clone()
+    }
+    if s == "— Guardar el script en el editor" {
+        return "— Skript im Editor speichern".clone()
+    }
+    if s == "— Buscar en el editor (CodeMirror)" {
+        return "— Im Editor suchen (CodeMirror)".clone()
+    }
+    if s == "— Autocompletado de directivas @ y APIs GM" {
+        return "— Autovervollständigung für @-Direktiven und GM-APIs".clone()
+    }
+    if s == "— Deshacer / rehacer en el editor" {
+        return "— Rückgängig / Wiederholen im Editor".clone()
+    }
+    if s == "— Abrir el script seleccionado en la lista" {
+        return "— Das ausgewählte Script in der Liste öffnen".clone()
+    }
+    if s == ": pestaña Userscripts instalados → botón + de la barra de pestañas, o Utilidades → Importar desde URL / Importar desde archivo." {
+        return ": Tab „Installierte Userscripts“ → Schaltfläche + in der Tableiste, oder Werkzeuge → Von URL importieren / Aus Datei importieren.".clone()
+    }
+    if s == ": los scripts habilitados se registran con chrome.userScripts y se ejecutan solos en las páginas que coinciden con sus @match/@include." {
+        return ": aktivierte Scripts werden mit chrome.userScripts registriert und laufen automatisch auf Seiten, die ihren @match/@include-Mustern entsprechen.".clone()
+    }
+    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Tampermonkey." {
+        return ": Scripts mit @run-at context-menu werden über das Popup (Auf dieser Seite ausführen) oder über das Kontextmenü von Tampermonkey gestartet.".clone()
+    }
+    if s == ": si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en brave://extensions." {
+        return ": fehlt «Allow User Scripts», zeigen Studio und Popup einen Hinweis mit Anleitung zum Aktivieren unter brave://extensions.".clone()
+    }
+    if s == ": integración con asistentes de IA y sincronización de respaldos en Configuración." {
+        return ": Integration mit KI-Assistenten und Backup-Synchronisierung in den Einstellungen.".clone()
+    }
+    if s == "Tam - Tu bot de servicio" {
+        return "Tam – Ihr Service-Bot".clone()
+    }
+    if s == "¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?" {
+        return "Möchten Sie wissen, wie Sie Tampermonkey den Zugriff auf lokale Datei-URIs erlauben?".clone()
+    }
+    if s == "¿Necesitas ayuda para sincronizar todos tus scripts instalados con otro navegador?" {
+        return "Benötigen Sie Hilfe beim Synchronisieren aller installierten Scripts mit einem anderen Browser?".clone()
+    }
+    if s == "¿Te gustaría saber cómo exportar e importar tus scripts?" {
+        return "Möchten Sie wissen, wie Sie Ihre Scripts exportieren und importieren?".clone()
+    }
+    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Tampermonkey?" {
+        return "Benötigen Sie Hilfe beim Finden der Ausgabe der Tampermonkey-Konsole?".clone()
+    }
+    if s == "Desactivar" {
+        return "Deaktivieren".clone()
+    }
+    if s == "Tema claro / oscuro" {
+        return "Helles / dunkles Design".clone()
+    }
+    if s == "Recarga la extensión" {
+        return "Erweiterung neu laden".clone()
+    }
+    if s == "Secciones" {
+        return "Abschnitte".clone()
+    }
+    if s == "Cerrar el editor" {
+        return "Editor schließen".clone()
+    }
+    if s == "Ordenar" {
+        return "Sortieren".clone()
+    }
+    if s == "Filtrar" {
+        return "Filtern".clone()
+    }
+    if s == "Filtrar por etiqueta" {
+        return "Nach Tag filtern".clone()
+    }
+    if s == "Seleccionar todos" {
+        return "Alle auswählen".clone()
+    }
+    if s == "Seleccionar todos los scripts" {
+        return "Alle Scripts auswählen".clone()
+    }
+    if s == "Número de fila" {
+        return "Zeilennummer".clone()
+    }
+    if s == "Acción para los scripts seleccionados" {
+        return "Aktion für die ausgewählten Scripts".clone()
+    }
+    if s == "Pestañas del script" {
+        return "Script-Tabs".clone()
+    }
+    if s == "Menú del editor" {
+        return "Editor-Menü".clone()
+    }
+    if s == "Guardar (Ctrl+S)" {
+        return "Speichern (Ctrl+S)".clone()
+    }
+    if s == "p. ej. descargas" {
+        return "z. B. Downloads".clone()
+    }
+    if s == "Script movido a la papelera" {
+        return "Script in den Papierkorb verschoben".clone()
+    }
+    if s == "Script eliminado" {
+        return "Script gelöscht".clone()
+    }
+    if s == "Clave GM eliminada" {
+        return "GM-Schlüssel gelöscht".clone()
+    }
+    if s == "Clave GM guardada (recarga la página del sitio para que el script la lea)" {
+        return "GM-Schlüssel gespeichert (Seite der Website neu laden, damit das Script ihn liest)".clone()
+    }
+    if s == "No se pudo guardar en el almacenamiento GM" {
+        return "Speichern im GM-Speicher nicht möglich".clone()
+    }
+    if s == "Script gestionado por política: no se puede eliminar" {
+        return "Richtlinienverwaltetes Script: kann nicht gelöscht werden".clone()
+    }
+    if s == "Error desconocido" {
+        return "Unbekannter Fehler".clone()
+    }
+    if s == "El archivo descargado no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar." {
+        return "Die heruntergeladene Datei enthält keine ==UserScript==-Kopfzeile; eine Vorlage mit Beispiel-@match wurde geöffnet. Die @match anpassen und auf Speichern klicken.".clone()
+    }
+    if s == "No se pudo instalar." {
+        return "Installation nicht möglich.".clone()
+    }
+    if s == "@run-at guardado · recarga la página para aplicarlo" {
+        return "@run-at gespeichert · Seite neu laden, um es anzuwenden".clone()
+    }
+    if s == "Ajuste de actualizaciones guardado" {
+        return "Update-Einstellung gespeichert".clone()
+    }
+    if s == "Activado · recarga la página para aplicarlo" {
+        return "Aktiviert · Seite neu laden, um es anzuwenden".clone()
+    }
+    if s == "Desactivado · recarga la página para aplicarlo" {
+        return "Deaktiviert · Seite neu laden, um es anzuwenden".clone()
+    }
+    if s == "Búsqueda de Userscript guardada" {
+        return "Userscript-Suche gespeichert".clone()
+    }
+    if s == "No se pudo guardar la búsqueda de Userscript" {
+        return "Userscript-Suche konnte nicht gespeichert werden".clone()
+    }
+    if s == "No se pudieron guardar las etiquetas" {
+        return "Tags konnten nicht gespeichert werden".clone()
+    }
+    if s == "Plantilla guardada" {
+        return "Vorlage gespeichert".clone()
+    }
+    if s == "No se pudo guardar la plantilla" {
+        return "Vorlage konnte nicht gespeichert werden".clone()
+    }
+    if s == "Scripts reanudados" {
+        return "Scripts fortgesetzt".clone()
+    }
+    if s == "No se pudieron reanudar los scripts" {
+        return "Scripts konnten nicht fortgesetzt werden".clone()
+    }
+    if s == "Intervalo de Actualización guardado" {
+        return "Aktualisierungsintervall gespeichert".clone()
+    }
+    if s == "No se pudo guardar el intervalo" {
+        return "Intervall konnte nicht gespeichert werden".clone()
+    }
+    if s == "Menú de Acciones guardado" {
+        return "Aktionsmenü gespeichert".clone()
+    }
+    if s == "No se pudo guardar el Menú de Acciones" {
+        return "Aktionsmenü konnte nicht gespeichert werden".clone()
+    }
+    if s == "Token de acceso revocado (credenciales WebDAV borradas)" {
+        return "Zugriffstoken widerrufen (WebDAV-Zugangsdaten gelöscht)".clone()
+    }
+    if s == "No se pudo revocar el token" {
+        return "Token konnte nicht widerrufen werden".clone()
+    }
+    if s == "Blood no disponible" {
+        return "Blood nicht verfügbar".clone()
+    }
+    if s == "Tu gestor de userscripts" {
+        return "Ihr Userscript-Manager".clone()
+    }
+    if s == "Actualizaciones disponibles ({0})" {
+        return "Updates verfügbar ({0})".clone()
+    }
+    if s == " · modificado localmente (se sobrescribirá)" {
+        return " · lokal geändert (wird überschrieben)".clone()
+    }
+    if s == "Actualizar" {
+        return "Aktualisieren".clone()
+    }
+    if s == "Descartar" {
+        return "Verwerfen".clone()
+    }
+    if s == "La papelera está vacía." {
+        return "Der Papierkorb ist leer.".clone()
+    }
+    if s == "eliminado {0}" {
+        return "gelöscht {0}".clone()
+    }
+    if s == "Restaurar" {
+        return "Wiederherstellen".clone()
+    }
+    if s == "Vaciar papelera" {
+        return "Papierkorb leeren".clone()
+    }
+    if s == "¿Vaciar la papelera? No se puede deshacer." {
+        return "Papierkorb leeren? Dies kann nicht rückgängig gemacht werden.".clone()
+    }
+    if s == "{0} seleccionado" {
+        return "{0} ausgewählt".clone()
+    }
+    if s == "{0} seleccionados" {
+        return "{0} ausgewählt".clone()
+    }
+    if s == "¿Eliminar {0} script(s) seleccionado(s)?" {
+        return "{0} ausgewählte(s) Script(s) löschen?".clone()
+    }
+    if s == " No se puede deshacer." {
+        return " Kann nicht rückgängig gemacht werden.".clone()
+    }
+    if s == " Se moverán a la papelera." {
+        return " Sie werden in den Papierkorb verschoben.".clone()
+    }
+    if s == "Se ejecuta en cualquier sitio web" {
+        return "Läuft auf jeder Website".clone()
+    }
+    if s == "Abrir {0} · {1}" {
+        return "{0} · {1} öffnen".clone()
+    }
+    if s == "{0} dominios asociados" {
+        return "{0} zugeordnete Domains".clone()
+    }
+    if s == "Abrir sitio: {0}" {
+        return "Website öffnen: {0}".clone()
+    }
+    if s == "Abrir sitio del script" {
+        return "Script-Website öffnen".clone()
+    }
+    if s == "Seleccionar «{0}»" {
+        return "«{0}» auswählen".clone()
+    }
+    if s == "Seleccionar {0}" {
+        return "{0} auswählen".clone()
+    }
+    if s == "Activar" {
+        return "Aktivieren".clone()
+    }
+    if s == "Se ejecuta en sitios https" {
+        return "Läuft auf https-Websites".clone()
+    }
+    if s == "Sin sitios http(s)" {
+        return "Keine http(s)-Websites".clone()
+    }
+    if s == "{0} bytes de código" {
+        return "{0} Bytes Code".clone()
+    }
+    if s == "Página de inicio: {0}" {
+        return "Startseite: {0}".clone()
+    }
+    if s == "Abrir página de inicio de {0}" {
+        return "Startseite von {0} öffnen".clone()
+    }
+    if s == "Sin página de inicio" {
+        return "Keine Startseite".clone()
+    }
+    if s == "CodeMirror · {0} · Lín {1}, Col {2}" {
+        return "CodeMirror · {0} · Z {1}, Sp {2}".clone()
+    }
+    if s == "Script" {
+        return "Script".clone()
+    }
+    if s == "sin guardar" {
+        return "ungespeichert".clone()
+    }
+    if s == "Permisos @connect:" {
+        return "@connect-Berechtigungen:".clone()
+    }
+    if s == "todos los dominios ✕" {
+        return "alle Domains ✕".clone()
+    }
+    if s == "Revocar permiso para todos los dominios" {
+        return "Berechtigung für alle Domains widerrufen".clone()
+    }
+    if s == "Revocar permiso" {
+        return "Berechtigung widerrufen".clone()
+    }
+    if s == "{0} clave" {
+        return "{0} Schlüssel".clone()
+    }
+    if s == "{0} claves" {
+        return "{0} Schlüssel".clone()
+    }
+    if s == "Borrar la clave «{0}» del almacenamiento GM" {
+        return "Schlüssel «{0}» aus dem GM-Speicher löschen".clone()
+    }
+    if s == "¿Borrar la clave GM «{0}» en {1}?" {
+        return "GM-Schlüssel «{0}» in {1} löschen?".clone()
+    }
+    if s == "nueva clave" {
+        return "neuer Schlüssel".clone()
+    }
+    if s == "valor JSON, p. ej. \"hola\" o {\"a\":1}" {
+        return "JSON-Wert, z. B. \"hallo\" oder {\"a\":1}".clone()
+    }
+    if s == "Hay cambios sin guardar. ¿Descartarlos y cerrar el editor?" {
+        return "Es gibt ungespeicherte Änderungen. Verwerfen und den Editor schließen?".clone()
+    }
+    if s == "¿Guardar los cambios de «{0}»?" {
+        return "Änderungen an «{0}» speichern?".clone()
+    }
+    if s == "Política gestionada activa" {
+        return "Verwaltete Richtlinie aktiv".clone()
+    }
+    if s == "Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
+        return "Tampermonkey wird von Ihrer Administration konfiguriert (chrome.storage.managed). Einstellungen und erzwungene Skripte sind im Studio gesperrt.".clone()
+    }
+    if s == "Ajustes forzados: {0}" {
+        return "Erzwungene Einstellungen: {0}".clone()
+    }
+    if s == "Scripts forzados: {0}" {
+        return "Erzwungene Skripte: {0}".clone()
+    }
+    if s == "Dominios bloqueados (sin userscripts): {0}" {
+        return "Blockierte Domains (keine userscripts): {0}".clone()
+    }
+    if s == "Edición de scripts deshabilitada" {
+        return "Bearbeiten von Skripten deaktiviert".clone()
+    }
+    if s == "Eliminación de scripts deshabilitada" {
+        return "Löschen von Skripten deaktiviert".clone()
+    }
+    if s == "Avisos: {0}" {
+        return "Warnungen: {0}".clone()
+    }
+    if s == "Forzado por la política gestionada" {
+        return "Durch die verwaltete Richtlinie erzwungen".clone()
+    }
+    if s == "Sin etiquetas del sistema (añade alguna abajo)" {
+        return "Keine System-Tags (unten eines hinzufügen)".clone()
+    }
+    if s == "Quitar etiqueta «{0}»" {
+        return "Tag «{0}» entfernen".clone()
+    }
+    if s == "Quitar etiqueta {0}" {
+        return "Tag {0} entfernen".clone()
+    }
+    if s == "Cada {0} horas" {
+        return "Alle {0} Stunden".clone()
+    }
+    if s == "Configurado" {
+        return "Konfiguriert".clone()
+    }
+    if s == "Sin configurar" {
+        return "Nicht konfiguriert".clone()
+    }
+    if s == "Conectado (puerto {0})" {
+        return "Verbunden (Port {0})".clone()
+    }
+    if s == "Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?" {
+        return "Tampermonkey wird neu geladen, um die Änderungen anzuwenden. Fortfahren?".clone()
+    }
+    if s == "Copiado ✓" {
+        return "Kopiert ✓".clone()
+    }
+    if s == "Buscando…" {
+        return "Suche läuft…".clone()
+    }
+    if s == "Subido ({0} scripts)" {
+        return "Hochgeladen ({0} Skripte)".clone()
+    }
+    if s == "Error: {0}" {
+        return "Fehler: {0}".clone()
+    }
+    if s == "no se pudo subir" {
+        return "Hochladen fehlgeschlagen".clone()
+    }
+    if s == "no se pudo descargar" {
+        return "Herunterladen fehlgeschlagen".clone()
+    }
+    if s == "Descargado: {0} nuevos, {1} actualizados" {
+        return "Heruntergeladen: {0} neue, {1} aktualisierte".clone()
+    }
+    if s == "Guardado y compilado con el núcleo Blood ({0})" {
+        return "Gespeichert und mit dem Blood-Kern kompiliert ({0})".clone()
+    }
+    if s == "⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute." {
+        return "⚠ Das Skript ist gespeichert, aber «User Scripts zulassen» muss aktiviert werden, damit es ausgeführt wird.".clone()
+    }
+    if s == "WebDAV: {0}" {
+        return "WebDAV: {0}".clone()
+    }
+    if s == "Estilo" {
+        return "Stil".clone()
+    }
+    if s == "Sitio: {0}" {
+        return "Website: {0}".clone()
+    }
+    if s == "Buscar actualizaciones…" {
+        return "Nach Updates suchen…".clone()
+    }
+    if s == "No se pudo buscar actualizaciones: {0}" {
+        return "Suche nach Updates fehlgeschlagen: {0}".clone()
+    }
+    if s == "Se actualizaron {0} usuarioscripts" {
+        return "{0} userscripts wurden aktualisiert".clone()
+    }
+    if s == "(en Chrome:" {
+        return "(in Chrome:".clone()
+    }
+    if s == "). Después pulsa «Recargar» o el botón Recargar de la tarjeta." {
+        return "). Danach «Neu laden» oder die Schaltfläche Neu laden auf der Karte anklicken.".clone()
+    }
+    if s == "Conecta con" {
+        return "Verbinden mit".clone()
+    }
+    if s == "Ciclo de vida" {
+        return "Lebenszyklus".clone()
+    }
+    if s == "Ejecutar" {
+        return "Ausführen".clone()
+    }
+    if s == "Ejecución manual" {
+        return "Manueller Lauf".clone()
+    }
+    if s == "Permiso" {
+        return "Berechtigung".clone()
+    }
+    if s == "MCP y WebDAV" {
+        return "MCP und WebDAV".clone()
+    }
+    if s == "productividad, twitch, descargas" {
+        return "Produktivität, Twitch, Downloads".clone()
+    }
+    if s == "Borrar" {
+        return "Löschen".clone()
+    }
+    if s == "¡Actualizado a la versión {0}!" {
+        return "Auf Version {0} aktualisiert!".clone()
+    }
+    if s == "Haz clic aquí para ver los cambios recientes" {
+        return "Hier klicken, um die letzten Änderungen zu sehen".clone()
+    }
+    if s == "¿Eliminar el script «{0}»? No se puede deshacer." {
+        return "Script «{0}» löschen? Dies kann nicht rückgängig gemacht werden.".clone()
+    }
+    if s == "¿Eliminar el script «{0}»? Se moverá a la papelera." {
+        return "Script «{0}» löschen? Es wird in den Papierkorb verschoben.".clone()
+    }
+    if s == "Subida automática tras los cambios (y fusión al iniciar el navegador)" {
+        return "Automatischer Upload nach Änderungen (und Zusammenführung beim Browserstart)".clone()
+    }
+    if s == "Mantenimiento" {
+        return "Wartung".clone()
+    }
+    if s == "Reiniciar extensión" {
+        return "Erweiterung neu starten".clone()
+    }
+    if s == "Restablecer valores de fábrica" {
+        return "Auf Werkseinstellungen zurücksetzen".clone()
+    }
+    if s == "¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
+        return "Tampermonkey auf Werkseinstellungen zurücksetzen? Alle Scripts, Einstellungen und Daten werden gelöscht.".clone()
+    }
+    if s == "No se pudo restablecer de fábrica: {0}" {
+        return "Zurücksetzen auf Werkseinstellungen fehlgeschlagen: {0}".clone()
+    }
+    if s == "Tampermonkey restablecido de fábrica" {
+        return "Tampermonkey auf Werkseinstellungen zurückgesetzt".clone()
+    }
+    if s == "La política gestionada impide restablecer de fábrica." {
+        return "Die verwaltete Richtlinie verhindert das Zurücksetzen auf Werkseinstellungen.".clone()
+    }
+    if s == "error" {
+        return "Fehler".clone()
+    }
+    "".clone()
+}
+
+test "translate_text: espanol, ingles, portugues, frances, aleman y textos desconocidos" {
     let u = ctl(0x1f)
     assert translate_text("es${u}Configuración") == "Configuración"
     assert translate_text("en${u}Configuración") == "Settings"
@@ -3946,7 +7845,15 @@ test "translate_text: espanol, ingles, portugues y textos desconocidos" {
     assert translate_text("pt${u}No se pudo actualizar: {0}") == "Não foi possível atualizar: {0}"
     assert translate_text("pt${u}Nombre de mi script") == "Nombre de mi script"
     assert translate_text("pt-BR${u}Páginas en lista negra:") == "Páginas na lista negra:"
-    assert translate_text("fr${u}Configuración") == "Configuración"
+    assert translate_text("fr${u}Configuración") == "Paramètres"
+    assert translate_text("fr-FR${u}Userscripts instalados") == "Userscripts installés"
+    assert translate_text("fr${u}Nombre de mi script") == "Nombre de mi script"
+    assert translate_text("fr${u}Guardado «{0}» v{1}") == "Enregistré «{0}» v{1}"
+    assert translate_text("de${u}Configuración") == "Einstellungen"
+    assert translate_text("de-DE${u}Userscripts instalados") == "Installierte userscripts"
+    assert translate_text("de${u}Nombre de mi script") == "Nombre de mi script"
+    assert translate_text("de${u}Guardado «{0}» v{1}") == "«{0}» v{1} gespeichert"
     assert translate_text("en${u}") == ""
     assert translate_text("sin separador") == "sin separador"
 }
+
