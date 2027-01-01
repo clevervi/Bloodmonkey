@@ -111,7 +111,13 @@ Metodología, todas las cifras, capturas lado a lado y limitaciones: [docs/COMPA
 
 ```powershell
 # Núcleo WASM + comprobaciones del repositorio (no necesita clang)
-node tools\validate.mjs                  # 513 comprobaciones
+node tools\validate.mjs                  # 516 comprobaciones
+
+# Smoke test E2E real sobre Brave/Chromium headless
+node tools\e2e-smoke.mjs
+
+# Generar ZIP limpio de la extensión + SHA256SUMS.txt en dist/
+node tools\package.mjs
 
 # Paquete Blood
 cd blood
@@ -119,7 +125,7 @@ blood check .
 blood test --engine vm                   # 68 tests
 ```
 
-El repositorio incluye integración continua ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `validate.mjs` y `blood check` / `blood test` en cada push.
+El repositorio incluye integración continua ([.github/workflows/ci.yml](.github/workflows/ci.yml): `validate.mjs`, empaquetado ZIP, smoke test E2E en Chromium y `blood check` / `blood test`) y publicación automática de releases al crear un tag `v*` ([.github/workflows/release.yml](.github/workflows/release.yml)).
 
 ## Licencia
 

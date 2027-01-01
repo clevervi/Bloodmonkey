@@ -52,11 +52,13 @@ Para probar la extensión a mano: `brave://extensions` → *Modo de desarrollado
 
 ```powershell
 node tools\validate.mjs           # comprobaciones del repositorio y del WASM
+node tools\e2e-smoke.mjs          # smoke test E2E real sobre Brave/Chromium headless
+node tools\package.mjs            # verifica el empaquetado ZIP limpio en dist/
 cd blood; blood check .; blood test --engine vm; cd ..
 ```
 
 - Si tocas la interfaz o el service worker, prueba a mano el flujo afectado en un perfil limpio (cargar extensión, activar el interruptor de user scripts, instalar un script de `examples/` o desde URL).
-- Las pruebas E2E (CDP sobre Brave headless) se mantienen fuera del repositorio por su tamaño; si añades una función nueva, describe en el PR cómo la has comprobado (comandos, capturas o pasos).
+- Para publicar una versión nueva, sube la versión en `manifest.json`, crea el tag `vX.Y.Z` y empújalo: [`.github/workflows/release.yml`](.github/workflows/release.yml) validará todo y adjuntará el ZIP limpio y `SHA256SUMS.txt` a la Release de GitHub.
 
 ## Commits y pull requests
 

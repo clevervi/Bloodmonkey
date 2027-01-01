@@ -7,4 +7,5 @@ Thumbs.db
 # Salidas de compilación de Blood (no versionadas)
 blood/out/
 blood/target/
+dist/
 *.tmp

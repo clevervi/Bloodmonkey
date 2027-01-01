@@ -110,7 +110,13 @@ Method, every number, side-by-side screenshots and limitations: [docs/COMPARATIV
 
 ```powershell
 # WASM core + repository checks (no clang needed)
-node tools\validate.mjs                  # 513 checks
+node tools\validate.mjs                  # 516 checks
+
+# Real E2E smoke test on headless Brave/Chromium
+node tools\e2e-smoke.mjs
+
+# Build clean extension ZIP + SHA256SUMS.txt in dist/
+node tools\package.mjs
 
 # Blood package
 cd blood
@@ -118,7 +124,7 @@ blood check .
 blood test --engine vm                   # 68 tests
 ```
 
-Continuous integration is configured in [.github/workflows/ci.yml](.github/workflows/ci.yml): `validate.mjs` and `blood check` / `blood test` on every push.
+Continuous integration is configured in [.github/workflows/ci.yml](.github/workflows/ci.yml) (`validate.mjs`, ZIP packaging, Chromium E2E smoke test and `blood check` / `blood test`), and automated tagged releases (`v*`) in [.github/workflows/release.yml](.github/workflows/release.yml).
 
 ## License
 

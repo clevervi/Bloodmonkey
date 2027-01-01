@@ -58,7 +58,7 @@ for (const rel of [manifest.background.service_worker, manifest.action.default_p
 for (const rel of ['scripts', 'meta', 'main', 'catalog.js', 'tools/build_catalog.py']) {
   check(!fs.existsSync(path.join(ROOT, rel)), 'no viene empaquetado ' + rel);
 }
-const jsFiles = ['background.js', 'bridge.js', 'core.js', 'gm-core.js', 'transport-user.js', 'transport-main.js', 'popup.js', 'manager.js', 'install.js'];
+const jsFiles = ['background.js', 'bridge.js', 'core.js', 'gm-core.js', 'transport-user.js', 'transport-main.js', 'popup.js', 'manager.js', 'install.js', 'tools/package.mjs', 'tools/e2e-smoke.mjs'];
 for (const f of jsFiles) {
   let syntaxOk = true;
   try {
@@ -798,6 +798,7 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
     check(fs.existsSync(path.join(ROOT, '.editorconfig')) && fs.existsSync(path.join(ROOT, '.gitattributes')), '2.41: higiene del repositorio (.editorconfig y .gitattributes)');
     check(forbidden.every((w) => !bloodFiles.toLowerCase().includes(w) && !valSrc.toLowerCase().includes(w)), '2.41: fixtures de prueba saneados con dominios RFC 2606');
     check(contains(mcss, '--ctrl-bg: #24242b') && contains(mcss, 'background: var(--ctrl-bg);') && contains(icss, 'background: var(--primary);') && contains(read('popup.css'), 'border-radius: 999px;'), '2.41: UI moderna coherente en claro y oscuro (controles dark-aware, interruptores píldora y botones primarios)');
+    check(fs.existsSync(path.join(ROOT, 'tools/package.mjs')) && fs.existsSync(path.join(ROOT, 'tools/e2e-smoke.mjs')) && fs.existsSync(path.join(ROOT, '.github/workflows/release.yml')) && contains(read('.gitignore'), 'dist/'), '2.41: empaquetador ZIP, smoke test E2E, workflow de release y dist/ en .gitignore');
   }
 
 console.log(fail ? `\n${fail} FALLOS de ${total}` : `\nTODO OK (${total} comprobaciones)`);
