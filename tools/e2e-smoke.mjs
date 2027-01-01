@@ -150,6 +150,28 @@ async function evalIn(cdp, expression) {
   return r.result ? r.result.value : undefined;
 }
 
+async function waitForExtPage(cdp, extId, timeoutMs = 15000) {
+  const start = Date.now();
+  let last = null;
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const state = await evalIn(cdp, `({
+        href: location.href,
+        ready: document.readyState,
+        hasRuntime: typeof chrome !== 'undefined' && !!(chrome.runtime && chrome.runtime.sendMessage)
+      })`);
+      last = state;
+      if (state && state.href.startsWith(`chrome-extension://${extId}/`) && state.ready === 'complete' && state.hasRuntime) {
+        return;
+      }
+    } catch (e) {
+      last = String(e.message || e);
+    }
+    await sleep(200);
+  }
+  throw new Error(`La página de la extensión no inicializó chrome.runtime (último estado: ${JSON.stringify(last)})`);
+}
+
 const SMOKE_SCRIPT = `// ==UserScript==
 // @name         Smoke Test Demo
 // @namespace    https://smoke.example.com/demo
@@ -204,6 +226,7 @@ async function main() {
     ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
     `--user-data-dir=${profileDir}`,
     `--remote-debugging-port=${port}`,
+    `--disable-extensions-except=${ROOT}`,
     `--load-extension=${ROOT}`,
     '--window-size=1280,800',
     'about:blank',
@@ -233,7 +256,8 @@ async function main() {
     cdp = await connectWs(target.webSocketDebuggerUrl);
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
-    await sleep(900);
+    await waitForExtPage(cdp, extId);
+    await sleep(400);
 
     // 1. Estado inicial del gestor y núcleo Blood WASM
     const mgrInfo = await evalIn(cdp, `(async () => {
@@ -262,7 +286,8 @@ async function main() {
     check(saveRes.ok && Boolean(savedId), 'SD_SAVE_SCRIPT: guarda script de prueba', JSON.stringify(saveRes));
 
     await cdp.send('Page.navigate', { url: `chrome-extension://${extId}/manager.html` });
-    await sleep(900);
+    await waitForExtPage(cdp, extId);
+    await sleep(500);
 
     const rowCount = await evalIn(cdp, `document.querySelectorAll('#scriptList .script-item').length`);
     check(rowCount === 1, 'manager.html: lista renderiza el script guardado', `filas=${rowCount}`);
@@ -286,7 +311,8 @@ async function main() {
     // 4. Popup sin overflow horizontal y listando el script
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 388, height: 580, deviceScaleFactor: 1, mobile: false });
     await cdp.send('Page.navigate', { url: `chrome-extension://${extId}/popup.html` });
-    await sleep(900);
+    await waitForExtPage(cdp, extId);
+    await sleep(500);
     const popInfo = await evalIn(cdp, `({
       items: document.querySelectorAll('#list .script').length,
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -301,7 +327,8 @@ async function main() {
     // 5. Página de instalación con URL local
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 780, deviceScaleFactor: 1, mobile: false });
     await cdp.send('Page.navigate', { url: `chrome-extension://${extId}/install.html?url=${encodeURIComponent(demoUrl)}` });
-    await sleep(1000);
+    await waitForExtPage(cdp, extId);
+    await sleep(700);
     const instInfo = await evalIn(cdp, `({
       name: (document.getElementById('name') || {}).textContent || '',
       chips: document.querySelectorAll('#chips .chip').length,
