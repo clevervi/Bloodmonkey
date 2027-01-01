@@ -45,6 +45,7 @@ const DEFAULT_SETTINGS = {
   webdavUrl: '',
   webdavUser: '',
   webdavPass: '',
+  webdavAutoSync: false,
   newScriptTemplate: '',
   blacklist: '',
   globalEnabled: true,
@@ -640,8 +641,9 @@ async function saveSettingsNow(patch) {
       next.requireBlacklist = String(blo.requireBlacklist || '');
     }
   }
-  // Idioma de la interfaz para notificaciones y menú del SW (es/en; base para más idiomas).
+  // Idioma de la interfaz para notificaciones y menú del SW (es/en/pt).
   next.uiLang = next.uiLang === 'en' || next.uiLang === 'pt' ? next.uiLang : 'es';
+  next.webdavAutoSync = next.webdavAutoSync === true || next.webdavAutoSync === 1 || next.webdavAutoSync === '1' || next.webdavAutoSync === 'true';
   applySettingsCache(next);
   settingsCache = next;
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
@@ -2579,7 +2581,98 @@ async function webdavUpload() {
   return { ok: true, status: res.status, scripts: exp.data.scripts.length };
 }
 
+// Sincronización automática WebDAV (webdavAutoSync): sube el respaldo tras cambios locales (debounce) y
+// fusiona al iniciar el navegador. Los cambios provocados por una descarga no vuelven a disparar subida.
+const AUTO_WEBDAV_DEBOUNCE_MS = 8000;
+let autoWebdavTimer = null;
+let autoWebdavRunning = null;
+let autoWebdavDirty = false;
+let autoWebdavInternal = false;
+let lastAutoWebdav = { at: 0, ok: null, action: '', error: '', scripts: 0, reason: '' };
+
+async function autoWebdavConfigured() {
+  try {
+    const st = await getSettings();
+    return { on: !!st.webdavAutoSync, url: String(st.webdavUrl || '').trim() };
+  } catch (_) {
+    return { on: false, url: '' };
+  }
+}
+
+async function autoWebdavUpload(reason) {
+  const cfg = await autoWebdavConfigured();
+  if (!cfg.on || !/^https?:\/\//i.test(cfg.url)) return { ok: false, skipped: 'off' };
+  let res;
+  try {
+    res = await webdavUpload();
+  } catch (e) {
+    res = { ok: false, error: String((e && e.message) || e) };
+  }
+  lastAutoWebdav = { at: Date.now(), ok: !!res.ok, action: 'upload', error: res.ok ? '' : String(res.error || ''), scripts: res.scripts || 0, reason: reason || 'change' };
+  return res;
+}
+
+async function autoWebdavDownload(reason) {
+  const cfg = await autoWebdavConfigured();
+  if (!cfg.on || !/^https?:\/\//i.test(cfg.url)) return { ok: false, skipped: 'off' };
+  let res;
+  try {
+    res = await webdavDownload();
+  } catch (e) {
+    res = { ok: false, error: String((e && e.message) || e) };
+  }
+  lastAutoWebdav = { at: Date.now(), ok: !!res.ok, action: 'download', error: res.ok ? '' : String(res.error || ''), scripts: res.total || 0, reason: reason || 'startup' };
+  return res;
+}
+
+// Programa una subida automática (debounce) tras cambios locales; flushAutoWebdav() la ejecuta ya.
+function scheduleAutoWebdavSync(reason) {
+  if (autoWebdavInternal) return;
+  // Sin el ajuste activo o sin URL http(s) no se programa nada (evita temporizadores inútiles).
+  const st = settingsCache || {};
+  if (!st.webdavAutoSync || !/^https?:\/\//i.test(String(st.webdavUrl || '').trim())) return;
+  if (autoWebdavTimer) clearTimeout(autoWebdavTimer);
+  autoWebdavDirty = true;
+  autoWebdavTimer = setTimeout(() => {
+    autoWebdavTimer = null;
+    flushAutoWebdav(reason).catch(() => {});
+  }, AUTO_WEBDAV_DEBOUNCE_MS);
+}
+
+function flushAutoWebdav(reason) {
+  if (autoWebdavTimer) {
+    clearTimeout(autoWebdavTimer);
+    autoWebdavTimer = null;
+  }
+  if (autoWebdavRunning) return autoWebdavRunning;
+  const run = (async () => {
+    let lastRes = null;
+    do {
+      autoWebdavDirty = false;
+      const res = await autoWebdavUpload(reason || 'change');
+      lastRes = res;
+      if (!res || res.skipped) break;
+    } while (autoWebdavDirty);
+    return lastRes && lastRes.skipped ? lastRes : lastAutoWebdav;
+  })();
+  autoWebdavRunning = run.finally(() => {
+    autoWebdavRunning = null;
+  });
+  return autoWebdavRunning;
+}
+
 async function webdavDownload() {
+  // Una descarga escribe scripts/ajustes localmente: no debe disparar una subida automática.
+  const prevInternal = autoWebdavInternal;
+  autoWebdavInternal = true;
+  try {
+    return await webdavDownloadCore();
+  } finally {
+    autoWebdavInternal = prevInternal;
+  }
+}
+
+async function webdavDownloadCore() {
   const res = await webdavFetch('GET');
   if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
   let data;
@@ -2629,6 +2722,61 @@ async function webdavDownload() {
     await syncAll();
   }
   return { ok: true, imported, updated, skipped, total: Object.keys(scripts).length };
+}
+
+// «Restablecer valores de fábrica» (Utilidades): borra scripts, ajustes, papelera, actualizaciones, estadísticas,
+// valores GM y permisos, desregistra todos los userscripts y vuelve a los ajustes predeterminados.
+// La política gestionada (administrador) lo impide para no saltarse scripts/ajustes forzados.
+async function factoryReset() {
+  if (managedPolicy.active) {
+    return { ok: false, error: trSw('La política gestionada impide restablecer de fábrica.') };
+  }
+  try {
+    mcpManualStop = true;
+    if (mcpSocket) {
+      try {
+        mcpSocket.close();
+      } catch (_) {
+        /* noop */
+      }
+    }
+    mcpSocket = null;
+    mcpStatus = { connected: false, port: 0, lastError: '' };
+  } catch (_) {
+    /* noop */
+  }
+  if (autoWebdavTimer) {
+    clearTimeout(autoWebdavTimer);
+    autoWebdavTimer = null;
+  }
+  autoWebdavDirty = false;
+  autoWebdavInternal = true;
+  scriptsCache = null;
+  settingsCache = null;
+  connectGrantsCache = null;
+  knownRegIds = null;
+  lastRegSigs.clear();
+  try {
+    menuCommands.clear();
+  } catch (_) {
+    /* noop */
+  }
+  try {
+    await chrome.storage.local.clear();
+  } catch (_) {
+    /* noop */
+  }
+  try {
+    await chrome.alarms.clear(UPDATE_ALARM);
+  } catch (_) {
+    /* noop */
+  }
+  const defaults = await getSettings();
+  setupUpdateAlarm(defaults).catch(() => {});
+  await syncAll();
+  scheduleMenuRebuild();
+  autoWebdavInternal = false;
+  return { ok: true };
 }
 
 async function importAll(data) {
@@ -3813,6 +3961,10 @@ const HANDLERS = {
     return disconnectMcp();
   },
 
+  SD_WEBDAV_AUTO_INFO: async () => ({ ok: true, state: lastAutoWebdav, pending: !!autoWebdavTimer, running: !!autoWebdavRunning, configured: await autoWebdavConfigured() }),
+  SD_WEBDAV_AUTO_FLUSH: async () => await flushAutoWebdav('manual'),
+  SD_FACTORY_RESET: async () => await factoryReset(),
+
   SD_WEBDAV_UPLOAD: async () => {
     try {
       return await webdavUpload();
@@ -4144,6 +4296,7 @@ chrome.runtime.onStartup.addListener(() => {
   getSettings()
     .then((st) => {
       setupUpdateAlarm(st).catch(() => {});
+      if (st.webdavAutoSync) autoWebdavDownload('startup').catch(() => {});
       return computeUpdatesFromNetwork(false);
     })
     .catch(() => {});
@@ -4194,6 +4347,24 @@ try {
     if (changes[STORE_SETTINGS]) {
       const nv = changes[STORE_SETTINGS].newValue;
       settingsCache = nv && typeof nv === 'object' ? applySettingsCache(Object.assign({}, DEFAULT_SETTINGS, nv)) : null;
+    }
+    // Sincronización automática WebDAV: los cambios locales en scripts/ajustes/papelera/actualizaciones/valores GM
+    // programan una subida (los cambios de la propia configuración WebDAV/MCP no cuentan).
+    if (!autoWebdavInternal) {
+      const direct = ['scripts', 'trash', 'updates', 'gmValues', 'connectGrants'].some((k) => !!changes[k]);
+      let settingsChanged = false;
+      if (changes[STORE_SETTINGS]) {
+        const oldS = changes[STORE_SETTINGS].oldValue || {};
+        const newS = changes[STORE_SETTINGS].newValue || {};
+        for (const k of Object.keys(Object.assign({}, oldS, newS))) {
+          if (k === 'webdavUrl' || k === 'webdavUser' || k === 'webdavPass' || k === 'webdavAutoSync' || k === 'mcpCode') continue;
+          if (JSON.stringify(oldS[k]) !== JSON.stringify(newS[k])) {
+            settingsChanged = true;
+            break;
+          }
+        }
+      }
+      if (direct || settingsChanged) scheduleAutoWebdavSync('change');
     }
   });
 } catch (_) {

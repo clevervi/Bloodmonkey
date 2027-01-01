@@ -702,6 +702,7 @@
               <span>Contraseña / token:</span>
               <input type="password" id="webdavPass" autocomplete="new-password" />
             </label>
+            <label class="sf-check"><input type="checkbox" id="webdavAutoSync" /><span>Subida automática tras los cambios (y fusión al iniciar el navegador)</span></label>
             <div class="sf-actions">
               <button id="webdavUpload" class="btn" type="button">Subir ahora</button>
               <button id="webdavDownload" class="btn" type="button">Descargar y fusionar</button>
@@ -792,6 +793,16 @@
               <button id="newScript" class="btn" type="button">Nuevo userscript</button>
               <button id="checkUpdates" class="btn" type="button">Buscar actualizaciones ahora</button>
               <button id="openExtensions2" class="btn" type="button">Abrir página de extensiones</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tm-card adv-only" id="maintenanceCard">
+          <h3>Mantenimiento</h3>
+          <div class="settings-form">
+            <div class="sf-actions util-actions">
+              <button id="restartExt" class="btn" type="button">Reiniciar extensión</button>
+              <button id="factoryReset" class="btn btn-danger" type="button">Restablecer valores de fábrica</button>
             </div>
           </div>
         </div>

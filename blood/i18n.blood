@@ -1949,6 +1949,33 @@ fn en_lookup(s: str) -> str {
     if s == "¿Eliminar el script «{0}»? Se moverá a la papelera." {
         return "Delete the script «{0}»? It will be moved to the trash.".clone()
     }
+    if s == "Subida automática tras los cambios (y fusión al iniciar el navegador)" {
+        return "Automatic upload after changes (and merge on browser startup)".clone()
+    }
+    if s == "Mantenimiento" {
+        return "Maintenance".clone()
+    }
+    if s == "Reiniciar extensión" {
+        return "Restart extension".clone()
+    }
+    if s == "Restablecer valores de fábrica" {
+        return "Factory reset".clone()
+    }
+    if s == "¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
+        return "Reset Tampermonkey to factory defaults? All scripts, settings and data will be deleted.".clone()
+    }
+    if s == "No se pudo restablecer de fábrica: {0}" {
+        return "Could not factory reset: {0}".clone()
+    }
+    if s == "Tampermonkey restablecido de fábrica" {
+        return "Tampermonkey reset to factory defaults".clone()
+    }
+    if s == "La política gestionada impide restablecer de fábrica." {
+        return "The managed policy prevents a factory reset.".clone()
+    }
+    if s == "error" {
+        return "error".clone()
+    }
     "".clone()
 }
 
@@ -3875,6 +3902,33 @@ fn pt_lookup(s: str) -> str {
     }
     if s == "¿Eliminar el script «{0}»? Se moverá a la papelera." {
         return "Excluir o script «{0}»? Será movido para a lixeira.".clone()
+    }
+    if s == "Subida automática tras los cambios (y fusión al iniciar el navegador)" {
+        return "Envio automático após alterações (e mesclagem ao iniciar o navegador)".clone()
+    }
+    if s == "Mantenimiento" {
+        return "Manutenção".clone()
+    }
+    if s == "Reiniciar extensión" {
+        return "Reiniciar extensão".clone()
+    }
+    if s == "Restablecer valores de fábrica" {
+        return "Restaurar padrões de fábrica".clone()
+    }
+    if s == "¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos." {
+        return "Restaurar o Tampermonkey para os padrões de fábrica? Todos os scripts, configurações e dados serão excluídos.".clone()
+    }
+    if s == "No se pudo restablecer de fábrica: {0}" {
+        return "Não foi possível restaurar os padrões de fábrica: {0}".clone()
+    }
+    if s == "Tampermonkey restablecido de fábrica" {
+        return "Tampermonkey restaurado para os padrões de fábrica".clone()
+    }
+    if s == "La política gestionada impide restablecer de fábrica." {
+        return "A política gerenciada impede restaurar os padrões de fábrica.".clone()
+    }
+    if s == "error" {
+        return "erro".clone()
     }
     "".clone()
 }

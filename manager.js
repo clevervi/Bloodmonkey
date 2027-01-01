@@ -228,6 +228,9 @@ body {
   const webdavPassInput = $('webdavPass');
   const webdavUploadBtn = $('webdavUpload');
   const webdavDownloadBtn = $('webdavDownload');
+  const webdavAutoSyncCheck = $('webdavAutoSync');
+  const restartExtBtn = $('restartExt');
+  const factoryResetBtn = $('factoryReset');
   const webdavStatusEl = $('webdavStatus');
   const tagsInput = $('tagsInput');
   const tagsSaveBtn = $('tagsSaveBtn');
@@ -3053,6 +3056,7 @@ body {
     if (webdavUrlInput && document.activeElement !== webdavUrlInput) webdavUrlInput.value = settings.webdavUrl || '';
     if (webdavUserInput && document.activeElement !== webdavUserInput) webdavUserInput.value = settings.webdavUser || '';
     if (webdavPassInput && document.activeElement !== webdavPassInput) webdavPassInput.value = settings.webdavPass || '';
+    if (webdavAutoSyncCheck) webdavAutoSyncCheck.checked = !!settings.webdavAutoSync;
     if (webdavStatusEl) webdavStatusEl.textContent = settings.webdavUrl ? tr('Configurado') : tr('Sin configurar');
     if (mcpCodeInput && document.activeElement !== mcpCodeInput) mcpCodeInput.value = settings.mcpCode || '';
     if (mcpStatusEl) {
@@ -3609,7 +3613,8 @@ body {
       settings: {
         webdavUrl: String(webdavUrlInput.value || '').trim(),
         webdavUser: String(webdavUserInput.value || ''),
-        webdavPass: String(webdavPassInput.value || '')
+        webdavPass: String(webdavPassInput.value || ''),
+        webdavAutoSync: !!(webdavAutoSyncCheck && webdavAutoSyncCheck.checked)
       }
     });
   }
@@ -3643,6 +3648,31 @@ body {
       if (webdavStatusEl) webdavStatusEl.textContent = trFmt('Error: {0}', (res && res.error) || '');
     }
   });
+
+  if (restartExtBtn) {
+    restartExtBtn.addEventListener('click', () => {
+      if (window.confirm(tr('Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?'))) chrome.runtime.reload();
+    });
+  }
+  if (factoryResetBtn) {
+    factoryResetBtn.addEventListener('click', async () => {
+      if (!window.confirm(tr('¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos.'))) return;
+      factoryResetBtn.disabled = true;
+      const res = await send({ type: 'SD_FACTORY_RESET' });
+      if (res && res.ok) {
+        try {
+          ['sd-editor', 'sd-theme', 'sd-font', 'sd-config-mode', 'sd-lang', 'sd-tam-disabled'].forEach((k) => localStorage.removeItem(k));
+        } catch (_) {
+          /* noop */
+        }
+        toast(tr('Tampermonkey restablecido de fábrica'), 'ok');
+        setTimeout(() => location.reload(), 400);
+        return;
+      }
+      factoryResetBtn.disabled = false;
+      toast(trFmt('No se pudo restablecer de fábrica: {0}', (res && res.error) || tr('error')), 'error');
+    });
+  }
 
   if (resumeScriptsBtn) {
     resumeScriptsBtn.addEventListener('click', async () => {

@@ -78,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '3.10.0', 'versión del núcleo = 3.10.0 (' + core.version() + ')');
-check(manifest.version === '2.35.0', 'versión del manifest = 2.35.0');
+check(manifest.version === '2.36.0', 'versión del manifest = 2.36.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -733,6 +733,18 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
     const miss = [];
     const src = read('manager.html') + read('popup.html') + read('install.html');
     check(tr('¡Actualizado a la versión {0}!', 'pt') === 'Atualizado para a versão {0}!' && tr('«{0}» quiere acceder a {1}', 'pt') === '«{0}» quer acessar {1}' && tr('Ejecutar en esta página', 'pt') === 'Executar nesta página' && tr('Actualizaciones disponibles ({0})', 'pt') === 'Atualizações disponíveis ({0})' && tr('Instalado «{0}» v{1}.', 'pt') === 'Instalado «{0}» v{1}.' && tr('Configurações', 'pt') === 'Configurações', 'i18n 2.35: claves de gestor, popup, instalación y SW en portugués');
+  }
+
+
+  {
+    const bg = read('background.js');
+    const mgr = read('manager.js');
+    const html = read('manager.html');
+    const tr = (s, l) => core.translate(l || 'en', s);
+    check(contains(bg, 'webdavAutoSync: false') && contains(bg, 'async function webdavDownloadCore()') && contains(bg, 'async function webdavDownload() {') && contains(bg, 'function scheduleAutoWebdavSync(reason)') && contains(bg, 'function flushAutoWebdav(reason)') && contains(bg, 'async function autoWebdavUpload(reason)') && contains(bg, 'async function autoWebdavDownload(reason)') && contains(bg, "if (st.webdavAutoSync) autoWebdavDownload('startup').catch(() => {});") && contains(bg, "if (direct || settingsChanged) scheduleAutoWebdavSync('change');") && contains(bg, 'if (!autoWebdavInternal) {'), 'WebDAV automático: ajuste webdavAutoSync, subida con debounce tras cambios locales, descarga+mezcla al iniciar y supresión de bucles en descargas');
+    check(contains(bg, 'async function factoryReset()') && contains(bg, 'SD_FACTORY_RESET: async () => await factoryReset()') && contains(bg, 'SD_WEBDAV_AUTO_INFO: async () =>') && contains(bg, 'SD_WEBDAV_AUTO_FLUSH: async () =>') && contains(bg, "error: trSw('La política gestionada impide restablecer de fábrica.')") && contains(bg, 'await chrome.storage.local.clear();') && contains(bg, 'knownRegIds = null;') && contains(bg, 'await syncAll();'), 'Reset de fábrica en el SW: bloquea con política gestionada, limpia storage.local y registros, recrea alarma y vuelve a defaults; handlers de diagnóstico WebDAV');
+    check(contains(html, 'id="webdavAutoSync"') && contains(html, 'Subida automática tras los cambios (y fusión al iniciar el navegador)') && contains(html, 'id="maintenanceCard"') && contains(html, '<h3>Mantenimiento</h3>') && contains(html, 'id="restartExt"') && contains(html, 'id="factoryReset"') && contains(mgr, "const webdavAutoSyncCheck = $('webdavAutoSync');") && contains(mgr, "const factoryResetBtn = $('factoryReset');") && contains(mgr, "if (webdavAutoSyncCheck) webdavAutoSyncCheck.checked = !!settings.webdavAutoSync;") && contains(mgr, "webdavAutoSync: !!(webdavAutoSyncCheck && webdavAutoSyncCheck.checked)") && contains(mgr, "const res = await send({ type: 'SD_FACTORY_RESET' });") && contains(mgr, '¿Restablecer Tampermonkey a los valores de fábrica? Se borrarán todos los scripts, ajustes y datos.'), 'UI: casilla WebDAV automático y tarjeta Mantenimiento (Reiniciar extensión / Restablecer valores de fábrica)');
+    check(tr('Mantenimiento') === 'Maintenance' && tr('Mantenimiento', 'pt') === 'Manutenção' && tr('Restablecer valores de fábrica') === 'Factory reset' && tr('Restablecer valores de fábrica', 'pt') === 'Restaurar padrões de fábrica' && tr('La política gestionada impide restablecer de fábrica.') === 'The managed policy prevents a factory reset.' && tr('La política gestionada impide restablecer de fábrica.', 'pt') === 'A política gerenciada impede restaurar os padrões de fábrica.' && tr('Subida automática tras los cambios (y fusión al iniciar el navegador)', 'pt') === 'Envio automático após alterações (e mesclagem ao iniciar o navegador)' && tr('Tampermonkey restablecido de fábrica') === 'Tampermonkey reset to factory defaults' && tr('No se pudo restablecer de fábrica: {0}', 'pt') === 'Não foi possível restaurar os padrões de fábrica: {0}', 'i18n 2.36: textos de Mantenimiento, reset de fábrica y WebDAV automático en inglés y portugués');
   }
 
 console.log(fail ? `\n${fail} FALLOS de ${total}` : `\nTODO OK (${total} comprobaciones)`);

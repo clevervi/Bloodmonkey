@@ -630,3 +630,12 @@ Pendiente: más idiomas (portugués, francés…), WebDAV automático, reinicio/
 - Pruebas: Blood 68/68; \`validate.mjs\` 490; nueva UI 2.35 (33); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30, UI 2.31, UI 2.32, UI 2.33 y UI 2.34 en verde.
 
 Pendiente: más idiomas (francés, alemán…), WebDAV automático, reinicio/reset de fábrica, sincronización OAuth (Drive/Dropbox/OneDrive; requiere client IDs externos), editor externo VS Code (requiere extensión compañera) y port a Firefox.
+
+## Actualización 2.36.0 - WebDAV automático y Mantenimiento (reinicio / reset de fábrica)
+
+- **WebDAV automático**: ajuste `webdavAutoSync` + casilla en Configuración > Sincronización WebDAV; subida con debounce (8 s) tras cambios locales, fusión al iniciar el navegador, sin bucles en descargas; handlers `SD_WEBDAV_AUTO_INFO`/`SD_WEBDAV_AUTO_FLUSH`.
+- **Mantenimiento** (Utilidades): «Reiniciar extensión» y «Restablecer valores de fábrica» (`SD_FACTORY_RESET`; bloqueado con política gestionada activa; limpia storage, registros, comandos, alarma y UI, y recarga en español).
+- **Blood 3.10.0** sin cambios de versión; i18n con 9 cadenas nuevas es/en/pt (650 entradas).
+- Pruebas: Blood 68/68; `validate.mjs` 494; nueva UI 2.36 (21); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30, UI 2.31, UI 2.32, UI 2.33, UI 2.34 y UI 2.35 en verde.
+
+Pendiente: más idiomas (francés, alemán…), sincronización OAuth (Drive/Dropbox/OneDrive; requiere client IDs externos), editor externo VS Code (requiere extensión compañera) y port a Firefox.
