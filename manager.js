@@ -396,7 +396,7 @@ body {
   }
 
   function instructionsText() {
-    return 'Tampermonkey: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.';
+    return trFmt('Tampermonkey: abre {0} → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.', extPageUrl());
   }
 
   function toast(text, kind) {
@@ -712,8 +712,8 @@ body {
   }
 
   // Contenedores con texto estático traducible y zonas dinámicas que nunca se tocan.
-  const I18N_ALLOW = '.top, .tm-tabs, #filterBar, #listHead, #bulkBar, .detail-tabs, .editor-menubar, #dtabSettings .tm-card, #viewSettings, #viewUtilities, #viewAbout';
-  const I18N_SKIP = '#editorTab, #emInfo, #countBadge, #subtitle, #systemTagsBox, #trashPanel, #updatesBar, #connectPrompts, #mcpStatus, #webdavStatus, #bulkStatus, #tamBot, .CodeMirror, .toast';
+  const I18N_ALLOW = '.top, .tm-tabs, #apiBanner, #pausedBar, #tamBot, #filterBar, #listHead, #bulkBar, .detail-tabs, .editor-menubar, #dtabSettings .tm-card, #viewSettings, #viewUtilities, #viewAbout';
+  const I18N_SKIP = '#editorTab, #emInfo, #countBadge, #subtitle, #systemTagsBox, #trashPanel, #updatesBar, #connectPrompts, #mcpStatus, #webdavStatus, #bulkStatus, .CodeMirror, .toast';
 
   function applyI18n() {
     const lang = currentLang();
@@ -739,13 +739,17 @@ body {
       if (!trimmed) continue;
       if (node.__sdI18nSrc === undefined) node.__sdI18nSrc = trimmed;
       const src = node.__sdI18nSrc;
-      const out = tr(src);
+      // Clave con espacios normalizados (los nodos HTML pueden traer saltos de línea internos).
+      const out = tr(src.replace(/\s+/g, ' '));
       const want = raw.replace(trimmed, () => out);
       if (node.nodeValue !== want) node.nodeValue = want;
     }
     for (const root of document.querySelectorAll(I18N_ALLOW)) {
       if (skip(root)) continue;
-      for (const el of root.querySelectorAll('[placeholder], [title], [aria-label]')) {
+      const attrEls = [];
+      if (root.matches && root.matches('[placeholder], [title], [aria-label]')) attrEls.push(root);
+      for (const el of root.querySelectorAll('[placeholder], [title], [aria-label]')) attrEls.push(el);
+      for (const el of attrEls) {
         if (skip(el)) continue;
         for (const attr of ['placeholder', 'title', 'aria-label']) {
           const v = el.getAttribute(attr);
@@ -795,7 +799,7 @@ body {
     if (state && state.ok) {
       extensionVersion = state.extensionVersion || extensionVersion;
       if (subtitleEl) subtitleEl.textContent = 'v5.5.1';
-      coreBadgeEl.textContent = state.core && state.core.available ? 'Blood ' + coreVersion : 'Blood no disponible';
+      coreBadgeEl.textContent = state.core && state.core.available ? 'Blood ' + coreVersion : tr('Blood no disponible');
     }
     aboutExtVersion.textContent = extensionVersion || '—';
     aboutExtVersion2.textContent = extensionVersion || '—';
@@ -906,7 +910,7 @@ body {
     if (scripts.length === 0) {
       const h = document.createElement('h2');
       h.className = 'sr-only';
-      h.textContent = 'Tu gestor de userscripts';
+      h.textContent = tr('Tu gestor de userscripts');
       editorEmptyEl.append(h);
     }
   }
@@ -926,7 +930,7 @@ body {
       row.className = 'connect-prompt';
       const text = document.createElement('div');
       text.className = 'cp-text';
-      text.textContent = '«' + p.scriptName + '» quiere acceder a ' + p.host;
+      text.textContent = trFmt('«{0}» quiere acceder a {1}', p.scriptName, p.host);
       const url = document.createElement('span');
       url.className = 'cp-url';
       url.textContent = (p.pageUrl || '') + ' → ' + (p.url || '');
@@ -937,7 +941,7 @@ body {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'btn btn-ghost btn-sm';
-        b.textContent = label;
+        b.textContent = tr(label);
         b.addEventListener('click', async () => {
           b.disabled = true;
           await send({ type: 'SD_CONNECT_DECIDE', promptId: p.id, decision });
@@ -960,18 +964,18 @@ body {
     updatesBarEl.hidden = false;
     const title = document.createElement('div');
     title.className = 'ub-title';
-    title.textContent = 'Actualizaciones disponibles (' + updates.length + ')';
+    title.textContent = trFmt('Actualizaciones disponibles ({0})', updates.length);
     updatesBarEl.append(title);
     for (const u of updates) {
       const row = document.createElement('div');
       row.className = 'ub-row';
       const text = document.createElement('span');
       text.className = 'ub-text';
-      text.textContent = u.name + ': v' + u.currentVersion + ' → v' + u.version + (u.localModified ? ' · modificado localmente (se sobrescribirá)' : '');
+      text.textContent = u.name + ': v' + u.currentVersion + ' → v' + u.version + (u.localModified ? tr(' · modificado localmente (se sobrescribirá)') : '');
       const apply = document.createElement('button');
       apply.className = 'btn btn-sm';
       apply.type = 'button';
-      apply.textContent = 'Actualizar';
+      apply.textContent = tr('Actualizar');
       apply.addEventListener('click', async () => {
         apply.disabled = true;
         const res = await send({ type: 'SD_APPLY_UPDATE', id: u.id });
@@ -987,7 +991,7 @@ body {
       const dismiss = document.createElement('button');
       dismiss.className = 'btn btn-ghost btn-sm';
       dismiss.type = 'button';
-      dismiss.textContent = 'Descartar';
+      dismiss.textContent = tr('Descartar');
       dismiss.addEventListener('click', async () => {
         await send({ type: 'SD_DISMISS_UPDATE', id: u.id });
         await refreshState();
@@ -1004,7 +1008,7 @@ body {
     if (!trash.length) {
       const p = document.createElement('div');
       p.className = 'muted small';
-      p.textContent = 'La papelera está vacía.';
+      p.textContent = tr('La papelera está vacía.');
       trashPanelEl.append(p);
       return;
     }
@@ -1012,11 +1016,11 @@ body {
       const row = document.createElement('div');
       row.className = 'trash-row';
       const txt = document.createElement('span');
-      txt.textContent = t.name + ' v' + (t.version || '') + ' · eliminado ' + fmtDate(t.deletedAt);
+      txt.textContent = t.name + ' v' + (t.version || '') + ' · ' + trFmt('eliminado {0}', fmtDate(t.deletedAt));
       const restore = document.createElement('button');
       restore.className = 'btn btn-sm';
       restore.type = 'button';
-      restore.textContent = 'Restaurar';
+      restore.textContent = tr('Restaurar');
       restore.addEventListener('click', async () => {
         const res = await send({ type: 'SD_RESTORE_TRASH', id: t.id });
         await refreshState();
@@ -1028,7 +1032,7 @@ body {
       const del = document.createElement('button');
       del.className = 'btn btn-danger btn-sm';
       del.type = 'button';
-      del.textContent = 'Eliminar';
+      del.textContent = tr('Eliminar');
       del.addEventListener('click', async () => {
         await send({ type: 'SD_DELETE_TRASH', id: t.id });
         await refreshState();
@@ -1040,9 +1044,9 @@ body {
     empty.className = 'btn btn-danger btn-sm';
     empty.type = 'button';
     empty.style.marginTop = '8px';
-    empty.textContent = 'Vaciar papelera';
+    empty.textContent = tr('Vaciar papelera');
     empty.addEventListener('click', async () => {
-      if (!window.confirm('¿Vaciar la papelera? No se puede deshacer.')) return;
+      if (!window.confirm(tr('¿Vaciar la papelera? No se puede deshacer.'))) return;
       await send({ type: 'SD_EMPTY_TRASH' });
       await refreshState();
     });
@@ -1148,7 +1152,7 @@ body {
     }
     if (bulkStatusEl) {
       const total = Array.from(selectedIds).filter((id) => scripts.some((s) => s.id === id)).length;
-      bulkStatusEl.textContent = total ? total + ' seleccionado' + (total === 1 ? '' : 's') : '';
+      bulkStatusEl.textContent = total ? (total === 1 ? trFmt('{0} seleccionado', total) : trFmt('{0} seleccionados', total)) : '';
     }
   }
 
@@ -1193,7 +1197,7 @@ body {
         }
       } else if (action === 'delete') {
         const trashMode = settings.trashMode === 'permanent';
-        if (!window.confirm('¿Eliminar ' + ids.length + ' script(s) seleccionado(s)?' + (trashMode ? ' No se puede deshacer.' : ' Se moverán a la papelera.'))) return;
+        if (!window.confirm(trFmt('¿Eliminar {0} script(s) seleccionado(s)?', ids.length) + (trashMode ? tr(' No se puede deshacer.') : tr(' Se moverán a la papelera.')))) return;
         let n = 0;
         let firstErr = '';
         for (const id of ids) {
@@ -1375,7 +1379,7 @@ body {
     if (info.wildcard) {
       const w = document.createElement('span');
       w.className = 'site-fav site-fav-web';
-      w.title = 'Se ejecuta en cualquier sitio web';
+      w.title = tr('Se ejecuta en cualquier sitio web');
       w.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>';
       strip.append(w);
     }
@@ -1385,7 +1389,7 @@ body {
       a.href = it.site;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
-      a.title = 'Abrir ' + it.host + ' · ' + it.pattern;
+      a.title = trFmt('Abrir {0} · {1}', it.host, it.pattern);
       a.addEventListener('click', (ev) => ev.stopPropagation());
       let label = it.host.replace(/^www\./, '').slice(0, 1).toUpperCase();
       if (it.favicon) {
@@ -1409,7 +1413,7 @@ body {
       const more = document.createElement('span');
       more.className = 'site-fav-more';
       more.textContent = '+' + (info.total - 8);
-      more.title = info.total + ' dominios asociados';
+      more.title = trFmt('{0} dominios asociados', info.total);
       strip.append(more);
     }
     return strip;
@@ -1458,9 +1462,9 @@ body {
       av.target = '_blank';
       av.rel = 'noopener noreferrer';
       try {
-        av.title = 'Abrir sitio: ' + new URL(site).hostname;
+        av.title = trFmt('Abrir sitio: {0}', new URL(site).hostname);
       } catch (_) {
-        av.title = 'Abrir sitio del script';
+        av.title = tr('Abrir sitio del script');
       }
       av.addEventListener('click', (ev) => ev.stopPropagation());
       av.className = 'script-avatar has-link';
@@ -1538,7 +1542,7 @@ body {
   async function deleteScriptById(id) {
     const s = scripts.find((x) => x.id === id);
     if (!s) return;
-    const msg = settings.trashMode === 'permanent' ? '¿Eliminar el script «' + s.name + '»? No se puede deshacer.' : '¿Eliminar el script «' + s.name + '»? Se moverá a la papelera.';
+    const msg = settings.trashMode === 'permanent' ? trFmt('¿Eliminar el script «{0}»? No se puede deshacer.', s.name) : trFmt('¿Eliminar el script «{0}»? Se moverá a la papelera.', s.name);
     if (!window.confirm(msg)) return;
     const res = await send({ type: 'SD_DELETE_SCRIPT', id });
     if (!res || !res.ok) {
@@ -1721,8 +1725,8 @@ body {
       sel.type = 'checkbox';
       sel.className = 'row-select';
       sel.checked = selectedIds.has(s.id);
-      sel.title = 'Seleccionar «' + s.name + '»';
-      sel.setAttribute('aria-label', 'Seleccionar ' + s.name);
+      sel.title = trFmt('Seleccionar «{0}»', s.name);
+      sel.setAttribute('aria-label', trFmt('Seleccionar {0}', s.name));
       sel.addEventListener('click', (ev) => ev.stopPropagation());
       sel.addEventListener('change', (ev) => {
         ev.stopPropagation();
@@ -1741,11 +1745,11 @@ body {
       // interruptor (píldora azul cuando está activo, como Tampermonkey)
       const label = document.createElement('label');
       label.className = 'switch';
-      label.title = s.enabled ? 'Desactivar' : 'Activar';
+      label.title = s.enabled ? tr('Desactivar') : tr('Activar');
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.checked = !!s.enabled;
-      input.setAttribute('aria-label', 'Activar ' + s.name);
+      input.setAttribute('aria-label', trFmt('Activar {0}', s.name));
       input.addEventListener('click', (ev) => ev.stopPropagation());
       input.addEventListener('change', (ev) => {
         ev.stopPropagation();
@@ -1833,7 +1837,7 @@ body {
         const ic = document.createElement('span');
         ic.className = 'site-kind ' + (kind === 'all' ? 'site-kind-all' : kind === 'https' ? 'site-kind-lock' : 'site-kind-none');
         ic.innerHTML = kind === 'all' ? TM_ICONS.globe : TM_ICONS.lock;
-        ic.title = kind === 'all' ? 'Se ejecuta en cualquier sitio web' : kind === 'https' ? 'Se ejecuta en sitios https' : 'Sin sitios http(s)';
+        ic.title = kind === 'all' ? tr('Se ejecuta en cualquier sitio web') : kind === 'https' ? tr('Se ejecuta en sitios https') : tr('Sin sitios http(s)');
         sitesCell.append(ic);
       }
 
@@ -1845,7 +1849,7 @@ body {
       const sizeCell = document.createElement('span');
       sizeCell.className = 'script-size';
       sizeCell.textContent = rinfo.size;
-      sizeCell.title = (Number(s.size) || 0) + ' bytes de código';
+      sizeCell.title = trFmt('{0} bytes de código', Number(s.size) || 0);
 
       // Columna «Funciones»: insignias calculadas en Blood (candado, estrella, monedas…) + capacidades extra en tooltip
       const funcCell = document.createElement('div');
@@ -1886,15 +1890,15 @@ body {
         a.href = homeUrl;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.title = 'Página de inicio: ' + homeUrl;
-        a.setAttribute('aria-label', 'Abrir página de inicio de ' + s.name);
+        a.title = trFmt('Página de inicio: {0}', homeUrl);
+        a.setAttribute('aria-label', trFmt('Abrir página de inicio de {0}', s.name));
         a.innerHTML = TM_ICONS.home;
         a.addEventListener('click', (ev) => ev.stopPropagation());
         homeCell.append(a);
       } else {
         const sp = document.createElement('span');
         sp.className = 'home-link home-link-none';
-        sp.title = 'Sin página de inicio';
+        sp.title = tr('Sin página de inicio');
         sp.innerHTML = TM_ICONS.home;
         homeCell.append(sp);
       }
@@ -2047,7 +2051,7 @@ body {
       if (!emInfoEl) return;
       const pos = cm.getCursor();
       const langName = draft ? langText(resolvedLanguage()) : 'JavaScript';
-      emInfoEl.textContent = 'CodeMirror · ' + langName + ' · Lín ' + (pos.line + 1) + ', Col ' + (pos.ch + 1);
+      emInfoEl.textContent = trFmt('CodeMirror · {0} · Lín {1}, Col {2}', langName, pos.line + 1, pos.ch + 1);
     });
     cm.on('keyup', (inst, e) => {
       if (e && e.key === '@' && prefs.editor.autocomplete) setTimeout(showHints, 20);
@@ -2194,9 +2198,9 @@ body {
       metaSummaryEl.append(span);
     };
 
-    editorNameEl.textContent = (meta && meta.name) || (draft.id ? 'Script' : 'Nuevo script');
+    editorNameEl.textContent = (meta && meta.name) || (draft.id ? tr('Script') : tr('Nuevo script'));
     if (editorAuthorEl) editorAuthorEl.textContent = meta && meta.author ? 'by ' + meta.author : '';
-    scriptIdLabelEl.textContent = draft.id ? 'id: ' + draft.id : 'sin guardar';
+    scriptIdLabelEl.textContent = draft.id ? 'id: ' + draft.id : tr('sin guardar');
     renderEditorTab();
 
     if (meta) {
@@ -2336,14 +2340,14 @@ body {
       const row = document.createElement('div');
       row.className = 'grants-row';
       const label = document.createElement('span');
-      label.textContent = 'Permisos @connect:';
+      label.textContent = tr('Permisos @connect:');
       row.append(label);
       if (g.all === true) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'menu-command';
-        b.textContent = 'todos los dominios ✕';
-        b.title = 'Revocar permiso para todos los dominios';
+        b.textContent = tr('todos los dominios ✕');
+        b.title = tr('Revocar permiso para todos los dominios');
         b.addEventListener('click', async () => {
           await send({ type: 'SD_CONNECT_REVOKE', scriptId: draft.id, host: '*' });
           await refreshState();
@@ -2355,7 +2359,7 @@ body {
         b.type = 'button';
         b.className = 'menu-command';
         b.textContent = host + ' (' + g.hosts[host] + ') ✕';
-        b.title = 'Revocar permiso';
+        b.title = tr('Revocar permiso');
         b.addEventListener('click', async () => {
           await send({ type: 'SD_CONNECT_REVOKE', scriptId: draft.id, host });
           await refreshState();
@@ -2424,7 +2428,7 @@ body {
       det.className = 'gm-origin';
       det.open = true;
       const sum = document.createElement('summary');
-      sum.textContent = origin + ' · ' + keys.length + ' clave' + (keys.length === 1 ? '' : 's');
+      sum.textContent = origin + ' · ' + (keys.length === 1 ? trFmt('{0} clave', keys.length) : trFmt('{0} claves', keys.length));
       det.append(sum);
       for (const k of keys) {
         const row = document.createElement('div');
@@ -2452,7 +2456,7 @@ body {
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
         saveBtn.className = 'btn btn-sm gm-save-btn';
-        saveBtn.textContent = 'Guardar';
+        saveBtn.textContent = tr('Guardar');
         saveBtn.addEventListener('click', async () => {
           const parsed = parseGmInput(input.value);
           if (!parsed.ok) {
@@ -2466,10 +2470,10 @@ body {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn btn-ghost btn-sm gm-del-btn';
-        delBtn.textContent = 'Borrar';
-        delBtn.title = 'Borrar la clave «' + k + '» del almacenamiento GM';
+        delBtn.textContent = tr('Borrar');
+        delBtn.title = trFmt('Borrar la clave «{0}» del almacenamiento GM', k);
         delBtn.addEventListener('click', async () => {
-          if (!window.confirm('¿Borrar la clave GM «' + k + '» en ' + origin + '?')) return;
+          if (!window.confirm(trFmt('¿Borrar la clave GM «{0}» en {1}?', k, origin))) return;
           delBtn.disabled = true;
           await gmWrite(origin, k, undefined, true);
         });
@@ -2483,17 +2487,17 @@ body {
       const addKey = document.createElement('input');
       addKey.type = 'text';
       addKey.className = 'gm-input gm-add-key';
-      addKey.placeholder = 'nueva clave';
+      addKey.placeholder = tr('nueva clave');
       addKey.spellcheck = false;
       const addVal = document.createElement('input');
       addVal.type = 'text';
       addVal.className = 'gm-input gm-add-val';
-      addVal.placeholder = 'valor JSON, p. ej. "hola" o {"a":1}';
+      addVal.placeholder = tr('valor JSON, p. ej. "hola" o {"a":1}');
       addVal.spellcheck = false;
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'btn btn-sm gm-add-btn';
-      addBtn.textContent = 'Añadir';
+      addBtn.textContent = tr('Añadir');
       addBtn.addEventListener('click', async () => {
         const key = String(addKey.value || '').trim();
         if (!key) {
@@ -2538,17 +2542,17 @@ body {
     checkUpdatesCheck.disabled = !draft.id;
     const isManaged = !!draft.managed;
     saveBtn.disabled = isManaged;
-    saveBtn.title = isManaged ? 'Script gestionado por política: no se puede editar' : 'Guardar (Ctrl+S)';
+    saveBtn.title = isManaged ? tr('Script gestionado por política: no se puede editar') : tr('Guardar (Ctrl+S)');
     enabledCheck.disabled = isManaged;
     worldSelect.disabled = isManaged || lang === 'css' || lang === 'scss';
     runAtSelect.disabled = isManaged || !draft.id;
     checkUpdatesCheck.disabled = isManaged || !draft.id;
     deleteBtn.disabled = !draft.id || isManaged || (managed.active && managed.disableScriptDelete);
-    deleteBtn.title = isManaged ? 'Script gestionado por política: no se puede eliminar' : '';
+    deleteBtn.title = isManaged ? tr('Script gestionado por política: no se puede eliminar') : '';
     if (emSaveBtn) emSaveBtn.disabled = isManaged;
     if (emInfoEl) emInfoEl.textContent = 'CodeMirror · ' + langText(lang);
     const metaNow = parseDraftMeta() || {};
-    editorNameEl.textContent = draft.name || metaNow.name || (draft.id ? 'Script' : tr('Nuevo script'));
+    editorNameEl.textContent = draft.name || metaNow.name || (draft.id ? tr('Script') : tr('Nuevo script'));
     if (editorAuthorEl) editorAuthorEl.textContent = (draft.author || metaNow.author) ? 'by ' + (draft.author || metaNow.author) : '';
     renderEditorTab();
     worldSelect.disabled = isManaged || lang === 'css' || lang === 'scss';
@@ -2637,7 +2641,7 @@ body {
   }
 
   function closeEditor() {
-    if (dirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos y cerrar el editor?')) return;
+    if (dirty && !window.confirm(tr('Hay cambios sin guardar. ¿Descartarlos y cerrar el editor?'))) return;
     showEmptyEditor();
   }
 
@@ -2688,7 +2692,7 @@ body {
       return;
     }
     if (prefs.editor && !prefs.editor.noConfirm && dirty) {
-      if (!window.confirm('¿Guardar los cambios de «' + currentName() + '»?')) return;
+      if (!window.confirm(trFmt('¿Guardar los cambios de «{0}»?', currentName()))) return;
     }
     savingDraft = true;
     trimTrailingWhitespaceForSave();
@@ -2728,11 +2732,11 @@ body {
     const notes = [];
     const lang = res.script.language;
     const transpiled = lang === 'typescript' || lang === 'scss';
-    notes.push('Guardado' + (transpiled ? ' y compilado con el núcleo Blood (' + langText(lang) + ')' : ''));
-    if (res.apiAvailable === false) notes.push('⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute.');
+    notes.push(transpiled ? trFmt('Guardado y compilado con el núcleo Blood ({0})', langText(lang)) : tr('Guardado'));
+    if (res.apiAvailable === false) notes.push(tr('⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute.'));
     for (const w of res.warnings || []) notes.push('⚠ ' + w);
     if (res.registrationError) {
-      notes.push('✖ Error al registrar: ' + res.registrationError);
+      notes.push(trFmt('✖ Error al registrar: {0}', res.registrationError));
       showMessages('warn', notes);
       setStatus('Guardado con avisos', false);
     } else {
@@ -2895,20 +2899,20 @@ body {
     }
     managedBannerEl.hidden = false;
     const h = document.createElement('h3');
-    h.textContent = 'Política gestionada activa';
+    h.textContent = tr('Política gestionada activa');
     const p = document.createElement('p');
     p.className = 'muted small';
-    p.textContent = 'Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio.';
+    p.textContent = tr('Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio.');
     managedBannerEl.append(h, p);
     const ul = document.createElement('ul');
     const items = [];
     const lockedKeys = Object.keys(managed.settings || {});
-    if (lockedKeys.length) items.push('Ajustes forzados: ' + lockedKeys.join(', '));
-    if (managed.forceScripts) items.push('Scripts forzados: ' + managed.forceScripts);
-    if (managed.blockedHosts && managed.blockedHosts.length) items.push('Dominios bloqueados (sin userscripts): ' + managed.blockedHosts.join(', '));
-    if (managed.disableScriptEditing) items.push('Edición de scripts deshabilitada');
-    if (managed.disableScriptDelete) items.push('Eliminación de scripts deshabilitada');
-    if (managed.errors && managed.errors.length) items.push('Avisos: ' + managed.errors.join(' · '));
+    if (lockedKeys.length) items.push(trFmt('Ajustes forzados: {0}', lockedKeys.join(', ')));
+    if (managed.forceScripts) items.push(trFmt('Scripts forzados: {0}', managed.forceScripts));
+    if (managed.blockedHosts && managed.blockedHosts.length) items.push(trFmt('Dominios bloqueados (sin userscripts): {0}', managed.blockedHosts.join(', ')));
+    if (managed.disableScriptEditing) items.push(tr('Edición de scripts deshabilitada'));
+    if (managed.disableScriptDelete) items.push(tr('Eliminación de scripts deshabilitada'));
+    if (managed.errors && managed.errors.length) items.push(trFmt('Avisos: {0}', managed.errors.join(' · ')));
     for (const text of items) {
       const li = document.createElement('li');
       li.className = 'small';
@@ -2931,7 +2935,7 @@ body {
       if (!el) continue;
       const isLocked = Object.prototype.hasOwnProperty.call(locked, key);
       el.disabled = isLocked;
-      el.title = isLocked ? 'Forzado por la política gestionada' : '';
+      el.title = isLocked ? tr('Forzado por la política gestionada') : '';
     }
   }
 
@@ -2949,7 +2953,7 @@ body {
     if (!systemTagsDraft.length) {
       const span = document.createElement('span');
       span.className = 'muted small';
-      span.textContent = 'Sin etiquetas del sistema (añade alguna abajo)';
+      span.textContent = tr('Sin etiquetas del sistema (añade alguna abajo)');
       systemTagsBox.append(span);
       return;
     }
@@ -2959,8 +2963,8 @@ body {
       chip.append(document.createTextNode(tg));
       const x = document.createElement('button');
       x.type = 'button';
-      x.title = 'Quitar etiqueta «' + tg + '»';
-      x.setAttribute('aria-label', 'Quitar etiqueta ' + tg);
+      x.title = trFmt('Quitar etiqueta «{0}»', tg);
+      x.setAttribute('aria-label', trFmt('Quitar etiqueta {0}', tg));
       x.textContent = '×';
       x.addEventListener('click', () => {
         systemTagsDraft.splice(i, 1);
@@ -3000,7 +3004,7 @@ body {
       if (!Array.from(sfIntervalSelect.options).some((o) => o.value === iv)) {
         const opt = document.createElement('option');
         opt.value = iv;
-        opt.textContent = 'Cada ' + iv + ' horas';
+        opt.textContent = trFmt('Cada {0} horas', iv);
         sfIntervalSelect.append(opt);
       }
       sfIntervalSelect.value = iv;
@@ -3047,10 +3051,10 @@ body {
     if (webdavUrlInput && document.activeElement !== webdavUrlInput) webdavUrlInput.value = settings.webdavUrl || '';
     if (webdavUserInput && document.activeElement !== webdavUserInput) webdavUserInput.value = settings.webdavUser || '';
     if (webdavPassInput && document.activeElement !== webdavPassInput) webdavPassInput.value = settings.webdavPass || '';
-    if (webdavStatusEl) webdavStatusEl.textContent = settings.webdavUrl ? 'Configurado' : 'Sin configurar';
+    if (webdavStatusEl) webdavStatusEl.textContent = settings.webdavUrl ? tr('Configurado') : tr('Sin configurar');
     if (mcpCodeInput && document.activeElement !== mcpCodeInput) mcpCodeInput.value = settings.mcpCode || '';
     if (mcpStatusEl) {
-      mcpStatusEl.textContent = mcp.connected ? 'Conectado (puerto ' + mcp.port + ')' : 'Desconectado' + (mcp.lastError ? ' · ' + mcp.lastError : '');
+      mcpStatusEl.textContent = mcp.connected ? trFmt('Conectado (puerto {0})', mcp.port) : tr('Desconectado') + (mcp.lastError ? ' · ' + mcp.lastError : '');
     }
     applyManagedSettingLocks();
     applyConfigMode();
@@ -3103,7 +3107,7 @@ body {
   async function refreshState() {
     const state = await send({ type: 'SD_GET_STATE' });
     if (!state || !state.ok) {
-      if (coreBadgeEl) coreBadgeEl.textContent = 'SW: ' + ((state && state.error) || 'sin respuesta');
+      if (coreBadgeEl) coreBadgeEl.textContent = 'SW: ' + ((state && state.error) || tr('sin respuesta'));
       return state;
     }
     scripts = Array.isArray(state.scripts) ? state.scripts.slice() : [];
@@ -3111,6 +3115,11 @@ body {
     updates = Array.isArray(state.updates) ? state.updates.slice() : [];
     trash = Array.isArray(state.trash) ? state.trash.slice() : [];
     settings = state.settings && typeof state.settings === 'object' ? state.settings : {};
+    // Mantener el idioma del SW (notificaciones/menú) sincronizado con el idioma efectivo del gestor.
+    if (settings.uiLang !== currentLang()) {
+      settings.uiLang = currentLang();
+      send({ type: 'SD_SAVE_SETTINGS', settings: { uiLang: currentLang() } }).catch(() => {});
+    }
     applyUserCss(settings.userCss);
     stats = state.stats && typeof state.stats === 'object' ? state.stats : {};
     connectGrants = state.connectGrants && typeof state.connectGrants === 'object' ? state.connectGrants : {};
@@ -3159,7 +3168,7 @@ body {
   themeToggleBtn.addEventListener('click', () => applyTheme(effectiveTheme() === 'light' ? 'dark' : 'light'));
 
   reloadExtBtn.addEventListener('click', () => {
-    if (window.confirm('Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?')) chrome.runtime.reload();
+    if (window.confirm(tr('Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?'))) chrome.runtime.reload();
   });
 
   const openExtensionsPage = async () => {
@@ -3175,8 +3184,8 @@ body {
   copyInstructionsBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(instructionsText());
-      copyInstructionsBtn.textContent = 'Copiado ✓';
-      setTimeout(() => (copyInstructionsBtn.textContent = 'Copiar instrucciones'), 1600);
+      copyInstructionsBtn.textContent = tr('Copiado ✓');
+      setTimeout(() => (copyInstructionsBtn.textContent = tr('Copiar instrucciones')), 1600);
     } catch (_) {
       /* noop */
     }
@@ -3471,7 +3480,7 @@ body {
   checkUpdatesBtn.addEventListener('click', async () => {
     checkUpdatesBtn.disabled = true;
     const old = checkUpdatesBtn.textContent;
-    checkUpdatesBtn.textContent = 'Buscando…';
+    checkUpdatesBtn.textContent = tr('Buscando…');
     const res = await send({ type: 'SD_CHECK_UPDATES', manual: true });
     checkUpdatesBtn.disabled = false;
     checkUpdatesBtn.textContent = old;
@@ -3611,10 +3620,10 @@ body {
     await refreshState();
     if (res && res.ok) {
       toast(trFmt('Subido a WebDAV: {0} scripts', res.scripts), 'ok');
-      if (webdavStatusEl) webdavStatusEl.textContent = 'Subido (' + res.scripts + ' scripts)';
+      if (webdavStatusEl) webdavStatusEl.textContent = trFmt('Subido ({0} scripts)', res.scripts);
     } else {
-      toast('WebDAV: ' + ((res && res.error) || 'no se pudo subir'), 'error');
-      if (webdavStatusEl) webdavStatusEl.textContent = 'Error: ' + ((res && res.error) || '');
+      toast(trFmt('WebDAV: {0}', (res && res.error) || tr('no se pudo subir')), 'error');
+      if (webdavStatusEl) webdavStatusEl.textContent = trFmt('Error: {0}', (res && res.error) || '');
     }
   });
 
@@ -3626,10 +3635,10 @@ body {
     await refreshState();
     if (res && res.ok) {
       toast(trFmt('WebDAV: {0} nuevos, {1} actualizados, {2} sin cambios', res.imported, res.updated, res.skipped), 'ok');
-      if (webdavStatusEl) webdavStatusEl.textContent = 'Descargado: ' + res.imported + ' nuevos, ' + res.updated + ' actualizados';
+      if (webdavStatusEl) webdavStatusEl.textContent = trFmt('Descargado: {0} nuevos, {1} actualizados', res.imported, res.updated);
     } else {
-      toast('WebDAV: ' + ((res && res.error) || 'no se pudo descargar'), 'error');
-      if (webdavStatusEl) webdavStatusEl.textContent = 'Error: ' + ((res && res.error) || '');
+      toast(trFmt('WebDAV: {0}', (res && res.error) || tr('no se pudo descargar')), 'error');
+      if (webdavStatusEl) webdavStatusEl.textContent = trFmt('Error: {0}', (res && res.error) || '');
     }
   });
 
@@ -3694,6 +3703,8 @@ body {
         /* noop */
       }
       applyI18n();
+      // El service worker traduce notificaciones/menú con settings.uiLang: mantenerlo sincronizado.
+      send({ type: 'SD_SAVE_SETTINGS', settings: { uiLang: currentLang() } }).catch(() => {});
       refreshState().then(() => {
         if (draft) renderEditor();
       });

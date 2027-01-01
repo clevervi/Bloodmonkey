@@ -77,7 +77,8 @@ const DEFAULT_SETTINGS = {
   blacklistSource: 'only_manual',
   requireBlacklist: '',
   downloadsMode: 'default',
-  downloadWhitelist: DEFAULT_DOWNLOAD_WHITELIST
+  downloadWhitelist: DEFAULT_DOWNLOAD_WHITELIST,
+  uiLang: 'es'
 };
 const UPDATE_ALARM = 'sd-update-check';
 
@@ -505,12 +506,14 @@ function parseBlacklistHosts(text) {
 let currentSandboxMode = 'default'; // «Modo Sandbox» vigente (se actualiza con los ajustes)
 let currentIncludeMode = 'default'; // «Modo de inclusión de Userscript @include» vigente (off/match/unsafe/default)
 let currentFileAccess = 'externals'; // «Permitir archivos locales» vigente (all/externals/off)
+let currentUiLang = 'es'; // idioma de la interfaz (para notificaciones y menú contextual del SW)
 
 function applySettingsCache(st) {
   userBlacklist = parseBlacklistHosts(st && st.blacklist);
   currentSandboxMode = st && ['default', 'raw+', 'raw', 'dom'].indexOf(st.sandboxMode) !== -1 ? st.sandboxMode : 'default';
   currentIncludeMode = st && ['off', 'match', 'unsafe', 'default'].indexOf(st.includeMode) !== -1 ? st.includeMode : 'default';
   currentFileAccess = fileAccessModeOf(st && st.fileAccess);
+  currentUiLang = st && st.uiLang === 'en' ? 'en' : 'es';
   return st;
 }
 
@@ -637,12 +640,14 @@ async function saveSettingsNow(patch) {
       next.requireBlacklist = String(blo.requireBlacklist || '');
     }
   }
+  // Idioma de la interfaz para notificaciones y menú del SW (es/en; base para más idiomas).
+  next.uiLang = next.uiLang === 'en' ? 'en' : 'es';
   applySettingsCache(next);
   settingsCache = next;
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });
   if (cur.updateIntervalHours !== next.updateIntervalHours) setupUpdateAlarm(next).catch(() => {});
   // El menú contextual solo depende de sus 3 casillas: no se reconstruye en cada guardado de ajustes.
-  if (cur.contextMenuEnabled !== next.contextMenuEnabled || cur.contextMenuScripts !== next.contextMenuScripts || cur.contextMenuCommands !== next.contextMenuCommands) {
+  if (cur.contextMenuEnabled !== next.contextMenuEnabled || cur.contextMenuScripts !== next.contextMenuScripts || cur.contextMenuCommands !== next.contextMenuCommands || cur.uiLang !== next.uiLang) {
     scheduleMenuRebuild();
   }
   return next;
@@ -662,6 +667,31 @@ async function urlBlacklisted(url) {
     /* respaldo: permitir */
   }
   return false;
+}
+
+// Traducción en el service worker (notificaciones, menú contextual): usa el idioma de la interfaz
+// guardado en ajustes (uiLang) y el catálogo del núcleo Blood; si no hay núcleo o idioma, devuelve el texto.
+function trSw(text) {
+  const s = String(text == null ? '' : text);
+  if (!s || currentUiLang === 'es') return s;
+  try {
+    if (ScriptDeckCore && typeof ScriptDeckCore.translate === 'function') {
+      const out = ScriptDeckCore.translate(currentUiLang, s);
+      if (out) return out;
+    }
+  } catch (_) {
+    /* respaldo: texto original */
+  }
+  return s;
+}
+
+function trSwFmt(template, ...args) {
+  let out = trSw(template);
+  for (let i = 0; i < args.length; i++) {
+    const v = args[i] === undefined || args[i] === null ? '' : String(args[i]);
+    out = out.replace(new RegExp('\\{' + i + '\\}', 'g'), function () { return v; });
+  }
+  return out;
 }
 
 // Notificacion con auto-cierre opcional (0 = nunca). Devuelve el id.
@@ -2455,10 +2485,10 @@ async function computeUpdatesFromNetwork(manual) {
       }
       const hideMs = Math.max(0, Number(settings.updateHideAfter) || 0);
       if (kind === 'pending' && list.length) {
-        const message = list.length === 1 ? 'Actualización disponible: ' + list[0].name + ' v' + list[0].version : 'Hay ' + list.length + ' actualizaciones de userscripts disponibles';
+        const message = list.length === 1 ? trSwFmt('Actualización disponible: {0} v{1}', list[0].name, list[0].version) : trSwFmt('Hay {0} actualizaciones de userscripts disponibles', list.length);
         await showTimedNotification('sd-updates-' + Date.now(), { message }, hideMs);
       } else if (kind === 'installed' && installed.length) {
-        const message = installed.length === 1 ? 'Actualizado: ' + installed[0].name + ' v' + installed[0].version : 'Se actualizaron ' + installed.length + ' userscripts';
+        const message = installed.length === 1 ? trSwFmt('Actualizado: {0} v{1}', installed[0].name, installed[0].version) : trSwFmt('Se actualizaron {0} usuarioscripts', installed.length);
         await showTimedNotification('sd-updated-' + Date.now(), { message }, hideMs);
       }
     } catch (_) {
@@ -3214,7 +3244,7 @@ async function rebuildContextMenus() {
     contextMenuKeys.clear();
     if (!plan.enabled) return;
     try {
-      chrome.contextMenus.create({ id: 'sd-install-link', title: 'Instalar userscript con Tampermonkey', contexts: ['link'] }, () => void chrome.runtime.lastError);
+      chrome.contextMenus.create({ id: 'sd-install-link', title: trSw('Instalar userscript con Tampermonkey'), contexts: ['link'] }, () => void chrome.runtime.lastError);
     } catch (_) {
       /* noop */
     }
@@ -4056,7 +4086,7 @@ async function maybeNotifyAppUpdate(details) {
       await showTimedNotification(
         'sd-app-updated-' + Date.now(),
         {
-          message: '¡Actualizado a la versión ' + newV + '!\nHaz clic aquí para ver los cambios recientes',
+          message: trSwFmt('¡Actualizado a la versión {0}!', newV) + '\n' + trSw('Haz clic aquí para ver los cambios recientes'),
           silent: false
         },
         300000

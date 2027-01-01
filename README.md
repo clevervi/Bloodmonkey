@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.33
+# Tampermonkey (Bloodmonkey) 2.34
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -63,7 +63,7 @@ El **popup** lista los scripts instalados con su estado, los que coinciden con l
 - `@match`, `@exclude-match` y los `@include`/`@exclude` que sean patrones válidos de Chrome se validan con Blood (`valid_match_pattern`); un `@match` inválido se avisa y se ignora. El script necesita al menos un patrón válido.
 - `@run-at`: `document-start` (por defecto), `document-end` o `document-idle` (se aceptan con guion o guion bajo).
 - **Mundo**: automático → `MAIN` si tiene `@grant none`, sin `@grant` o `@grant unsafeWindow`; `USER_SCRIPT` (aislado) si usa otras APIs `GM_*`. Se puede forzar con `@world main|isolated` o con el selector del editor.
-- `@require`: se descarga al guardar y se inyecta antes del código (con aviso si falla la descarga). `@resource` se reconoce pero no se usa.
+- `@require` y `@resource`: se descargan al guardar (con SRI opcional) y se guardan con el script; `@require` se inyecta antes del código y los `@resource` están disponibles con `GM_getResourceText` / `GM_getResourceURL` / `GM.*`.
 - `@noframes` desactiva `allFrames`; `@all-frames` lo activa.
 
 ### APIs `GM_*` / `GM.*`
@@ -149,6 +149,16 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.34: i18n completo en inglés (Blood 3.9.0)
+
+- **Núcleo Blood 3.9.0** (`wasm/core.wasm` recompilado, 68 tests): catálogo i18n ampliado de 382 a **641 entradas** (259 cadenas nuevas es→en) para textos dinámicos, páginas y notificaciones. Las plantillas con marcadores `{0}`, `{1}`, `{2}` se traducen y se rellenan en JS; las entradas con saltos de línea se evitaron (se componen por partes).
+- **Popup** (`popup.js`): todos los textos dinámicos pasan por `trDyn()` / `trFmtDyn()`: subtítulo («Native userscripts · Blood X»), estado («3/3 active · 0 on this page»), página actual / no soportada, chips («1 GM APIs», «1 pattern»/«2 patterns», «Isolated»/«Page (MAIN)», «On this page»), estado vacío («No scripts installed», «Open manager»…), botón «Run on this page» y sus tooltips, avisos `@connect` (««Alpha» wants to access host», «Allow once / Always allow / Forbid», «Access denied», «Permission saved · retry the request»), toggles («Enabled»/«Disabled (scripts paused)») e instrucciones copiadas.
+- **Gestor** (`manager.js`, `manager.html`): `tr()`/`trFmt()` en textos dinámicos y confirmaciones (actualizaciones disponibles, papelera vacía, «Delete the script «X»? It will be moved to the trash.», recarga, cambios sin guardar, GM storage, política gestionada, etiquetas, WebDAV, MCP, editor, tamaños, títulos y aria-labels); `toast()`/`setStatus()`/`showMessages()` ya traducían y ahora tienen sus entradas. `#apiBanner`, `#pausedBar` y `#tamBot` entran en `I18N_ALLOW`; los atributos `title`/`aria-label`/`placeholder` del propio contenedor también se traducen; las claves normalizan espacios internos (nodos HTML multilínea). Tarjeta Ayuda/Acerca reescrita en frases completas traducibles y roadmap al día (sin «i18n completa» pendiente).
+- **Página de instalación** (`install.html` / `install.js`): i18n propio (`installLang()`, `tr()`, `trFmt()`, `applyInstallI18n()`): título, pestaña, etiquetas NAME/AUTHOR/DESCRIPTION/SOURCE/INCLUDE, aviso de seguridad, tarjeta (autor, descripción, mundo, riesgo, tamaño, chips), errores y resultado de instalación («Installed «X» v1.0.0.»).
+- **Service worker** (`background.js`): ajuste `uiLang` (es/en) en `DEFAULT_SETTINGS`, normalizado en `saveSettings` y expuesto en `SD_GET_STATE`; `trSw()` / `trSwFmt()` traducen con Blood las notificaciones de actualización («Update available: X v2.0», «3 userscript updates available», «Updated: X v2.0», «2 userscripts were updated»), la notificación de nueva versión de la extensión («Updated to version X!» + «Click here to see the recent changes») y el menú contextual («Install userscript with Tampermonkey»). El menú se reconstruye al cambiar `uiLang`.
+- **Sincronización del idioma**: al cambiar el idioma en Configuración > General, el gestor guarda `settings.uiLang` en el SW; al cargar estado, si difiere del idioma efectivo del gestor, lo sincroniza.
+- Pruebas: `blood check` + **68** tests Blood; `validate.mjs` **483**; nueva UI 2.34 (**31**: Blood 3.9 y plantillas, notificaciones y menú del SW en inglés, banners/atributos/Ayuda/Tam/toasts/confirmaciones del gestor, popup dinámico con prompts y pausa, página de instalación en inglés con URL inválida e instalación real, y vuelta a español); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30), UI 2.24 (57), UI 2.25 (50), UI 2.26 (37), UI 2.27 (23), UI 2.28 (15), UI 2.29 (18), UI 2.30 (20), UI 2.31 (11), UI 2.32 (21) y UI 2.33 (21) en verde.
 
 ## Bloodmonkey 2.33: Seguridad > Permitir que los scripts accedan a archivos locales (Blood 3.8.0)
 
@@ -236,7 +246,7 @@ Revisión de rendimiento medida en Brave headless (misma máquina, perfil limpio
   - i18n: 21 cadenas nuevas es→en (272 en total).
 - **Configuración > Seguridad**: tarjeta completa con «Modo de filtro de página» (Desactivado / Lista negra / Lista blanca / Ambos), «Verificar @connect», «Permitir que los scripts accedan a las cookies», «Integridad de subrecursos», «Modo Sandbox» (Predeterminado / Todo y Forzar Sin Formato → mundo MAIN / Forzar DOM → mundo aislado), «Páginas en lista blanca» y «Páginas en lista negra» (modo avanzado), además de la «Lista negra de dominios» existente.
 - **Integración en el service worker**: compuerta del filtro en `buildCode` (scripts y estilos); `connectAllowedFor` usa la decisión de Blood; `GM_cookie` aplica la política de cookies; `fetchExternal` aplica la política SRI; `effectiveWorld` aplica el Modo Sandbox (respetando el Mundo explícito por script); guardar ajustes re-sincroniza solo si cambia lista negra, pausa global, filtro de páginas o sandbox.
-- Pendiente de la sección Seguridad de TM (no aplica o aún no implementado): API de Script de Contenido / cabeceras HTTP / CSP (nuestra arquitectura ya usa la API dinámica de userScripts), tipos de pestañas, archivos locales, comunicación con páginas colaboradoras, modo de inclusión `@include`, almacenamiento en incógnito y verificación remota en lista negra de userscripts.
+- Añadido después en la sección Seguridad: modo de inclusión `@include` (2.30), Verificación en Lista Negra manual (2.32) y Permitir archivos locales (2.33). No aplica o queda fuera: API de Script de Contenido / cabeceras HTTP / CSP (nuestra arquitectura ya usa la API dinámica de userScripts), tipos de pestañas, comunicación con páginas colaboradoras, almacenamiento en incógnito y verificación remota en lista negra de userscripts (sin servidor propio).
 - Pruebas: `blood check` + **64** tests Blood; `validate.mjs` **434**; nueva UI 2.26 (**37**); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30), UI 2.24 (57) y UI 2.25 (50) en verde.
 
 ## Bloodmonkey 2.25: Menú contextual, notificaciones de actualización y CSS Personalizado con Blood 3.1.0
@@ -475,7 +485,7 @@ El Studio (`manager.html`) se reorganizó con la estructura y flujo de Tampermon
 - **Tema claro/oscuro** conmutable desde el botón *Tema* del Studio (se recuerda en `localStorage`).
 - Plantillas JS / TypeScript / SCSS al crear scripts, tabulación con Tab, `Ctrl+S` para guardar, `@run-at` override y búsqueda de updates por script, barra de actualizaciones, papelera, ajustes y respaldo JSON en el propio Studio.
 
-Pendiente del roadmap (ver `docs/TAMPERMONKEY_PARITY.md`): editor con resaltado/autocompletado (CodeMirror), i18n, sync WebDAV/nube, MCP propio y despliegue gestionado.
+Añadido después (ver `docs/TAMPERMONKEY_PARITY.md`): editor CodeMirror con resaltado/autocompletado (2.24), i18n es/en (2.21–2.34), sync WebDAV y MCP propio (2.6) y despliegue gestionado (2.8).
 
 ## Arquitectura: Blood → WASM + glue JS
 

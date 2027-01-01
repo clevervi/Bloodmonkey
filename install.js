@@ -26,6 +26,85 @@
   let sourceText = '';
   let metaInfo = null;
 
+  // Idioma de la interfaz (comparte localStorage['sd-lang'] con el gestor y el popup).
+  function installLang() {
+    let p = 'es';
+    try {
+      p = localStorage.getItem('sd-lang') || 'es';
+    } catch (_) {
+      p = 'es';
+    }
+    if (p === 'en' || p === 'es') return p;
+    try {
+      return String(navigator.language || 'es').toLowerCase().indexOf('es') === 0 ? 'es' : 'en';
+    } catch (_) {
+      return 'es';
+    }
+  }
+
+  function tr(text) {
+    const s = String(text == null ? '' : text);
+    if (!s) return s;
+    const lang = installLang();
+    if (lang !== 'en') return s;
+    if (Core && typeof Core.translate === 'function') {
+      try {
+        const out = Core.translate(lang, s);
+        if (out) return out;
+      } catch (_) {
+        /* respaldo: texto original */
+      }
+    }
+    return s;
+  }
+
+  function trFmt(template, ...args) {
+    let out = tr(template);
+    for (let i = 0; i < args.length; i++) {
+      const v = args[i] === undefined || args[i] === null ? '' : String(args[i]);
+      out = out.replace(new RegExp('\\{' + i + '\\}', 'g'), function () { return v; });
+    }
+    return out;
+  }
+
+  // Traduce los textos estáticos y atributos de install.html (el código y el fuente nunca se tocan).
+  function applyInstallI18n() {
+    const lang = installLang();
+    try {
+      document.documentElement.lang = lang;
+    } catch (_) {
+      /* noop */
+    }
+    if (lang !== 'en' || !document.body) return;
+    document.title = tr('Instalar userscript · Tampermonkey');
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const pe = node.parentElement;
+      if (!pe) continue;
+      const tag = pe.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'PRE' || tag === 'CODE' || tag === 'TEXTAREA') continue;
+      const raw = node.nodeValue || '';
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (node.__sdI18nSrc === undefined) node.__sdI18nSrc = trimmed;
+      const out = tr(String(node.__sdI18nSrc).replace(/\s+/g, ' '));
+      const want = raw.replace(trimmed, () => out);
+      if (node.nodeValue !== want) node.nodeValue = want;
+    }
+    for (const el of document.querySelectorAll('[placeholder], [title], [aria-label]')) {
+      for (const attr of ['placeholder', 'title', 'aria-label']) {
+        const v = el.getAttribute(attr);
+        if (!v) continue;
+        const key = '__sdI18n_' + attr;
+        if (el[key] === undefined) el[key] = v;
+        const out = tr(el[key]);
+        if (out !== v) el.setAttribute(attr, out);
+      }
+    }
+  }
+
   function send(message) {
     return chrome.runtime.sendMessage(message).catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
   }
@@ -49,12 +128,12 @@
     p.textContent = msg;
     const tip = document.createElement('div');
     tip.style.marginTop = '10px';
-    tip.textContent = 'Puedes instalarlo manualmente desde el Studio (abrir gestor → Instalar desde URL…).';
+    tip.textContent = tr('Puedes instalarlo manualmente desde el Studio (abrir gestor → Instalar desde URL…).');
     const btn = document.createElement('button');
     btn.className = 'btn';
     btn.type = 'button';
     btn.style.marginTop = '12px';
-    btn.textContent = 'Abrir Studio';
+    btn.textContent = tr('Abrir Studio');
     btn.addEventListener('click', () => send({ type: 'SD_OPEN_MANAGER' }));
     errorEl.append(p, tip, btn);
   }
@@ -62,9 +141,9 @@
   function antifeatureLabel(raw) {
     const s = String(raw || '').trim();
     const m = /^(ads|tracking|miner)\b\s*(.*)$/i.exec(s);
-    if (!m) return 'Aviso: ' + s;
-    const kind = m[1].toLowerCase() === 'ads' ? 'Publicidad' : m[1].toLowerCase() === 'tracking' ? 'Seguimiento' : 'Minería';
-    return 'Contiene ' + kind + (m[2] ? ': ' + m[2] : '');
+    if (!m) return trFmt('Aviso: {0}', s);
+    const kind = tr(m[1].toLowerCase() === 'ads' ? 'Publicidad' : m[1].toLowerCase() === 'tracking' ? 'Seguimiento' : 'Minería');
+    return m[2] ? trFmt('Contiene {0}: {1}', kind, m[2]) : trFmt('Contiene {0}', kind);
   }
 
   function chip(text, cls) {
@@ -82,11 +161,11 @@
     nameEl.textContent = m.name || 'UsuarioScript';
     versionEl.textContent = 'v' + (m.version || '0.0.0');
     const by = [];
-    if (m.author) by.push('por ' + m.author);
+    if (m.author) by.push(trFmt('por {0}', m.author));
     if (m.copyright) by.push(m.copyright);
     if (m.namespace) by.push(m.namespace);
     bylineEl.textContent = by.join(' · ');
-    descEl.textContent = m.description || 'Sin descripción.';
+    descEl.textContent = m.description || tr('Sin descripción.');
     const fallbackIcon = (() => {
       try {
         if (/^https?:\/\//i.test(targetUrl)) {
@@ -112,11 +191,11 @@
     chipsEl.textContent = '';
     const matches = [].concat(m.matches || [], (m.includes || []).filter((p) => Core && Core.validPattern(p)));
     chipsEl.append(chip(matches.length + ' @match'));
-    const world = m.world === 'MAIN' ? 'Página (MAIN)' : 'Aislado';
-    chipsEl.append(chip('mundo: ' + world, 'violet'));
+    const world = m.world === 'MAIN' ? tr('Página (MAIN)') : tr('Aislado');
+    chipsEl.append(chip(trFmt('mundo: {0}', world), 'violet'));
     chipsEl.append(chip('@run-at ' + String(m.runAt || 'document_start').replace(/_/g, '-')));
     for (const mt of matches.slice(0, 8)) chipsEl.append(chip(mt));
-    if (matches.length > 8) chipsEl.append(chip('+' + (matches.length - 8) + ' más'));
+    if (matches.length > 8) chipsEl.append(chip(trFmt('+{0} más', matches.length - 8)));
     if (m.grants && m.grants.length) chipsEl.append(chip(m.grants.join(', '), 'ok'));
     if (m.connects && m.connects.length) chipsEl.append(chip('@connect: ' + m.connects.join(', ')));
     if (m.reqs && m.reqs.length) chipsEl.append(chip('@require ×' + m.reqs.length));
@@ -129,7 +208,7 @@
     for (const line of m.errors || []) notes.push('✖ ' + line);
     for (const a of m.antifeatures || []) notes.push('⚠ ' + antifeatureLabel(a));
     for (const w of m.warnings || []) notes.push('⚠ ' + w);
-    if (m.connects && m.connects.indexOf('*') !== -1) notes.push('⚠ El script declara @connect * (puede acceder a cualquier dominio).');
+    if (m.connects && m.connects.indexOf('*') !== -1) notes.push(tr('⚠ El script declara @connect * (puede acceder a cualquier dominio).'));
     if (notes.length) {
       warningsEl.hidden = false;
       for (const n of notes) {
@@ -142,17 +221,17 @@
     const isRisky = (m.grants || []).some((g) => /^GM_|^GM\.|unsafeWindow/i.test(g)) || (m.connects || []).length > 0 || (m.reqs || []).length > 0;
     dangerEl.hidden = !isRisky;
     if (isRisky) {
-      dangerEl.textContent = 'Este userscript se ejecutará en las páginas que coincidan con sus @match y podrá usar las APIs que declara. Instálalo solo si confías en su origen.';
+      dangerEl.textContent = tr('Este userscript se ejecutará en las páginas que coincidan con sus @match y podrá usar las APIs que declara. Instálalo solo si confías en su origen.');
     }
 
     sourceEl.textContent = sourceText;
-    sourceSizeEl.textContent = sourceText.length.toLocaleString('es') + ' caracteres';
+    sourceSizeEl.textContent = trFmt('{0} caracteres', sourceText.length.toLocaleString(installLang() === 'en' ? 'en' : 'es'));
     originLinkEl.textContent = targetUrl;
     originLinkEl.href = targetUrl;
     const canInstall = m.ok === true && Array.isArray(m.matches) && m.matches.some((p) => Core && Core.validPattern(p));
     installBtn.disabled = !canInstall;
     if (!canInstall) {
-      installBtn.title = 'El script no tiene metadatos o @match válidos';
+      installBtn.title = tr('El script no tiene metadatos o @match válidos');
     }
   }
 
@@ -161,7 +240,7 @@
     cancelBtn.disabled = true;
     resultEl.hidden = false;
     resultEl.className = 'result ok';
-    resultEl.textContent = 'Instalando…';
+    resultEl.textContent = tr('Instalando…');
     const res = await send({
       type: 'SD_SAVE_SCRIPT',
       payload: {
@@ -174,16 +253,16 @@
     });
     if (!res || !res.ok) {
       resultEl.className = 'result error';
-      resultEl.textContent = 'No se pudo instalar: ' + ((res && res.errors && res.errors.join(' ')) || (res && res.error) || 'error');
+      resultEl.textContent = trFmt('No se pudo instalar: {0}', (res && res.errors && res.errors.join(' ')) || (res && res.error) || 'error');
       installBtn.disabled = false;
       cancelBtn.disabled = false;
       return;
     }
     resultEl.className = res.apiAvailable === false || res.registrationError ? 'result error' : 'result ok';
-    const lines = ['Instalado «' + res.script.name + '» v' + res.script.version + '.'];
-    if (res.apiAvailable === false) lines.push('Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey.');
+    const lines = [trFmt('Instalado «{0}» v{1}.', res.script.name, res.script.version)];
+    if (res.apiAvailable === false) lines.push(tr('Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey.'));
     for (const w of res.warnings || []) lines.push('⚠ ' + w);
-    if (res.registrationError) lines.push('✖ Error al registrar: ' + res.registrationError);
+    if (res.registrationError) lines.push(trFmt('✖ Error al registrar: {0}', res.registrationError));
     resultEl.textContent = lines.join(' ');
     actionsEl.textContent = '';
     const openStudio = document.createElement('button');
@@ -194,7 +273,7 @@
     const closeBtn = document.createElement('button');
     closeBtn.className = 'btn btn-ghost';
     closeBtn.type = 'button';
-    closeBtn.textContent = 'Cerrar';
+    closeBtn.textContent = tr('Cerrar');
     closeBtn.addEventListener('click', () => window.close());
     actionsEl.append(openStudio, closeBtn);
   }
@@ -207,12 +286,6 @@
 
   (async () => {
     try {
-      const params = new URLSearchParams(location.search);
-      targetUrl = params.get('url') || '';
-      if (!/^https?:\/\//i.test(targetUrl)) {
-        showError('URL no válida.');
-        return;
-      }
       if (Core) {
         try {
           await Core.ready;
@@ -220,24 +293,31 @@
           /* noop */
         }
       }
+      applyInstallI18n();
+      const params = new URLSearchParams(location.search);
+      targetUrl = params.get('url') || '';
+      if (!/^https?:\/\//i.test(targetUrl)) {
+        showError(tr('URL no válida.'));
+        return;
+      }
       const fetched = await send({ type: 'SD_FETCH_TEXT', url: targetUrl });
       if (!fetched || !fetched.ok) {
-        showError('No se pudo descargar el script: ' + ((fetched && fetched.error) || 'error de red'));
+        showError(trFmt('No se pudo descargar el script: {0}', (fetched && fetched.error) || tr('error de red')));
         return;
       }
       sourceText = String(fetched.text || '');
       if (Core && Core.available()) {
         metaInfo = Core.parseMeta(sourceText);
       } else {
-        metaInfo = { ok: false, errors: ['El núcleo Blood no está disponible.'], warnings: [] };
+        metaInfo = { ok: false, errors: [tr('El núcleo Blood no está disponible.')], warnings: [] };
       }
       if (!/==UserScript==/.test(sourceText)) {
-        showError('El archivo descargado no parece un userscript (no tiene cabecera // ==UserScript==).');
+        showError(tr('El archivo descargado no parece un userscript (no tiene cabecera // ==UserScript==).'));
         return;
       }
       renderCard();
     } catch (e) {
-      showError('Error inesperado: ' + String((e && e.message) || e));
+      showError(trFmt('Error inesperado: {0}', String((e && e.message) || e)));
     }
   })();
 })();

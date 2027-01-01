@@ -148,8 +148,7 @@
 
   function instructionsText() {
     return (
-      'Tampermonkey: abre ' + extPageUrl() + ' → Detalles → activa "Permitir secuencias de comandos del usuario" ' +
-      '(en Chrome: "Allow User Scripts") y recarga la extensión.'
+      trFmtDyn('Tampermonkey: abre {0} → Detalles → activa "Permitir secuencias de comandos del usuario" (en Chrome: "Allow User Scripts") y recarga la extensión.', extPageUrl())
     );
   }
 
@@ -164,7 +163,7 @@
     if (!btn) return;
     btn.classList.toggle('is-off', !globalEnabled);
     btn.setAttribute('aria-pressed', globalEnabled ? 'true' : 'false');
-    if (label) label.textContent = globalEnabled ? 'Habilitado' : 'Deshabilitado (scripts en pausa)';
+    if (label) label.textContent = globalEnabled ? trDyn('Habilitado') : trDyn('Deshabilitado (scripts en pausa)');
     if (stateEl) stateEl.textContent = globalEnabled ? '✓' : '✕';
   }
 
@@ -180,7 +179,7 @@
       card.className = 'prompt';
       const title = document.createElement('div');
       title.className = 'prompt-title';
-      title.textContent = '«' + p.scriptName + '» quiere acceder a ' + p.host;
+      title.textContent = trFmtDyn('«{0}» quiere acceder a {1}', p.scriptName, p.host);
       const sub = document.createElement('div');
       sub.className = 'prompt-sub';
       sub.textContent = p.url || '';
@@ -191,7 +190,7 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'btn btn-sm ' + (cls || '');
-        b.textContent = label;
+        b.textContent = trDyn(label);
         b.addEventListener('click', async () => {
           b.disabled = true;
           try {
@@ -235,7 +234,7 @@
         if (runtimeErrors[s.id]) s.warnings = (s.warnings || []).concat(['Error al registrar: ' + runtimeErrors[s.id]]);
       }
       if (subtitleEl && state.core && state.core.version) {
-        subtitleEl.textContent = 'Userscripts nativos · Blood ' + state.core.version;
+        subtitleEl.textContent = trFmtDyn('Userscripts nativos · Blood {0}', state.core.version);
       }
       renderBanner();
       renderPrompts();
@@ -246,7 +245,7 @@
       renderBanner();
       renderPrompts();
       renderTabInfo();
-      renderList('No se pudo hablar con el service worker: ' + ((state && state.error) || 'sin respuesta'));
+      renderList(trFmtDyn('No se pudo hablar con el service worker: {0}', (state && state.error) || trDyn('sin respuesta')));
       renderFooter();
     }
   }
@@ -254,7 +253,7 @@
   function renderTabInfo() {
     tabInfoEl.textContent = '';
     if (!isWebUrl(currentUrl)) {
-      tabInfoEl.textContent = 'Página no soportada (solo http/https)';
+      tabInfoEl.textContent = trDyn('Página no soportada (solo http/https)');
       return;
     }
     let host = '';
@@ -263,7 +262,7 @@
     } catch (_) {
       host = currentUrl;
     }
-    tabInfoEl.append('Página actual: ');
+    tabInfoEl.append(trDyn('Página actual:') + ' ');
     const strong = document.createElement('strong');
     strong.textContent = host;
     tabInfoEl.append(strong);
@@ -279,7 +278,7 @@
   function renderFooter() {
     const active = scripts.filter((s) => s.enabled).length;
     const onPage = scripts.filter((s) => s.enabled && matches(s, currentUrl)).length;
-    footerStatusEl.textContent = active + '/' + scripts.length + ' activos · ' + onPage + ' en esta página';
+    footerStatusEl.textContent = trFmtDyn('{0}/{1} activos · {2} en esta página', active, scripts.length, onPage);
   }
 
   // Mismo análisis de patrones que el Studio: *://*.dominio/* → https://dominio/
@@ -378,7 +377,7 @@
       };
       if (site) {
         try {
-          av.title = 'Sitio: ' + new URL(site).hostname;
+          av.title = trFmtDyn('Sitio: {0}', new URL(site).hostname);
         } catch (_) {
           /* noop */
         }
@@ -396,8 +395,8 @@
   }
 
   function worldLabel(s) {
-    if (s.kind === 'style') return 'Estilo';
-    return s.world === 'MAIN' ? 'Página (MAIN)' : 'Aislado';
+    if (s.kind === 'style') return trDyn('Estilo');
+    return s.world === 'MAIN' ? trDyn('Página (MAIN)') : trDyn('Aislado');
   }
 
   function langLabel(lang) {
@@ -419,7 +418,7 @@
     if (errorMessage) {
       const p = document.createElement('p');
       p.className = 'error-text';
-      p.textContent = errorMessage;
+      p.textContent = trDyn(errorMessage);
       listEl.append(p);
       return;
     }
@@ -453,14 +452,14 @@
       box.className = 'empty';
       const title = document.createElement('p');
       title.className = 'empty-title';
-      title.textContent = 'No hay scripts instalados';
+      title.textContent = trDyn('No hay scripts instalados');
       const desc = document.createElement('p');
       desc.className = 'empty-desc';
-      desc.textContent = 'Instala tus propios userscripts (.user.js, .ts, .scss…) desde el gestor: pegar código, importar archivos o desde una URL.';
+      desc.textContent = trDyn('Instala tus propios userscripts (.user.js, .ts, .scss…) desde el gestor: pegar código, importar archivos o desde una URL.');
       const btn = document.createElement('button');
       btn.className = 'btn';
       btn.type = 'button';
-      if (!scripts.length) btn.textContent = 'Abrir gestor'; else btn.textContent = 'Mostrar scripts deshabilitados';
+      if (!scripts.length) btn.textContent = trDyn('Abrir gestor'); else btn.textContent = trDyn('Mostrar scripts deshabilitados');
       btn.addEventListener('click', openManager);
       box.append(title, desc, btn);
       listEl.append(box);
@@ -492,13 +491,13 @@
 
       const chips = document.createElement('div');
       chips.className = 'script-chips';
-      if (matches(s, currentUrl)) chips.append(buildChip('● En esta página', 'on-page'));
+      if (matches(s, currentUrl)) chips.append(buildChip(trDyn('● En esta página'), 'on-page'));
       const grantCount = (s.grants || []).filter((g) => g && String(g).toLowerCase() !== 'none').length;
-      if (grantCount) chips.append(buildChip(grantCount + ' APIs GM', 'gm'));
+      if (grantCount) chips.append(buildChip(trFmtDyn('{0} APIs GM', grantCount), 'gm'));
       chips.append(buildChip(worldLabel(s)));
       chips.append(buildChip(langLabel(s.language)));
       const patCount = (s.matches || []).length;
-      if (patCount) chips.append(buildChip(patCount + (patCount === 1 ? ' patrón' : ' patrones')));
+      if (patCount) chips.append(buildChip(patCount === 1 ? trFmtDyn('{0} patrón', patCount) : trFmtDyn('{0} patrones', patCount)));
       if (s.runAt === 'context-menu') chips.append(buildChip('context-menu', 'ctx'));
       else if (s.runAt === 'document_body') chips.append(buildChip('document-body', 'body'));
       if (s.regexIncludes && s.regexIncludes.length) chips.append(buildChip(s.regexIncludes.length > 1 ? s.regexIncludes.length + ' regex' : 'regex', 'regex'));
@@ -512,13 +511,13 @@
         const runBtn = document.createElement('button');
         runBtn.type = 'button';
         runBtn.className = 'btn btn-sm run-context-btn';
-        runBtn.textContent = 'Ejecutar en esta página';
+        runBtn.textContent = trDyn('Ejecutar en esta página');
         runBtn.disabled = !canRun;
         runBtn.title = canRun
-          ? 'Ejecutar «' + s.name + '» ahora en esta pestaña'
+          ? trFmtDyn('Ejecutar «{0}» ahora en esta pestaña', s.name)
           : !s.enabled
-            ? 'Activa el script para poder ejecutarlo'
-            : 'La URL actual no coincide con los patrones del script';
+            ? trDyn('Activa el script para poder ejecutarlo')
+            : trDyn('La URL actual no coincide con los patrones del script');
         runBtn.addEventListener('click', async () => {
           runBtn.disabled = true;
           let r = null;
@@ -562,7 +561,7 @@
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.checked = !!s.enabled;
-      input.setAttribute('aria-label', 'Activar ' + s.name);
+      input.setAttribute('aria-label', trFmtDyn('Activar {0}', s.name));
       const slider = document.createElement('span');
       slider.className = 'slider';
       label.append(input, slider);
@@ -784,7 +783,7 @@ function applyPopupI18n() {
       const trimmed = raw.trim();
       if (!trimmed) continue;
       if (node.__sdI18nSrc === undefined) node.__sdI18nSrc = trimmed;
-      const out = tr(node.__sdI18nSrc);
+      const out = tr(String(node.__sdI18nSrc).replace(/\s+/g, ' '));
       const want = raw.replace(trimmed, () => out);
       if (node.nodeValue !== want) node.nodeValue = want;
     }

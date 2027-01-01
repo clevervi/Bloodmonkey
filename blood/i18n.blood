@@ -1164,6 +1164,783 @@ fn en_lookup(s: str) -> str {
     if s == "Cerrar" {
         return "Close".clone()
     }
+    if s == "Deshabilitado (scripts en pausa)" {
+        return "Disabled (scripts paused)".clone()
+    }
+    if s == "«{0}» quiere acceder a {1}" {
+        return "«{0}» wants to access {1}".clone()
+    }
+    if s == "Acceso prohibido" {
+        return "Access denied".clone()
+    }
+    if s == "Permiso guardado · reintenta la petición" {
+        return "Permission saved · retry the request".clone()
+    }
+    if s == "Permitir una vez" {
+        return "Allow once".clone()
+    }
+    if s == "Permitir siempre" {
+        return "Always allow".clone()
+    }
+    if s == "Prohibir" {
+        return "Forbid".clone()
+    }
+    if s == "Userscripts nativos · Blood {0}" {
+        return "Native userscripts · Blood {0}".clone()
+    }
+    if s == "No se pudo hablar con el service worker: {0}" {
+        return "Could not talk to the service worker: {0}".clone()
+    }
+    if s == "sin respuesta" {
+        return "no response".clone()
+    }
+    if s == "Página no soportada (solo http/https)" {
+        return "Unsupported page (http/https only)".clone()
+    }
+    if s == "Página actual:" {
+        return "Current page:".clone()
+    }
+    if s == "{0}/{1} activos · {2} en esta página" {
+        return "{0}/{1} active · {2} on this page".clone()
+    }
+    if s == "No hay scripts instalados" {
+        return "No scripts installed".clone()
+    }
+    if s == "Instala tus propios userscripts (.user.js, .ts, .scss…) desde el gestor: pegar código, importar archivos o desde una URL." {
+        return "Install your own userscripts (.user.js, .ts, .scss…) from the manager: paste code, import files or from a URL.".clone()
+    }
+    if s == "Abrir gestor" {
+        return "Open manager".clone()
+    }
+    if s == "Mostrar scripts deshabilitados" {
+        return "Show disabled scripts".clone()
+    }
+    if s == "● En esta página" {
+        return "● On this page".clone()
+    }
+    if s == "{0} APIs GM" {
+        return "{0} GM APIs".clone()
+    }
+    if s == "{0} patrón" {
+        return "{0} pattern".clone()
+    }
+    if s == "{0} patrones" {
+        return "{0} patterns".clone()
+    }
+    if s == "Ejecutar en esta página" {
+        return "Run on this page".clone()
+    }
+    if s == "Ejecutar «{0}» ahora en esta pestaña" {
+        return "Run «{0}» now on this tab".clone()
+    }
+    if s == "Activa el script para poder ejecutarlo" {
+        return "Enable the script to run it".clone()
+    }
+    if s == "La URL actual no coincide con los patrones del script" {
+        return "The current URL does not match the script patterns".clone()
+    }
+    if s == "Activar {0}" {
+        return "Enable {0}".clone()
+    }
+    if s == "No se pudo recargar" {
+        return "Could not reload".clone()
+    }
+    if s == "Pega la URL en la barra si no se abrió" {
+        return "Paste the URL in the address bar if it did not open".clone()
+    }
+    if s == "Tampermonkey: abre {0} → Detalles → activa \"Permitir secuencias de comandos del usuario\" (en Chrome: \"Allow User Scripts\") y recarga la extensión." {
+        return "Tampermonkey: open {0} → Details → enable \"Allow User Scripts\" and reload the extension.".clone()
+    }
+    if s == "Falta activar el permiso de user scripts." {
+        return "The user scripts permission is not enabled.".clone()
+    }
+    if s == "En brave://extensions → Detalles de Tampermonkey, activa «Permitir secuencias de comandos del usuario» y recarga la extensión." {
+        return "In brave://extensions → Tampermonkey details, enable «Allow User Scripts» and reload the extension.".clone()
+    }
+    if s == "Abrir extensiones" {
+        return "Open extensions".clone()
+    }
+    if s == "Copiar instrucciones" {
+        return "Copy instructions".clone()
+    }
+    if s == "Comprobando pestaña…" {
+        return "Checking tab…".clone()
+    }
+    if s == "Userscripts nativos · MV3" {
+        return "Native userscripts · MV3".clone()
+    }
+    if s == "Abrir el gestor de scripts" {
+        return "Open the script manager".clone()
+    }
+    if s == "Recargar la pestaña actual" {
+        return "Reload the current tab".clone()
+    }
+    if s == "Activar o pausar todos los usuarioscripts" {
+        return "Enable or pause all userscripts".clone()
+    }
+    if s == "Buscar nuevos scripts en Greasy Fork" {
+        return "Find new scripts on Greasy Fork".clone()
+    }
+    if s == "Acciones de Bloodmonkey" {
+        return "Bloodmonkey actions".clone()
+    }
+    if s == "Buscar actualizaciones de los usuarioscripts instalados" {
+        return "Check installed userscripts for updates".clone()
+    }
+    if s == "Crear un nuevo usuarioscript" {
+        return "Create a new userscript".clone()
+    }
+    if s == "Abrir Utilidades del panel" {
+        return "Open the dashboard Utilities".clone()
+    }
+    if s == "Abrir el panel de control (Studio)" {
+        return "Open the dashboard (Studio)".clone()
+    }
+    if s == "Instalar userscript · Tampermonkey" {
+        return "Install userscript · Tampermonkey".clone()
+    }
+    if s == "Descargando el userscript…" {
+        return "Downloading userscript…".clone()
+    }
+    if s == "NOMBRE" {
+        return "NAME".clone()
+    }
+    if s == "AUTOR" {
+        return "AUTHOR".clone()
+    }
+    if s == "DESCRIPCIÓN" {
+        return "DESCRIPTION".clone()
+    }
+    if s == "FUENTE" {
+        return "SOURCE".clone()
+    }
+    if s == "INCLUIR" {
+        return "INCLUDE".clone()
+    }
+    if s == "Código fuente" {
+        return "Source code".clone()
+    }
+    if s == "¡Los scripts maliciosos pueden violar tu privacidad y actuar en tu nombre! Solo debes instalar scripts de fuentes en las que confíes." {
+        return "Malicious scripts can violate your privacy and act on your behalf! Only install scripts from sources you trust.".clone()
+    }
+    if s == "Puedes instalarlo manualmente desde el Studio (abrir gestor → Instalar desde URL…)." {
+        return "You can install it manually from the Studio (open manager → Install from URL…).".clone()
+    }
+    if s == "Abrir Studio" {
+        return "Open Studio".clone()
+    }
+    if s == "Aviso: {0}" {
+        return "Warning: {0}".clone()
+    }
+    if s == "Publicidad" {
+        return "Advertising".clone()
+    }
+    if s == "Seguimiento" {
+        return "Tracking".clone()
+    }
+    if s == "Minería" {
+        return "Mining".clone()
+    }
+    if s == "Contiene {0}" {
+        return "Contains {0}".clone()
+    }
+    if s == "Contiene {0}: {1}" {
+        return "Contains {0}: {1}".clone()
+    }
+    if s == "Sin descripción." {
+        return "No description.".clone()
+    }
+    if s == "por {0}" {
+        return "by {0}".clone()
+    }
+    if s == "mundo: {0}" {
+        return "world: {0}".clone()
+    }
+    if s == "+{0} más" {
+        return "+{0} more".clone()
+    }
+    if s == "⚠ El script declara @connect * (puede acceder a cualquier dominio)." {
+        return "⚠ The script declares @connect * (it can access any domain).".clone()
+    }
+    if s == "Este userscript se ejecutará en las páginas que coincidan con sus @match y podrá usar las APIs que declara. Instálalo solo si confías en su origen." {
+        return "This userscript will run on pages matching its @match patterns and may use the APIs it declares. Install it only if you trust its origin.".clone()
+    }
+    if s == "{0} caracteres" {
+        return "{0} characters".clone()
+    }
+    if s == "El script no tiene metadatos o @match válidos" {
+        return "The script has no valid metadata or @match patterns".clone()
+    }
+    if s == "Instalando…" {
+        return "Installing…".clone()
+    }
+    if s == "No se pudo instalar: {0}" {
+        return "Could not install: {0}".clone()
+    }
+    if s == "Instalado «{0}» v{1}." {
+        return "Installed «{0}» v{1}.".clone()
+    }
+    if s == "Falta activar «Permitir secuencias de comandos del usuario» en brave://extensions → Detalles de Tampermonkey." {
+        return "«Allow User Scripts» is not enabled in brave://extensions → Tampermonkey details.".clone()
+    }
+    if s == "URL no válida." {
+        return "Invalid URL.".clone()
+    }
+    if s == "No se pudo descargar el script: {0}" {
+        return "Could not download the script: {0}".clone()
+    }
+    if s == "error de red" {
+        return "network error".clone()
+    }
+    if s == "El núcleo Blood no está disponible." {
+        return "The Blood core is not available.".clone()
+    }
+    if s == "El archivo descargado no parece un userscript (no tiene cabecera // ==UserScript==)." {
+        return "The downloaded file does not look like a userscript (no // ==UserScript== header).".clone()
+    }
+    if s == "Error inesperado: {0}" {
+        return "Unexpected error: {0}".clone()
+    }
+    if s == "Actualización disponible: {0} v{1}" {
+        return "Update available: {0} v{1}".clone()
+    }
+    if s == "Hay {0} actualizaciones de userscripts disponibles" {
+        return "{0} userscript updates available".clone()
+    }
+    if s == "Actualizado: {0} v{1}" {
+        return "Updated: {0} v{1}".clone()
+    }
+    if s == "Se actualizaron {0} userscripts" {
+        return "{0} userscripts were updated".clone()
+    }
+    if s == "Instalar userscript con Tampermonkey" {
+        return "Install userscript with Tampermonkey".clone()
+    }
+    if s == "Por favor, habilita la configuración de extensión «Permitir scripts de usuario»." {
+        return "Please enable the extension setting «Allow User Scripts».".clone()
+    }
+    if s == "Abre la página de extensiones → Detalles de Tampermonkey → activa el interruptor" {
+        return "Open the extensions page → Tampermonkey details → turn on".clone()
+    }
+    if s == "Permitir secuencias de comandos del usuario" {
+        return "Allow User Scripts".clone()
+    }
+    if s == "Después pulsa «Recargar» o el botón Recargar de la tarjeta." {
+        return "Then click «Reload» or the Reload button on the card.".clone()
+    }
+    if s == "Ya lo activé: comprobar" {
+        return "I enabled it: check".clone()
+    }
+    if s == "Userscripts en pausa." {
+        return "Userscripts paused.".clone()
+    }
+    if s == "El interruptor «Habilitado» del popup está desactivado: ningún usuarioscript se ejecuta en las páginas." {
+        return "The «Enabled» switch in the popup is off: no userscript runs on pages.".clone()
+    }
+    if s == "Reanudar scripts" {
+        return "Resume scripts".clone()
+    }
+    if s == "Recargar" {
+        return "Reload".clone()
+    }
+    if s == "Volver a la lista" {
+        return "Back to list".clone()
+    }
+    if s == "-- Por favor, elige una opción --" {
+        return "-- Please choose an option --".clone()
+    }
+    if s == "para que un asistente de IA pueda listar, leer, crear, parchear, validar y borrar tus userscripts. Pide el código con la herramienta" {
+        return "so an AI assistant can list, read, create, patch, validate and delete your userscripts. Get the code with the tool".clone()
+    }
+    if s == "y pégalo aquí." {
+        return "and paste it here.".clone()
+    }
+    if s == "Sube o descarga tu respaldo (scripts, ajustes y permisos) a un archivo JSON en un servidor WebDAV: Nextcloud, OwnCloud," {
+        return "Upload or download your backup (scripts, settings and permissions) to a JSON file on a WebDAV server: Nextcloud, OwnCloud,".clone()
+    }
+    if s == ", etc. Las credenciales nunca se exportan." {
+        return ", etc. Credentials are never exported.".clone()
+    }
+    if s == "Instalar desde URL…" {
+        return "Install from URL…".clone()
+    }
+    if s == "Gestor dinámico de userscripts para Brave / Chromium (Manifest V3). Núcleo Blood" {
+        return "Dynamic userscript manager for Brave / Chromium (Manifest V3). Blood core".clone()
+    }
+    if s == "Instala, edita y ejecuta tus propios userscripts sin scripts empaquetados ni catálogo fijo. Los scripts viven en chrome.storage.local y se registran con la API chrome.userScripts (mundo aislado USER_SCRIPT con worldId propio, o MAIN con puente). La lógica (metadatos, plan, matching, @connect, versiones, presentación de la lista y transpiladores TypeScript/SCSS) corre en el núcleo Blood compilado a WebAssembly." {
+        return "Install, edit and run your own userscripts without bundled scripts or a fixed catalog. Scripts live in chrome.storage.local and are registered with the chrome.userScripts API (isolated USER_SCRIPT world with its own worldId, or MAIN with a bridge). The logic (metadata, plan, matching, @connect, versions, list presentation and TypeScript/SCSS transpilers) runs in the Blood core compiled to WebAssembly.".clone()
+    }
+    if s == "Extensión" {
+        return "Extension".clone()
+    }
+    if s == "Núcleo Blood" {
+        return "Blood core".clone()
+    }
+    if s == "Scripts instalados" {
+        return "Installed scripts".clone()
+    }
+    if s == "Permisos" {
+        return "Permissions".clone()
+    }
+    if s == ": CodeMirror con resaltado, búsqueda (Ctrl+F), autocompletado de @ y APIs GM (Ctrl+Espacio), chequeo de sintaxis con Acorn y plantillas JS/TS/SCSS." {
+        return ": CodeMirror with highlighting, search (Ctrl+F), autocomplete for @ directives and GM APIs (Ctrl+Space), Acorn syntax checking and JS/TS/SCSS templates.".clone()
+    }
+    if s == ": todos los GM_* clásicos y el namespace GM.* con promesas; almacenamiento, estilos, elementos, recursos, menú, notificaciones, pestañas, cookies, audio y XHR completo." {
+        return ": all classic GM_* APIs and the promise-based GM.* namespace; storage, styles, elements, resources, menu, notifications, tabs, cookies, audio and full XHR.".clone()
+    }
+    if s == ": @connect aplicado con avisos y permisos revocables; SRI en @require/@resource; avisos @antifeature en la instalación." {
+        return ": @connect enforced with prompts and revocable permissions; SRI on @require/@resource; @antifeature warnings on install.".clone()
+    }
+    if s == ": actualizaciones automáticas, página de instalación con confirmación, papelera, respaldo JSON y exportación/importación." {
+        return ": automatic updates, install confirmation page, trash, JSON backup and export/import.".clone()
+    }
+    if s == "Incluye servidor MCP propio, sincronización WebDAV, despliegue gestionado con chrome.storage.managed, @include/@exclude con regex, @run-at document-body y context-menu, editor de almacenamiento GM y mensajería entre userscripts. Pendiente del roadmap: editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox. Detalle en docs/TAMPERMONKEY_PARITY.md." {
+        return "Includes its own MCP server, WebDAV sync, managed deployment with chrome.storage.managed, regex @include/@exclude, @run-at document-body and context-menu, a GM storage editor and userscript messaging. Roadmap pending: external VS Code editor, OAuth sync (Drive/Dropbox/OneDrive) and Firefox port. Details in docs/TAMPERMONKEY_PARITY.md.".clone()
+    }
+    if s == "— Guardar el script en el editor" {
+        return "— Save the script in the editor".clone()
+    }
+    if s == "— Buscar en el editor (CodeMirror)" {
+        return "— Search in the editor (CodeMirror)".clone()
+    }
+    if s == "— Autocompletado de directivas @ y APIs GM" {
+        return "— Autocomplete for @ directives and GM APIs".clone()
+    }
+    if s == "— Deshacer / rehacer en el editor" {
+        return "— Undo / redo in the editor".clone()
+    }
+    if s == "— Abrir el script seleccionado en la lista" {
+        return "— Open the selected script in the list".clone()
+    }
+    if s == ": pestaña Userscripts instalados → botón + de la barra de pestañas, o Utilidades → Importar desde URL / Importar desde archivo." {
+        return ": Userscripts installed tab → + button on the tab bar, or Utilities → Import from URL / Import from file.".clone()
+    }
+    if s == ": los scripts habilitados se registran con chrome.userScripts y se ejecutan solos en las páginas que coinciden con sus @match/@include." {
+        return ": enabled scripts are registered with chrome.userScripts and run automatically on pages matching their @match/@include patterns.".clone()
+    }
+    if s == ": los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Tampermonkey." {
+        return ": scripts with @run-at context-menu are launched from the popup (Run on this page) or from the Tampermonkey context menu.".clone()
+    }
+    if s == ": si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en brave://extensions." {
+        return ": if «Allow User Scripts» is missing, the Studio and popup show a notice with instructions to enable it at brave://extensions.".clone()
+    }
+    if s == ": integración con asistentes de IA y sincronización de respaldos en Configuración." {
+        return ": integration with AI assistants and backup sync in Settings.".clone()
+    }
+    if s == "Tam - Tu bot de servicio" {
+        return "Tam - Your service bot".clone()
+    }
+    if s == "¿Quieres saber cómo permitir que Tampermonkey acceda a las URI de archivos locales?" {
+        return "Do you want to know how to allow Tampermonkey to access local file URIs?".clone()
+    }
+    if s == "¿Necesitas ayuda para sincronizar todos tus scripts instalados con otro navegador?" {
+        return "Do you need help syncing all your installed scripts with another browser?".clone()
+    }
+    if s == "¿Te gustaría saber cómo exportar e importar tus scripts?" {
+        return "Would you like to know how to export and import your scripts?".clone()
+    }
+    if s == "¿Necesitas ayuda para encontrar la salida de la consola de Tampermonkey?" {
+        return "Do you need help finding the output of the Tampermonkey console?".clone()
+    }
+    if s == "Desactivar" {
+        return "Disable".clone()
+    }
+    if s == "Tema claro / oscuro" {
+        return "Light / dark theme".clone()
+    }
+    if s == "Recarga la extensión" {
+        return "Reload the extension".clone()
+    }
+    if s == "Secciones" {
+        return "Sections".clone()
+    }
+    if s == "Cerrar el editor" {
+        return "Close the editor".clone()
+    }
+    if s == "Ordenar" {
+        return "Sort".clone()
+    }
+    if s == "Filtrar" {
+        return "Filter".clone()
+    }
+    if s == "Filtrar por etiqueta" {
+        return "Filter by tag".clone()
+    }
+    if s == "Seleccionar todos" {
+        return "Select all".clone()
+    }
+    if s == "Seleccionar todos los scripts" {
+        return "Select all scripts".clone()
+    }
+    if s == "Número de fila" {
+        return "Row number".clone()
+    }
+    if s == "Acción para los scripts seleccionados" {
+        return "Action for the selected scripts".clone()
+    }
+    if s == "Pestañas del script" {
+        return "Script tabs".clone()
+    }
+    if s == "Menú del editor" {
+        return "Editor menu".clone()
+    }
+    if s == "Guardar (Ctrl+S)" {
+        return "Save (Ctrl+S)".clone()
+    }
+    if s == "p. ej. descargas" {
+        return "e.g. downloads".clone()
+    }
+    if s == "Script movido a la papelera" {
+        return "Script moved to trash".clone()
+    }
+    if s == "Script eliminado" {
+        return "Script deleted".clone()
+    }
+    if s == "Clave GM eliminada" {
+        return "GM key deleted".clone()
+    }
+    if s == "Clave GM guardada (recarga la página del sitio para que el script la lea)" {
+        return "GM key saved (reload the site page so the script reads it)".clone()
+    }
+    if s == "No se pudo guardar en el almacenamiento GM" {
+        return "Could not save to GM storage".clone()
+    }
+    if s == "Script gestionado por política: no se puede eliminar" {
+        return "Policy-managed script: cannot be deleted".clone()
+    }
+    if s == "Error desconocido" {
+        return "Unknown error".clone()
+    }
+    if s == "El archivo descargado no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar." {
+        return "The downloaded file has no ==UserScript== header; opened a template with an example @match. Adjust the @match and click Save.".clone()
+    }
+    if s == "No se pudo instalar." {
+        return "Could not install.".clone()
+    }
+    if s == "@run-at guardado · recarga la página para aplicarlo" {
+        return "@run-at saved · reload the page to apply it".clone()
+    }
+    if s == "Ajuste de actualizaciones guardado" {
+        return "Update setting saved".clone()
+    }
+    if s == "Activado · recarga la página para aplicarlo" {
+        return "Enabled · reload the page to apply it".clone()
+    }
+    if s == "Desactivado · recarga la página para aplicarlo" {
+        return "Disabled · reload the page to apply it".clone()
+    }
+    if s == "Búsqueda de Userscript guardada" {
+        return "Userscript Search saved".clone()
+    }
+    if s == "No se pudo guardar la búsqueda de Userscript" {
+        return "Could not save Userscript Search".clone()
+    }
+    if s == "No se pudieron guardar las etiquetas" {
+        return "Could not save tags".clone()
+    }
+    if s == "Plantilla guardada" {
+        return "Template saved".clone()
+    }
+    if s == "No se pudo guardar la plantilla" {
+        return "Could not save the template".clone()
+    }
+    if s == "Scripts reanudados" {
+        return "Scripts resumed".clone()
+    }
+    if s == "No se pudieron reanudar los scripts" {
+        return "Could not resume scripts".clone()
+    }
+    if s == "Intervalo de Actualización guardado" {
+        return "Update interval saved".clone()
+    }
+    if s == "No se pudo guardar el intervalo" {
+        return "Could not save the interval".clone()
+    }
+    if s == "Menú de Acciones guardado" {
+        return "Action menu saved".clone()
+    }
+    if s == "No se pudo guardar el Menú de Acciones" {
+        return "Could not save the Action menu".clone()
+    }
+    if s == "Token de acceso revocado (credenciales WebDAV borradas)" {
+        return "Access token revoked (WebDAV credentials deleted)".clone()
+    }
+    if s == "No se pudo revocar el token" {
+        return "Could not revoke the token".clone()
+    }
+    if s == "Blood no disponible" {
+        return "Blood not available".clone()
+    }
+    if s == "Tu gestor de userscripts" {
+        return "Your userscript manager".clone()
+    }
+    if s == "Actualizaciones disponibles ({0})" {
+        return "Updates available ({0})".clone()
+    }
+    if s == " · modificado localmente (se sobrescribirá)" {
+        return " · modified locally (will be overwritten)".clone()
+    }
+    if s == "Actualizar" {
+        return "Update".clone()
+    }
+    if s == "Descartar" {
+        return "Dismiss".clone()
+    }
+    if s == "La papelera está vacía." {
+        return "The trash is empty.".clone()
+    }
+    if s == "eliminado {0}" {
+        return "deleted {0}".clone()
+    }
+    if s == "Restaurar" {
+        return "Restore".clone()
+    }
+    if s == "Vaciar papelera" {
+        return "Empty trash".clone()
+    }
+    if s == "¿Vaciar la papelera? No se puede deshacer." {
+        return "Empty the trash? This cannot be undone.".clone()
+    }
+    if s == "{0} seleccionado" {
+        return "{0} selected".clone()
+    }
+    if s == "{0} seleccionados" {
+        return "{0} selected".clone()
+    }
+    if s == "¿Eliminar {0} script(s) seleccionado(s)?" {
+        return "Delete {0} selected script(s)?".clone()
+    }
+    if s == " No se puede deshacer." {
+        return " This cannot be undone.".clone()
+    }
+    if s == " Se moverán a la papelera." {
+        return " They will be moved to the trash.".clone()
+    }
+    if s == "Se ejecuta en cualquier sitio web" {
+        return "Runs on any website".clone()
+    }
+    if s == "Abrir {0} · {1}" {
+        return "Open {0} · {1}".clone()
+    }
+    if s == "{0} dominios asociados" {
+        return "{0} associated domains".clone()
+    }
+    if s == "Abrir sitio: {0}" {
+        return "Open site: {0}".clone()
+    }
+    if s == "Abrir sitio del script" {
+        return "Open script site".clone()
+    }
+    if s == "Seleccionar «{0}»" {
+        return "Select «{0}»".clone()
+    }
+    if s == "Seleccionar {0}" {
+        return "Select {0}".clone()
+    }
+    if s == "Activar" {
+        return "Enable".clone()
+    }
+    if s == "Se ejecuta en sitios https" {
+        return "Runs on https sites".clone()
+    }
+    if s == "Sin sitios http(s)" {
+        return "No http(s) sites".clone()
+    }
+    if s == "{0} bytes de código" {
+        return "{0} bytes of code".clone()
+    }
+    if s == "Página de inicio: {0}" {
+        return "Homepage: {0}".clone()
+    }
+    if s == "Abrir página de inicio de {0}" {
+        return "Open homepage of {0}".clone()
+    }
+    if s == "Sin página de inicio" {
+        return "No homepage".clone()
+    }
+    if s == "CodeMirror · {0} · Lín {1}, Col {2}" {
+        return "CodeMirror · {0} · Ln {1}, Col {2}".clone()
+    }
+    if s == "Script" {
+        return "Script".clone()
+    }
+    if s == "sin guardar" {
+        return "unsaved".clone()
+    }
+    if s == "Permisos @connect:" {
+        return "@connect permissions:".clone()
+    }
+    if s == "todos los dominios ✕" {
+        return "all domains ✕".clone()
+    }
+    if s == "Revocar permiso para todos los dominios" {
+        return "Revoke permission for all domains".clone()
+    }
+    if s == "Revocar permiso" {
+        return "Revoke permission".clone()
+    }
+    if s == "{0} clave" {
+        return "{0} key".clone()
+    }
+    if s == "{0} claves" {
+        return "{0} keys".clone()
+    }
+    if s == "Borrar la clave «{0}» del almacenamiento GM" {
+        return "Delete key «{0}» from GM storage".clone()
+    }
+    if s == "¿Borrar la clave GM «{0}» en {1}?" {
+        return "Delete GM key «{0}» in {1}?".clone()
+    }
+    if s == "nueva clave" {
+        return "new key".clone()
+    }
+    if s == "valor JSON, p. ej. \"hola\" o {\"a\":1}" {
+        return "JSON value, e.g. \"hello\" or {\"a\":1}".clone()
+    }
+    if s == "Hay cambios sin guardar. ¿Descartarlos y cerrar el editor?" {
+        return "There are unsaved changes. Discard them and close the editor?".clone()
+    }
+    if s == "¿Guardar los cambios de «{0}»?" {
+        return "Save changes to «{0}»?".clone()
+    }
+    if s == "Política gestionada activa" {
+        return "Managed policy active".clone()
+    }
+    if s == "Tampermonkey está configurado por tu administrador (chrome.storage.managed). Los ajustes y scripts forzados quedan bloqueados en el Studio." {
+        return "Tampermonkey is configured by your administrator (chrome.storage.managed). Settings and forced scripts are locked in the Studio.".clone()
+    }
+    if s == "Ajustes forzados: {0}" {
+        return "Forced settings: {0}".clone()
+    }
+    if s == "Scripts forzados: {0}" {
+        return "Forced scripts: {0}".clone()
+    }
+    if s == "Dominios bloqueados (sin userscripts): {0}" {
+        return "Blocked domains (no userscripts): {0}".clone()
+    }
+    if s == "Edición de scripts deshabilitada" {
+        return "Script editing disabled".clone()
+    }
+    if s == "Eliminación de scripts deshabilitada" {
+        return "Script deletion disabled".clone()
+    }
+    if s == "Avisos: {0}" {
+        return "Warnings: {0}".clone()
+    }
+    if s == "Forzado por la política gestionada" {
+        return "Forced by managed policy".clone()
+    }
+    if s == "Sin etiquetas del sistema (añade alguna abajo)" {
+        return "No system tags (add one below)".clone()
+    }
+    if s == "Quitar etiqueta «{0}»" {
+        return "Remove tag «{0}»".clone()
+    }
+    if s == "Quitar etiqueta {0}" {
+        return "Remove tag {0}".clone()
+    }
+    if s == "Cada {0} horas" {
+        return "Every {0} hours".clone()
+    }
+    if s == "Configurado" {
+        return "Configured".clone()
+    }
+    if s == "Sin configurar" {
+        return "Not configured".clone()
+    }
+    if s == "Conectado (puerto {0})" {
+        return "Connected (port {0})".clone()
+    }
+    if s == "Se recargará Tampermonkey para aplicar los cambios. ¿Continuar?" {
+        return "Tampermonkey will reload to apply the changes. Continue?".clone()
+    }
+    if s == "Copiado ✓" {
+        return "Copied ✓".clone()
+    }
+    if s == "Buscando…" {
+        return "Searching…".clone()
+    }
+    if s == "Subido ({0} scripts)" {
+        return "Uploaded ({0} scripts)".clone()
+    }
+    if s == "Error: {0}" {
+        return "Error: {0}".clone()
+    }
+    if s == "no se pudo subir" {
+        return "could not upload".clone()
+    }
+    if s == "no se pudo descargar" {
+        return "could not download".clone()
+    }
+    if s == "Descargado: {0} nuevos, {1} actualizados" {
+        return "Downloaded: {0} new, {1} updated".clone()
+    }
+    if s == "Guardado y compilado con el núcleo Blood ({0})" {
+        return "Saved and compiled with the Blood core ({0})".clone()
+    }
+    if s == "⚠ El script está guardado, pero falta activar «Permitir secuencias de comandos del usuario» para que se ejecute." {
+        return "⚠ The script is saved, but «Allow User Scripts» must be enabled for it to run.".clone()
+    }
+    if s == "WebDAV: {0}" {
+        return "WebDAV: {0}".clone()
+    }
+    if s == "Estilo" {
+        return "Style".clone()
+    }
+    if s == "Sitio: {0}" {
+        return "Site: {0}".clone()
+    }
+    if s == "Buscar actualizaciones…" {
+        return "Check for updates…".clone()
+    }
+    if s == "No se pudo buscar actualizaciones: {0}" {
+        return "Could not check for updates: {0}".clone()
+    }
+    if s == "Se actualizaron {0} usuarioscripts" {
+        return "{0} usuarioscripts were updated".clone()
+    }
+    if s == "(en Chrome:" {
+        return "(in Chrome:".clone()
+    }
+    if s == "). Después pulsa «Recargar» o el botón Recargar de la tarjeta." {
+        return "). Then click «Reload» or the Reload button on the card.".clone()
+    }
+    if s == "Conecta con" {
+        return "Connect with".clone()
+    }
+    if s == "Ciclo de vida" {
+        return "Lifecycle".clone()
+    }
+    if s == "Ejecutar" {
+        return "Run".clone()
+    }
+    if s == "Ejecución manual" {
+        return "Manual run".clone()
+    }
+    if s == "Permiso" {
+        return "Permission".clone()
+    }
+    if s == "MCP y WebDAV" {
+        return "MCP and WebDAV".clone()
+    }
+    if s == "productividad, twitch, descargas" {
+        return "productivity, twitch, downloads".clone()
+    }
+    if s == "Borrar" {
+        return "Delete".clone()
+    }
+    if s == "¡Actualizado a la versión {0}!" {
+        return "Updated to version {0}!".clone()
+    }
+    if s == "Haz clic aquí para ver los cambios recientes" {
+        return "Click here to see the recent changes".clone()
+    }
+    if s == "¿Eliminar el script «{0}»? No se puede deshacer." {
+        return "Delete the script «{0}»? This cannot be undone.".clone()
+    }
+    if s == "¿Eliminar el script «{0}»? Se moverá a la papelera." {
+        return "Delete the script «{0}»? It will be moved to the trash.".clone()
+    }
     "".clone()
 }
 

@@ -610,3 +610,14 @@ Pendiente: «Permitir archivos locales» y otros controles de Seguridad (tipos d
 - Pruebas: Blood 68/68; `validate.mjs` 473; nueva UI 2.33 (21); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30, UI 2.31 y UI 2.32 en verde.
 
 Pendiente: más idiomas y pulido de textos de fondo, sincronización OAuth (Drive/Dropbox/OneDrive; requiere client IDs externos), editor externo VS Code (requiere extensión compañera) y port a Firefox.
+
+## Actualización 2.34.0 - i18n completo en inglés (Blood 3.9.0)
+
+- **Blood 3.9.0**: catálogo i18n de 382 a 641 entradas (259 cadenas nuevas es→en).
+- **Popup**: todos los textos dinámicos (estado, pestaña actual, chips, lista vacía, prompts @connect, botones, tooltips) traducidos con trDyn/trFmtDyn.
+- **Gestor**: textos dinámicos, confirmaciones, banners, atributos title/aria-label/placeholder, Tam y tarjeta Ayuda/Acerca traducidos; roadmap al día.
+- **Página de instalación**: i18n completo (estático y dinámico).
+- **Service worker**: ajuste uiLang + trSw/trSwFmt para notificaciones de actualización, aviso de nueva versión y menú contextual; el gestor sincroniza uiLang al cambiar idioma.
+- Pruebas: Blood 68/68; `validate.mjs` 483; nueva UI 2.34 (31); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30, UI 2.31, UI 2.32 y UI 2.33 en verde.
+
+Pendiente: más idiomas (portugués, francés…), WebDAV automático, reinicio/reset de fábrica, sincronización OAuth (Drive/Dropbox/OneDrive; requiere client IDs externos), editor externo VS Code (requiere extensión compañera) y port a Firefox.

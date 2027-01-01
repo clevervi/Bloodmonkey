@@ -821,13 +821,7 @@
               <p class="muted">Gestor dinámico de userscripts para Brave / Chromium (Manifest V3). Núcleo Blood <span id="aboutCoreTop">—</span>.</p>
             </div>
           </div>
-          <p>
-            Instala, edita y ejecuta tus propios userscripts sin scripts empaquetados ni catálogo fijo. Los scripts viven en
-            <code>chrome.storage.local</code> y se registran con la API <code>chrome.userScripts</code> (mundo aislado
-            <code>USER_SCRIPT</code> con <code>worldId</code> propio, o <code>MAIN</code> con puente). La lógica (metadatos, plan,
-            matching, <code>@connect</code>, versiones, presentación de la lista y transpiladores TypeScript/SCSS) corre en el núcleo
-            <strong>Blood</strong> compilado a WebAssembly.
-          </p>
+          <p>Instala, edita y ejecuta tus propios userscripts sin scripts empaquetados ni catálogo fijo. Los scripts viven en chrome.storage.local y se registran con la API chrome.userScripts (mundo aislado USER_SCRIPT con worldId propio, o MAIN con puente). La lógica (metadatos, plan, matching, @connect, versiones, presentación de la lista y transpiladores TypeScript/SCSS) corre en el núcleo Blood compilado a WebAssembly.</p>
           <div class="about-grid">
             <div><span class="muted small">Extensión</span><strong id="aboutExtVersion2">—</strong></div>
             <div><span class="muted small">Núcleo Blood</span><strong id="aboutCore">—</strong></div>
@@ -835,16 +829,12 @@
             <div><span class="muted small">Permisos</span><strong>userScripts · scripting · storage · unlimitedStorage · tabs · downloads · clipboardWrite · cookies · notifications · contextMenus · alarms · favicon</strong></div>
           </div>
           <ul class="about-list">
-            <li><strong>Editor</strong>: CodeMirror con resaltado, búsqueda (Ctrl+F), autocompletado de <code>@</code> y APIs GM (Ctrl+Espacio), chequeo de sintaxis con Acorn y plantillas JS/TS/SCSS.</li>
-            <li><strong>APIs</strong>: todos los <code>GM_*</code> clásicos y el namespace <code>GM.*</code> con promesas; almacenamiento, estilos, elementos, recursos, menú, notificaciones, pestañas, cookies, audio y XHR completo.</li>
-            <li><strong>Seguridad</strong>: <code>@connect</code> aplicado con avisos y permisos revocables; SRI en <code>@require</code>/<code>@resource</code>; avisos <code>@antifeature</code> en la instalación.</li>
+            <li><strong>Editor</strong>: CodeMirror con resaltado, búsqueda (Ctrl+F), autocompletado de @ y APIs GM (Ctrl+Espacio), chequeo de sintaxis con Acorn y plantillas JS/TS/SCSS.</li>
+            <li><strong>APIs</strong>: todos los GM_* clásicos y el namespace GM.* con promesas; almacenamiento, estilos, elementos, recursos, menú, notificaciones, pestañas, cookies, audio y XHR completo.</li>
+            <li><strong>Seguridad</strong>: @connect aplicado con avisos y permisos revocables; SRI en @require/@resource; avisos @antifeature en la instalación.</li>
             <li><strong>Ciclo de vida</strong>: actualizaciones automáticas, página de instalación con confirmación, papelera, respaldo JSON y exportación/importación.</li>
           </ul>
-          <p class="muted small">
-            Incluye servidor MCP propio, sincronización WebDAV, despliegue gestionado con <code>chrome.storage.managed</code>,
-            <code>@include</code>/<code>@exclude</code> con regex, <code>@run-at document-body</code> y <code>context-menu</code>, editor de almacenamiento GM y mensajería entre userscripts.
-            Pendiente del roadmap: i18n completa, editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox. Detalle en <code>docs/TAMPERMONKEY_PARITY.md</code>.
-          </p>
+          <p class="muted small">Incluye servidor MCP propio, sincronización WebDAV, despliegue gestionado con chrome.storage.managed, @include/@exclude con regex, @run-at document-body y context-menu, editor de almacenamiento GM y mensajería entre userscripts. Pendiente del roadmap: editor externo VS Code, sincronización OAuth (Drive/Dropbox/OneDrive) y port a Firefox. Detalle en docs/TAMPERMONKEY_PARITY.md.</p>
         </div>
 
         <div class="about-card">
@@ -852,7 +842,7 @@
           <ul class="about-list about-shortcuts">
             <li><strong>Ctrl+S</strong> — Guardar el script en el editor</li>
             <li><strong>Ctrl+F</strong> — Buscar en el editor (CodeMirror)</li>
-            <li><strong>Ctrl+Espacio</strong> — Autocompletado de directivas <code>@</code> y APIs GM</li>
+            <li><strong>Ctrl+Espacio</strong> — Autocompletado de directivas @ y APIs GM</li>
             <li><strong>Ctrl+Z / Ctrl+Y</strong> — Deshacer / rehacer en el editor</li>
             <li><strong>Enter</strong> — Abrir el script seleccionado en la lista</li>
           </ul>
@@ -861,11 +851,11 @@
         <div class="about-card">
           <h3>Ayuda y funcionamiento</h3>
           <ul class="about-list">
-            <li><strong>Instalar</strong>: pestaña <em>Userscripts instalados</em> → botón <strong>+</strong> de la barra de pestañas, o <em>Utilidades → Importar desde URL</em> / <em>Importar desde archivo</em>.</li>
-            <li><strong>Ejecutar</strong>: los scripts habilitados se registran con <code>chrome.userScripts</code> y se ejecutan solos en las páginas que coinciden con sus <code>@match</code>/<code>@include</code>.</li>
-            <li><strong>Ejecución manual</strong>: los scripts con <code>@run-at context-menu</code> se lanzan desde el popup (<em>Ejecutar en esta página</em>) o desde el menú contextual de Tampermonkey.</li>
-            <li><strong>Permiso</strong>: si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en <code>brave://extensions</code>.</li>
-            <li><strong>MCP y WebDAV</strong>: integración con asistentes de IA y sincronización de respaldos en <em>Configuración</em>.</li>
+            <li><strong>Instalar</strong>: pestaña Userscripts instalados → botón + de la barra de pestañas, o Utilidades → Importar desde URL / Importar desde archivo.</li>
+            <li><strong>Ejecutar</strong>: los scripts habilitados se registran con chrome.userScripts y se ejecutan solos en las páginas que coinciden con sus @match/@include.</li>
+            <li><strong>Ejecución manual</strong>: los scripts con @run-at context-menu se lanzan desde el popup (Ejecutar en esta página) o desde el menú contextual de Tampermonkey.</li>
+            <li><strong>Permiso</strong>: si falta «Permitir secuencias de comandos del usuario», el Studio y el popup muestran un aviso con instrucciones para activarlo en brave://extensions.</li>
+            <li><strong>MCP y WebDAV</strong>: integración con asistentes de IA y sincronización de respaldos en Configuración.</li>
           </ul>
         </div>
       </section>
