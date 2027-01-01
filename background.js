@@ -513,7 +513,7 @@ function applySettingsCache(st) {
   currentSandboxMode = st && ['default', 'raw+', 'raw', 'dom'].indexOf(st.sandboxMode) !== -1 ? st.sandboxMode : 'default';
   currentIncludeMode = st && ['off', 'match', 'unsafe', 'default'].indexOf(st.includeMode) !== -1 ? st.includeMode : 'default';
   currentFileAccess = fileAccessModeOf(st && st.fileAccess);
-  currentUiLang = st && st.uiLang === 'en' ? 'en' : 'es';
+  currentUiLang = st && (st.uiLang === 'en' || st.uiLang === 'pt') ? st.uiLang : 'es';
   return st;
 }
 
@@ -641,7 +641,7 @@ async function saveSettingsNow(patch) {
     }
   }
   // Idioma de la interfaz para notificaciones y menú del SW (es/en; base para más idiomas).
-  next.uiLang = next.uiLang === 'en' ? 'en' : 'es';
+  next.uiLang = next.uiLang === 'en' || next.uiLang === 'pt' ? next.uiLang : 'es';
   applySettingsCache(next);
   settingsCache = next;
   await chrome.storage.local.set({ [STORE_SETTINGS]: next });

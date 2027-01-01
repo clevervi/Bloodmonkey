@@ -1,7 +1,7 @@
 namespace scriptdeck;
 
 // Ayuda y búsqueda de usuarioscripts en el núcleo Blood:
-//   - keymap_json (OP_HELP, 25): tabla de atajos del editor para la pestaña Ayuda (es/en) según el
+//   - keymap_json (OP_HELP, 25): tabla de atajos del editor para la pestaña Ayuda (es; en y otros idiomas usan inglés) según el
 //     «Mapeo de teclas» del editor: windows, vscode, sublime (tablas completas de Tampermonkey 5.5.1);
 //     emacs y vim no muestran lista (devuelve []).
 //   - search_url_text (OP_SEARCH_URL, 26): URL de búsqueda de usuarioscripts (Greasy Fork) con el texto codificado.
@@ -13,7 +13,7 @@ fn key_entry(mut b: std.bytes.Bytes, k: str, es: str, en: str, lang: str) {
     b.push_byte('{')
     push_kv_str(mut b, "k", k)
     b.push_byte(',')
-    push_kv_str(mut b, "d", if lang == "en" { en } else { es })
+    push_kv_str(mut b, "d", if lang == "es" { es } else { en })
     b.push_byte('}')
 }
 

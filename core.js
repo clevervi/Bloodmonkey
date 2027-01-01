@@ -529,7 +529,7 @@
   function translate(lang, text) {
     var l = String(lang == null ? 'es' : lang).toLowerCase();
     var s = String(text == null ? '' : text);
-    if (!s || l !== 'en') return s;
+    if (!s || l === 'es') return s;
     var ck = l + '\x1f' + s;
     if (Object.prototype.hasOwnProperty.call(i18nCache, ck)) return i18nCache[ck];
     var out = s;
@@ -551,7 +551,7 @@
 
   // Tabla de atajos del editor para la pestaña Ayuda: [{ k, d }].
   function keymap(platform, lang) {
-    var l = String(lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+    var l = String(lang || 'es').toLowerCase() === 'es' ? 'es' : 'en';
     if (!ex) return KEYMAP_FB.map(function (x) { return { k: x[0], d: l === 'en' ? x[2] : x[1] }; });
     var raw = call(OP.HELP, String(platform || 'windows') + '\x1f' + l);
     if (raw === null) return KEYMAP_FB.map(function (x) { return { k: x[0], d: l === 'en' ? x[2] : x[1] }; });

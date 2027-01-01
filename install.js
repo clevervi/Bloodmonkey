@@ -34,9 +34,12 @@
     } catch (_) {
       p = 'es';
     }
-    if (p === 'en' || p === 'es') return p;
+    if (p === 'en' || p === 'es' || p === 'pt') return p;
     try {
-      return String(navigator.language || 'es').toLowerCase().indexOf('es') === 0 ? 'es' : 'en';
+      const nav = String(navigator.language || 'es').toLowerCase();
+      if (nav.indexOf('es') === 0) return 'es';
+      if (nav.indexOf('pt') === 0) return 'pt';
+      return 'en';
     } catch (_) {
       return 'es';
     }
@@ -46,7 +49,7 @@
     const s = String(text == null ? '' : text);
     if (!s) return s;
     const lang = installLang();
-    if (lang !== 'en') return s;
+    if (lang === 'es') return s;
     if (Core && typeof Core.translate === 'function') {
       try {
         const out = Core.translate(lang, s);
@@ -75,7 +78,7 @@
     } catch (_) {
       /* noop */
     }
-    if (lang !== 'en' || !document.body) return;
+    if (lang === 'es' || !document.body) return;
     document.title = tr('Instalar userscript · Tampermonkey');
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
     const nodes = [];
@@ -225,7 +228,7 @@
     }
 
     sourceEl.textContent = sourceText;
-    sourceSizeEl.textContent = trFmt('{0} caracteres', sourceText.length.toLocaleString(installLang() === 'en' ? 'en' : 'es'));
+    sourceSizeEl.textContent = trFmt('{0} caracteres', sourceText.length.toLocaleString(installLang() === 'en' ? 'en' : installLang() === 'pt' ? 'pt-BR' : 'es'));
     originLinkEl.textContent = targetUrl;
     originLinkEl.href = targetUrl;
     const canInstall = m.ok === true && Array.isArray(m.matches) && m.matches.some((p) => Core && Core.validPattern(p));

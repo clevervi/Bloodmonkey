@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.34
+# Tampermonkey (Bloodmonkey) 2.35
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,16 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.35: portugués (pt-BR) en Blood 3.10.0
+
+- **Núcleo Blood 3.10.0** (`wasm/core.wasm` recompilado, 68 tests): el catálogo i18n pasa a ser multiidioma con **641 entradas en inglés y 641 en portugués de Brasil** (misma clave en español). `translate_text` acepta `en` y `pt` / `pt-br` / `pt_br` (sin distinguir mayúsculas); `es` y los idiomas sin catálogo (p. ej. `fr`) devuelven el texto original. `core.translate()` ya no filtra solo `en`.
+- **Mapeo de teclas (Ayuda)**: en portugués usa las descripciones en inglés como respaldo hasta que se traduzcan (la cabecera «Mapeamento de teclas» sí sale en portugués).
+- **Selector de idioma**: Configuración > General > Idioma añade **Português (Brasil)** (`pt`), además de Español, English y Automático (navegador). Con «Automático», un navegador `pt*` elige portugués; el resto de idiomas sigue cayendo a inglés.
+- **Gestor**: `currentLang()`, `tr()`, `prefs.lang` (`sd-lang`) y `settings.uiLang` aceptan `pt`; la interfaz completa (pestañas, banners, Configuración, Seguridad, Ayuda/Acerca, Tam, toasts, confirmaciones, tooltips y aria-labels) se muestra en portugués con los textos ya traducidos en 2.34.
+- **Popup** (`popup.js`) y **página de instalación** (`install.js`): detectan `pt` (manual o automático) y traducen textos estáticos y dinámicos; el tamaño en caracteres usa formato `pt-BR`.
+- **Service worker** (`background.js`): `uiLang` admite `pt`; notificaciones de actualización, aviso de nueva versión y menú contextual («Instalar userscript com Tampermonkey») se traducen con el catálogo portugués.
+- Pruebas: `blood check` + **68** tests Blood (incluye translate es/en/pt/pt-br/pt_br/fr y keymap pt); `validate.mjs` **490**; nueva UI 2.35 (**33**: Blood 3.10 y alias, notificaciones y menú del SW en portugués, gestor completo en portugués con banners/Segurança/Ajuda/toasts/confirmaciones, popup con prompts y pausa, página de instalación en portugués con URL inválida e instalación real, y vuelta a español); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30), UI 2.24 (57), UI 2.25 (50), UI 2.26 (37), UI 2.27 (23), UI 2.28 (15), UI 2.29 (18), UI 2.30 (20), UI 2.31 (11), UI 2.32 (21), UI 2.33 (21) y UI 2.34 (31) en verde.
 
 ## Bloodmonkey 2.34: i18n completo en inglés (Blood 3.9.0)
 

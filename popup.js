@@ -108,7 +108,7 @@
     } catch (_) {
       lang = 'es';
     }
-    if (lang !== 'en') return s;
+    if (lang === 'es') return s;
     if (Core && typeof Core.translate === 'function') {
       try {
         const out = Core.translate(lang, s);
@@ -726,9 +726,12 @@
     } catch (_) {
       p = 'es';
     }
-    if (p === 'en' || p === 'es') return p;
+    if (p === 'en' || p === 'es' || p === 'pt') return p;
     try {
-      return String(navigator.language || 'es').toLowerCase().indexOf('es') === 0 ? 'es' : 'en';
+      const nav = String(navigator.language || 'es').toLowerCase();
+      if (nav.indexOf('es') === 0) return 'es';
+      if (nav.indexOf('pt') === 0) return 'pt';
+      return 'en';
     } catch (_) {
       return 'es';
     }
@@ -759,7 +762,7 @@ function applyPopupI18n() {
     }
     if (!document.body) return;
     const tr = (s) => {
-      if (!s || lang !== 'en') return s;
+      if (!s || lang === 'es') return s;
       if (Core && typeof Core.translate === 'function') {
         try {
           const o = Core.translate(lang, s);

@@ -621,3 +621,12 @@ Pendiente: más idiomas y pulido de textos de fondo, sincronización OAuth (Driv
 - Pruebas: Blood 68/68; `validate.mjs` 483; nueva UI 2.34 (31); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30, UI 2.31, UI 2.32 y UI 2.33 en verde.
 
 Pendiente: más idiomas (portugués, francés…), WebDAV automático, reinicio/reset de fábrica, sincronización OAuth (Drive/Dropbox/OneDrive; requiere client IDs externos), editor externo VS Code (requiere extensión compañera) y port a Firefox.
+
+## Actualización 2.35.0 - portugués (pt-BR) en Blood 3.10.0
+
+- **Blood 3.10.0**: i18n multiidioma con 641 entradas en inglés y 641 en pt-BR; \`translate_text\` acepta \`pt\`/\`pt-br\`/\`pt_br\`; \`es\` y otros idiomas devuelven el original.
+- **Interfaz**: nueva opción de idioma «Português (Brasil)»; gestor, popup, página de instalación y SW (notificaciones + menú contextual) traducidos.
+- **Ayuda**: el mapeo de teclas en pt usa inglés como respaldo.
+- Pruebas: Blood 68/68; \`validate.mjs\` 490; nueva UI 2.35 (33); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29, UI 2.30, UI 2.31, UI 2.32, UI 2.33 y UI 2.34 en verde.
+
+Pendiente: más idiomas (francés, alemán…), WebDAV automático, reinicio/reset de fábrica, sincronización OAuth (Drive/Dropbox/OneDrive; requiere client IDs externos), editor externo VS Code (requiere extensión compañera) y port a Firefox.

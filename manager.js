@@ -380,7 +380,7 @@ body {
     const storedMode = localStorage.getItem('sd-config-mode');
     prefs.configMode = storedMode === 'novato' || storedMode === 'principiante' || storedMode === 'avanzado' ? storedMode : 'novato';
     const storedLang = localStorage.getItem('sd-lang');
-    prefs.lang = storedLang === 'en' || storedLang === 'auto' || storedLang === 'es' ? storedLang : 'es';
+    prefs.lang = ['en', 'es', 'pt', 'auto'].indexOf(storedLang) !== -1 ? storedLang : 'es';
   } catch (_) {
     /* noop */
   }
@@ -676,10 +676,12 @@ body {
   // ---------------------------------------------------------------------------
   function currentLang() {
     const p = prefs.lang || 'es';
-    if (p === 'en' || p === 'es') return p;
+    if (p === 'en' || p === 'es' || p === 'pt') return p;
     try {
       const nav = String(navigator.language || 'es').toLowerCase();
-      return nav.indexOf('es') === 0 ? 'es' : 'en';
+      if (nav.indexOf('es') === 0) return 'es';
+      if (nav.indexOf('pt') === 0) return 'pt';
+      return 'en';
     } catch (_) {
       return 'es';
     }
@@ -689,7 +691,7 @@ body {
     const s = String(text == null ? '' : text);
     if (!s) return s;
     const lang = currentLang();
-    if (lang !== 'en') return s;
+    if (lang === 'es') return s;
     if (Core && typeof Core.translate === 'function') {
       try {
         const out = Core.translate(lang, s);
@@ -3696,7 +3698,7 @@ body {
   }
   if (prefLang) {
     prefLang.addEventListener('change', () => {
-      prefs.lang = prefLang.value === 'en' || prefLang.value === 'auto' ? prefLang.value : 'es';
+      prefs.lang = ['en', 'es', 'pt', 'auto'].indexOf(prefLang.value) !== -1 ? prefLang.value : 'es';
       try {
         localStorage.setItem('sd-lang', prefs.lang);
       } catch (_) {
