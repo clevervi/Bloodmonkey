@@ -624,6 +624,165 @@ fn en_lookup(s: str) -> str {
     if s == "Desactivado ignora @include; Tratar como @match lo interpreta como patrones de Chrome; Inseguro y Predeterminado mantienen el comportamiento clásico (comodines y regex)." {
         return "Disabled ignores @include; Treat like @match interprets it as Chrome patterns; Unsafe and Default keep the classic behavior (globs and regex).".clone()
     }
+    if s == "Actualizado a v{0}." {
+        return "Updated to v{0}.".clone()
+    }
+    if s == "Actualizado a v{0}" {
+        return "Updated to v{0}".clone()
+    }
+    if s == "No se pudo actualizar: {0}" {
+        return "Could not update: {0}".clone()
+    }
+    if s == "Activados {0} script(s)" {
+        return "Enabled {0} script(s)".clone()
+    }
+    if s == "Desactivados {0} script(s)" {
+        return "Disabled {0} script(s)".clone()
+    }
+    if s == " ({0} con error)" {
+        return " ({0} with error)".clone()
+    }
+    if s == "Exportados {0} scripts (JSON)" {
+        return "Exported {0} scripts (JSON)".clone()
+    }
+    if s == "Eliminados {0} scripts" {
+        return "Deleted {0} scripts".clone()
+    }
+    if s == "No se pudo cambiar: {0}" {
+        return "Could not change: {0}".clone()
+    }
+    if s == "Error al registrar: {0}" {
+        return "Registration error: {0}".clone()
+    }
+    if s == "Activado «{0}»" {
+        return "Enabled «{0}»".clone()
+    }
+    if s == "Desactivado «{0}»" {
+        return "Disabled «{0}»".clone()
+    }
+    if s == "Exportado como {0}" {
+        return "Exported as {0}".clone()
+    }
+    if s == "No se pudo eliminar: {0}" {
+        return "Could not delete: {0}".clone()
+    }
+    if s == "Valor JSON no válido para «{0}»" {
+        return "Invalid JSON value for «{0}»".clone()
+    }
+    if s == "No se pudo abrir el script: {0}" {
+        return "Could not open the script: {0}".clone()
+    }
+    if s == "Error de sintaxis JavaScript{0}. Corrige el código antes de guardar." {
+        return "JavaScript syntax error{0}. Fix the code before saving.".clone()
+    }
+    if s == "Guardado «{0}» v{1}" {
+        return "Saved «{0}» v{1}".clone()
+    }
+    if s == "«{0}» no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar." {
+        return "«{0}» has no ==UserScript== header; opened a template with an example @match. Adjust the @match and click Save.".clone()
+    }
+    if s == "Importados {0} script(s)" {
+        return "Imported {0} script(s)".clone()
+    }
+    if s == "Instalado {0} script(s)." {
+        return "Installed {0} script(s).".clone()
+    }
+    if s == "Instalados {0} script(s)." {
+        return "Installed {0} script(s).".clone()
+    }
+    if s == "No se pudo descargar: {0}" {
+        return "Could not download: {0}".clone()
+    }
+    if s == "Instalado «{0}»" {
+        return "Installed «{0}»".clone()
+    }
+    if s == "No se pudieron guardar: {0}" {
+        return "Could not save: {0}".clone()
+    }
+    if s == "✖ Error al registrar: {0}" {
+        return "✖ Registration error: {0}".clone()
+    }
+    if s == "Revisados {0} scripts: {1} actualización(es) disponible(s)" {
+        return "Checked {0} scripts: {1} update(s) available".clone()
+    }
+    if s == " · {0} con error" {
+        return " · {0} with error".clone()
+    }
+    if s == "No se pudieron buscar actualizaciones: {0}" {
+        return "Could not check for updates: {0}".clone()
+    }
+    if s == "No se pudo exportar: {0}" {
+        return "Could not export: {0}".clone()
+    }
+    if s == "Respaldo exportado ({0} scripts)" {
+        return "Backup exported ({0} scripts)".clone()
+    }
+    if s == "Respaldo importado: {0} script(s)" {
+        return "Backup imported: {0} script(s)".clone()
+    }
+    if s == "No se pudo importar: {0}" {
+        return "Could not import: {0}".clone()
+    }
+    if s == "El archivo no es un JSON válido: {0}" {
+        return "The file is not valid JSON: {0}".clone()
+    }
+    if s == "MCP conectado en el puerto {0}" {
+        return "MCP connected on port {0}".clone()
+    }
+    if s == "Conectando con el servidor MCP…" {
+        return "Connecting to the MCP server…".clone()
+    }
+    if s == "Subido a WebDAV: {0} scripts" {
+        return "Uploaded to WebDAV: {0} scripts".clone()
+    }
+    if s == "WebDAV: {0} nuevos, {1} actualizados, {2} sin cambios" {
+        return "WebDAV: {0} new, {1} updated, {2} unchanged".clone()
+    }
+    if s == "ZIP exportado ({0} scripts)" {
+        return "ZIP exported ({0} scripts)".clone()
+    }
+    if s == "Ejecutado «{0}» en esta página" {
+        return "Ran «{0}» on this page".clone()
+    }
+    if s == "No se pudo ejecutar: {0}" {
+        return "Could not run: {0}".clone()
+    }
+    if s == "Comando «{0}» enviado" {
+        return "Command «{0}» sent".clone()
+    }
+    if s == "El comando ya no está disponible" {
+        return "The command is no longer available".clone()
+    }
+    if s == "Hay {0} actualización(es) disponibles en el Studio" {
+        return "There are {0} update(s) available in the Studio".clone()
+    }
+    if s == "No hay actualizaciones nuevas" {
+        return "No new updates".clone()
+    }
+    if s == "Activado {0} script" {
+        return "Enabled {0} script".clone()
+    }
+    if s == "Activados {0} scripts" {
+        return "Enabled {0} scripts".clone()
+    }
+    if s == "Desactivado {0} script" {
+        return "Disabled {0} script".clone()
+    }
+    if s == "Desactivados {0} scripts" {
+        return "Disabled {0} scripts".clone()
+    }
+    if s == "Importado {0} script" {
+        return "Imported {0} script".clone()
+    }
+    if s == "Importados {0} scripts" {
+        return "Imported {0} scripts".clone()
+    }
+    if s == "Instalado {0} script." {
+        return "Installed {0} script.".clone()
+    }
+    if s == "Instalados {0} scripts." {
+        return "Installed {0} scripts.".clone()
+    }
     if s == "Modo de configuración:" {
         return "Configuration mode:".clone()
     }

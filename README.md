@@ -2,7 +2,7 @@
   <img src="docs/banner.png" alt="Bloodmonkey: userscripts nativos para navegadores Chromium" width="100%">
 </div>
 
-# Tampermonkey (Bloodmonkey) 2.30
+# Tampermonkey (Bloodmonkey) 2.31
 
 **Bloodmonkey** es un gestor de userscripts para navegadores basados en Chromium (Brave, Chrome, Edge…) que funciona como Tampermonkey: **no trae scripts de fábrica**. Tú instalas los tuyos (pegando código, importando archivos o desde una URL), los editas en el **Studio** y la extensión los registra dinámicamente con la API `chrome.userScripts`. La lógica de usuarios (metadatos, planificador, matching y transpiladores) está escrita en **[Blood](https://github.com/anomalyco/blood)** y se compila a **WebAssembly** (`wasm/core.wasm`).
 
@@ -149,6 +149,14 @@ node tools/sdcli.mjs compile scss examples/tema.scss > tema.css
 - **Ajustes por script** (panel Info del editor): `@run-at` override, activar/desactivar búsqueda de updates, permisos `@connect` concedidos (revocables por dominio), origen, aviso de modificación local y **estadísticas de ejecución** (nº de veces y última ejecución; las cuenta el shim con `SD_SCRIPT_RUN`).
 - **Ajustes globales** (botón *Ajustes*): recarga automática de pestañas al activar/desactivar un script, detección de URLs de userscript, comprobar updates al iniciar, intervalo y modo de papelera.
 - **UI**: barra de actualizaciones, aviso de permisos `@connect` también en el popup y el Studio.
+
+## Bloodmonkey 2.31: i18n de textos dinámicos con variables (Blood 3.6.0)
+
+- **Núcleo Blood 3.6.0** (`wasm/core.wasm` recompilado, 66 tests): i18n ampliado con **53 cadenas nuevas (370 en total)**, incluidas plantillas con marcadores `{0}`, `{1}`, `{2}` («Guardado «{0}» v{1}» → Saved «{0}» v{1}, «Revisados {0} scripts: {1} actualización(es) disponible(s)» → Checked {0} scripts: {1} update(s) available, «Hay {0} actualización(es) disponibles en el Studio»...) y formas singulares/plurales («Activado {0} script» / «Activados {0} scripts»).
+- **Gestor**: nuevo `trFmt(plantilla, ...args)`; toasts, mensajes y estados dinámicos pasan por plantillas traducidas: activar/desactivar scripts («Activado/Desactivado «Zeta»» → Enabled/Disabled «Zeta» y recuentos en lote), guardar («Guardado «Zeta» v1.0.0» → Saved «Zeta» v1.0.0; «Cambios sin guardar», «Guardando…», «Guardado»), errores con detalle («No se pudo actualizar: …» → Could not update: …), búsqueda de actualizaciones, respaldo JSON, WebDAV, ZIP, importación/instalación, etiquetas y sintaxis JS.
+- **Popup**: `trFmtDyn(plantilla, ...args)` para avisos con variables: «Ejecutado «X» en esta página», «Comando «X» enviado», «Error al registrar: …», «No se pudo cambiar: …», «Hay N actualización(es) disponibles en el Studio», «No hay actualizaciones nuevas», «No se pudo buscar actualizaciones: …».
+- En español se devuelven las plantillas originales (mismo comportamiento de siempre).
+- Pruebas: `blood check` + **66** tests Blood; `validate.mjs` **460**; nueva UI 2.31 (**11**: plantillas en Blood, toasts/estados dinámicos del gestor y avisos variables del popup en inglés y español); regresiones 2.2 (155), 2.3 (30), UI 2.5 (30), MCP (25), WebDAV (13), 2.7 (39), 2.8 (35), 2.9 (37), UI 2.12 (22), UI 2.13 (14), UI 2.15 (21), UI 2.16 (20), UI 2.19 (19), UI 2.21 (16), UI 2.22 (16), UI 2.23 (30), UI 2.24 (57), UI 2.25 (50), UI 2.26 (37), UI 2.27 (23), UI 2.28 (15), UI 2.29 (18) y UI 2.30 (20) en verde.
 
 ## Bloodmonkey 2.30: Seguridad > Modo de inclusión de Userscript @include (Blood 3.5.0)
 

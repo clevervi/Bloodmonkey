@@ -118,6 +118,16 @@
     return s;
   }
 
+  // Igual que trDyn pero sustituyendo marcadores {0}, {1}... (avisos dinámicos del popup).
+  function trFmtDyn(template, ...args) {
+    let out = trDyn(template);
+    for (let i = 0; i < args.length; i++) {
+      const v = args[i] === undefined || args[i] === null ? '' : String(args[i]);
+      out = out.replace(new RegExp('\\{' + i + '\\}', 'g'), function () { return v; });
+    }
+    return out;
+  }
+
   function setHint(text) {
     footerHintEl.textContent = trDyn(text || '');
   }
@@ -516,7 +526,7 @@
             r = { ok: false, error: String((e && e.message) || e) };
           }
           runBtn.disabled = false;
-          setHint(r && r.ok ? 'Ejecutado «' + s.name + '» en esta página' : 'No se pudo ejecutar: ' + ((r && r.error) || 'error'));
+          setHint(r && r.ok ? trFmtDyn('Ejecutado «{0}» en esta página', s.name) : trFmtDyn('No se pudo ejecutar: {0}', (r && r.error) || 'error'));
         });
         runBox.append(runBtn);
         info.append(runBox);
@@ -535,7 +545,7 @@
           b.addEventListener('click', async () => {
             try {
               const r = await chrome.runtime.sendMessage({ type: 'SD_MENU_INVOKE', key: m.key });
-              setHint(r && r.ok ? 'Comando «' + m.name + '» enviado' : 'El comando ya no está disponible');
+              setHint(r && r.ok ? trFmtDyn('Comando «{0}» enviado', m.name) : trDyn('El comando ya no está disponible'));
             } catch (_) {
               setHint('No se pudo enviar el comando');
             }
@@ -572,13 +582,13 @@
             renderBanner();
           }
           card.classList.toggle('is-off', !s.enabled);
-          if (res.registrationError) setHint('Error al registrar: ' + res.registrationError.slice(0, 60));
+          if (res.registrationError) setHint(trFmtDyn('Error al registrar: {0}', res.registrationError.slice(0, 60)));
           else markReloadNeeded();
           renderTabInfo();
           renderFooter();
         } else {
           input.checked = !want;
-          setHint('Error: ' + ((res && res.error) || 'no se pudo cambiar'));
+          setHint(trFmtDyn('Error: {0}', (res && res.error) || 'no se pudo cambiar'));
           console.error('[Tampermonkey popup] toggle falló', res);
         }
       });
@@ -645,7 +655,7 @@
         setHint(want ? 'Userscripts activados' : 'Userscripts en pausa');
         if (want) markReloadNeeded();
       } else {
-        setHint('No se pudo cambiar: ' + ((res && res.error) || 'error'));
+        setHint(trFmtDyn('No se pudo cambiar: {0}', (res && res.error) || 'error'));
       }
     });
   }
@@ -663,9 +673,9 @@
       }
       if (res && res.ok) {
         const list = Array.isArray(res.updates) ? res.updates : [];
-        setHint(list.length ? 'Hay ' + list.length + ' actualización(es) disponibles en el Studio' : 'No hay actualizaciones nuevas');
+        setHint(list.length ? trFmtDyn('Hay {0} actualización(es) disponibles en el Studio', list.length) : trDyn('No hay actualizaciones nuevas'));
       } else {
-        setHint('No se pudo buscar actualizaciones: ' + ((res && res.error) || 'error'));
+        setHint(trFmtDyn('No se pudo buscar actualizaciones: {0}', (res && res.error) || 'error'));
       }
     });
   }

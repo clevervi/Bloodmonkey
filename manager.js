@@ -697,6 +697,16 @@ body {
     return s;
   }
 
+  // Traduce una plantilla con marcadores {0}, {1}... y sustituye los argumentos (textos dinámicos).
+  function trFmt(template, ...args) {
+    let out = tr(template);
+    for (let i = 0; i < args.length; i++) {
+      const v = args[i] === undefined || args[i] === null ? '' : String(args[i]);
+      out = out.replace(new RegExp('\\{' + i + '\\}', 'g'), function () { return v; });
+    }
+    return out;
+  }
+
   // Contenedores con texto estático traducible y zonas dinámicas que nunca se tocan.
   const I18N_ALLOW = '.top, .tm-tabs, #filterBar, #listHead, #bulkBar, .detail-tabs, .editor-menubar, #dtabSettings .tm-card, #viewSettings, #viewUtilities, #viewAbout';
   const I18N_SKIP = '#editorTab, #emInfo, #countBadge, #subtitle, #systemTagsBox, #trashPanel, #updatesBar, #connectPrompts, #mcpStatus, #webdavStatus, #bulkStatus, #tamBot, .CodeMirror, .toast';
@@ -964,10 +974,10 @@ body {
         if (res && res.ok) {
           await refreshState();
           await selectScript(res.id);
-          showMessages('ok', ['Actualizado a v' + res.script.version + '.']);
-          toast('Actualizado a v' + res.script.version, 'ok');
+          showMessages('ok', [trFmt('Actualizado a v{0}.', res.script.version)]);
+          toast(trFmt('Actualizado a v{0}', res.script.version), 'ok');
         } else {
-          toast('No se pudo actualizar: ' + ((res && res.error) || 'error'), 'error');
+          toast(trFmt('No se pudo actualizar: {0}', (res && res.error) || 'error'), 'error');
         }
       });
       const dismiss = document.createElement('button');
@@ -1162,7 +1172,7 @@ body {
           if (res && res.ok) n += 1;
           else errs += 1;
         }
-        toast((want ? 'Activados ' : 'Desactivados ') + n + ' script' + (n === 1 ? '' : 's') + (errs ? ' (' + errs + ' con error)' : ''), errs ? 'error' : 'ok');
+        toast((want ? (n === 1 ? trFmt('Activado {0} script', n) : trFmt('Activados {0} scripts', n)) : (n === 1 ? trFmt('Desactivado {0} script', n) : trFmt('Desactivados {0} scripts', n))) + (errs ? trFmt(' ({0} con error)', errs) : ''), errs ? 'error' : 'ok');
       } else if (action === 'export') {
         const items = [];
         for (const id of ids) {
@@ -1175,7 +1185,7 @@ body {
             JSON.stringify({ format: 'scriptdeck-backup', version: 1, exportedAt: new Date().toISOString(), scripts: items }, null, 2),
             'application/json;charset=utf-8'
           );
-          toast('Exportados ' + items.length + ' scripts (JSON)', 'ok');
+          toast(trFmt('Exportados {0} scripts (JSON)', items.length), 'ok');
         }
       } else if (action === 'delete') {
         const trashMode = settings.trashMode === 'permanent';
@@ -1197,7 +1207,7 @@ body {
             firstErr = (res && res.error) || 'error';
           }
         }
-        toast('Eliminados ' + n + ' scripts' + (firstErr ? ' · ' + firstErr : ''), firstErr ? 'error' : 'ok');
+        toast(trFmt('Eliminados {0} scripts', n) + (firstErr ? ' · ' + firstErr : ''), firstErr ? 'error' : 'ok');
       }
     } finally {
       if (bulkApplyBtn) bulkApplyBtn.disabled = false;
@@ -1496,11 +1506,11 @@ body {
   async function toggleFromList(s, want) {
     const res = await send({ type: 'SD_TOGGLE', id: s.id, enabled: want });
     if (!res || !res.ok) {
-      toast('No se pudo cambiar: ' + ((res && res.error) || 'error'), 'error');
+      toast(trFmt('No se pudo cambiar: {0}', (res && res.error) || 'error'), 'error');
     } else if (res.registrationError) {
-      toast('Error al registrar: ' + res.registrationError, 'error');
+      toast(trFmt('Error al registrar: {0}', res.registrationError), 'error');
     } else {
-      toast(want ? 'Activado «' + s.name + '»' : 'Desactivado «' + s.name + '»', 'ok');
+      toast(want ? trFmt('Activado «{0}»', s.name) : trFmt('Desactivado «{0}»', s.name), 'ok');
     }
     await refreshState();
   }
@@ -1518,7 +1528,7 @@ body {
       fileName = slugName(s.name) + (s.kind === 'style' ? (lang === 'scss' ? '.scss' : '.css') : extFor(lang));
     }
     downloadText(fileName, s.source || '', 'text/plain;charset=utf-8');
-    toast('Exportado como ' + fileName, 'ok');
+    toast(trFmt('Exportado como {0}', fileName), 'ok');
   }
 
   async function deleteScriptById(id) {
@@ -1528,7 +1538,7 @@ body {
     if (!window.confirm(msg)) return;
     const res = await send({ type: 'SD_DELETE_SCRIPT', id });
     if (!res || !res.ok) {
-      toast('No se pudo eliminar: ' + ((res && res.error) || 'error'), 'error');
+      toast(trFmt('No se pudo eliminar: {0}', (res && res.error) || 'error'), 'error');
       return;
     }
     toast(res.trashed ? 'Script movido a la papelera' : 'Script eliminado', 'ok');
@@ -2442,7 +2452,7 @@ body {
         saveBtn.addEventListener('click', async () => {
           const parsed = parseGmInput(input.value);
           if (!parsed.ok) {
-            toast('Valor JSON no válido para «' + k + '»', 'error');
+            toast(trFmt('Valor JSON no válido para «{0}»', k), 'error');
             input.focus();
             return;
           }
@@ -2576,7 +2586,7 @@ body {
   async function selectScript(id) {
     const res = await send({ type: 'SD_GET_SCRIPT', id });
     if (!res || !res.ok || !res.script) {
-      toast('No se pudo abrir el script: ' + ((res && res.error) || 'desconocido'), 'error');
+      toast(trFmt('No se pudo abrir el script: {0}', (res && res.error) || 'desconocido'), 'error');
       await refreshState();
       return;
     }
@@ -2682,7 +2692,7 @@ body {
     if (!syn.ok) {
       savingDraft = false;
       setStatus('Error de sintaxis JS', true);
-      showMessages('error', ['Error de sintaxis JavaScript' + syn.message + '. Corrige el código antes de guardar.']);
+      showMessages('error', [trFmt('Error de sintaxis JavaScript{0}. Corrige el código antes de guardar.', syn.message)]);
       return;
     }
     saveBtn.disabled = true;
@@ -2725,7 +2735,7 @@ body {
       showMessages('ok', notes);
       setStatus('Guardado');
     }
-    toast('Guardado «' + res.script.name + '» v' + res.script.version, 'ok');
+    toast(trFmt('Guardado «{0}» v{1}', res.script.name, res.script.version), 'ok');
   }
 
   async function deleteDraft() {
@@ -2743,7 +2753,7 @@ body {
       fileName = base + (isStyle ? (lang === 'scss' ? '.scss' : '.css') : extFor(lang));
     }
     downloadText(fileName, draft.source || '', 'text/plain;charset=utf-8');
-    setStatus('Exportado como ' + fileName);
+    setStatus(trFmt('Exportado como {0}', fileName));
   }
 
   // ---------------------------------------------------------------------------
@@ -2785,7 +2795,7 @@ body {
       const hasHeader = /==UserScript==/.test(text) && /==\/UserScript==/.test(text);
       if (!hasHeader) {
         openAsDraft(file.name, text, '');
-        showMessages('warn', ['«' + file.name + '» no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar.']);
+        showMessages('warn', [trFmt('«{0}» no trae cabecera ==UserScript==; abrí una plantilla con @match de ejemplo. Ajusta los @match y pulsa Guardar.', file.name)]);
         return;
       }
       const res = await send({ type: 'SD_SAVE_SCRIPT', payload: { source: text, language: detectLangFromName(file.name), fileName: file.name, enabled: true, deferSync: true } });
@@ -2810,10 +2820,10 @@ body {
     await refreshState();
     if (saved.length) {
       await selectScript(saved[saved.length - 1].id);
-      const lines = ['Instalado' + (saved.length === 1 ? '' : 's') + ' ' + saved.length + ' script' + (saved.length === 1 ? '' : 's') + '.'];
+      const lines = [saved.length === 1 ? trFmt('Instalado {0} script.', saved.length) : trFmt('Instalados {0} scripts.', saved.length)];
       for (const p of problems) lines.push('⚠ ' + p);
       showMessages(problems.length ? 'warn' : 'ok', lines);
-      toast('Importados ' + saved.length + ' script(s)', 'ok');
+      toast(saved.length === 1 ? trFmt('Importado {0} script', saved.length) : trFmt('Importados {0} scripts', saved.length), 'ok');
     } else if (problems.length) {
       showMessages('error', problems);
       toast(problems[0], 'error');
@@ -2831,8 +2841,8 @@ body {
     const fetched = await send({ type: 'SD_FETCH_TEXT', url });
     urlInstallBtn.disabled = false;
     if (!fetched || !fetched.ok) {
-      toast('No se pudo descargar: ' + ((fetched && fetched.error) || 'error'), 'error');
-      showMessages('error', ['No se pudo descargar: ' + ((fetched && fetched.error) || 'error')]);
+      toast(trFmt('No se pudo descargar: {0}', (fetched && fetched.error) || 'error'), 'error');
+      showMessages('error', [trFmt('No se pudo descargar: {0}', (fetched && fetched.error) || 'error')]);
       return;
     }
     const text = fetched.text || '';
@@ -2866,7 +2876,7 @@ body {
     for (const w of res.warnings || []) lines.push('⚠ ' + w);
     if (res.registrationError) lines.push('✖ Error al registrar: ' + res.registrationError);
     showMessages(res.apiAvailable === false || res.registrationError ? 'warn' : 'ok', lines);
-    toast('Instalado «' + res.script.name + '»', 'ok');
+    toast(trFmt('Instalado «{0}»', res.script.name), 'ok');
   }
 
   // ---------------------------------------------------------------------------
@@ -3075,7 +3085,7 @@ body {
       await refreshState();
       toast('Ajustes guardados', 'ok');
     } else {
-      toast('No se pudieron guardar: ' + ((res && res.error) || 'error'), 'error');
+      toast(trFmt('No se pudieron guardar: {0}', (res && res.error) || 'error'), 'error');
     }
   }
 
@@ -3422,7 +3432,7 @@ body {
       renderBanner();
     }
     setStatus(want ? 'Activado · recarga la página para aplicarlo' : 'Desactivado · recarga la página para aplicarlo', false);
-    if (res.registrationError) showMessages('warn', ['✖ Error al registrar: ' + res.registrationError]);
+    if (res.registrationError) showMessages('warn', [trFmt('✖ Error al registrar: {0}', res.registrationError)]);
     await refreshState();
   });
 
@@ -3460,16 +3470,16 @@ body {
     await refreshState();
     if (res && res.ok) {
       const n = res.updates ? res.updates.length : 0;
-      toast('Revisados ' + res.checked + ' scripts: ' + n + ' actualización(es) disponible(s)' + (res.failed ? ' · ' + res.failed + ' con error' : ''), n ? 'ok' : '');
+      toast(trFmt('Revisados {0} scripts: {1} actualización(es) disponible(s)', res.checked, n) + (res.failed ? trFmt(' · {0} con error', res.failed) : ''), n ? 'ok' : '');
     } else {
-      toast('No se pudieron buscar actualizaciones: ' + ((res && res.error) || 'error'), 'error');
+      toast(trFmt('No se pudieron buscar actualizaciones: {0}', (res && res.error) || 'error'), 'error');
     }
   });
 
   exportAllBtn.addEventListener('click', async () => {
     const res = await send({ type: 'SD_EXPORT_ALL' });
     if (!res || !res.ok) {
-      toast('No se pudo exportar: ' + ((res && res.error) || 'error'), 'error');
+      toast(trFmt('No se pudo exportar: {0}', (res && res.error) || 'error'), 'error');
       return;
     }
     const data = res.data || {};
@@ -3483,7 +3493,7 @@ body {
       }
     }
     downloadText('scriptdeck-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(data, null, 2), 'application/json');
-    toast('Respaldo exportado (' + (data.scripts || []).length + ' scripts)', 'ok');
+    toast(trFmt('Respaldo exportado ({0} scripts)', (data.scripts || []).length), 'ok');
   });
 
   importAllBtn.addEventListener('click', () => {
@@ -3498,10 +3508,10 @@ body {
       const parsed = JSON.parse(await file.text());
       const res = await send({ type: 'SD_IMPORT_ALL', data: parsed });
       await refreshState();
-      if (res && res.ok) toast('Respaldo importado: ' + res.imported + ' script(s)', 'ok');
-      else toast('No se pudo importar: ' + ((res && res.error) || 'error'), 'error');
+      if (res && res.ok) toast(trFmt('Respaldo importado: {0} script(s)', res.imported), 'ok');
+      else toast(trFmt('No se pudo importar: {0}', (res && res.error) || 'error'), 'error');
     } catch (e) {
-      toast('El archivo no es un JSON válido: ' + String((e && e.message) || e), 'error');
+      toast(trFmt('El archivo no es un JSON válido: {0}', String((e && e.message) || e)), 'error');
     }
   });
 
@@ -3565,7 +3575,7 @@ body {
     }
     await sleep(500);
     await refreshState();
-    toast(mcp.connected ? 'MCP conectado en el puerto ' + mcp.port : 'Conectando con el servidor MCP…', mcp.connected ? 'ok' : '');
+    toast(mcp.connected ? trFmt('MCP conectado en el puerto {0}', mcp.port) : tr('Conectando con el servidor MCP…'), mcp.connected ? 'ok' : '');
   });
 
   mcpDisconnectBtn.addEventListener('click', async () => {
@@ -3592,7 +3602,7 @@ body {
     webdavUploadBtn.disabled = false;
     await refreshState();
     if (res && res.ok) {
-      toast('Subido a WebDAV: ' + res.scripts + ' scripts', 'ok');
+      toast(trFmt('Subido a WebDAV: {0} scripts', res.scripts), 'ok');
       if (webdavStatusEl) webdavStatusEl.textContent = 'Subido (' + res.scripts + ' scripts)';
     } else {
       toast('WebDAV: ' + ((res && res.error) || 'no se pudo subir'), 'error');
@@ -3607,7 +3617,7 @@ body {
     webdavDownloadBtn.disabled = false;
     await refreshState();
     if (res && res.ok) {
-      toast('WebDAV: ' + res.imported + ' nuevos, ' + res.updated + ' actualizados, ' + res.skipped + ' sin cambios', 'ok');
+      toast(trFmt('WebDAV: {0} nuevos, {1} actualizados, {2} sin cambios', res.imported, res.updated, res.skipped), 'ok');
       if (webdavStatusEl) webdavStatusEl.textContent = 'Descargado: ' + res.imported + ' nuevos, ' + res.updated + ' actualizados';
     } else {
       toast('WebDAV: ' + ((res && res.error) || 'no se pudo descargar'), 'error');
@@ -3945,7 +3955,7 @@ body {
     utilZipBtn.addEventListener('click', async () => {
       const res = await send({ type: 'SD_EXPORT_ALL' });
       if (!res || !res.ok) {
-        toast('No se pudo exportar: ' + ((res && res.error) || 'error'), 'error');
+        toast(trFmt('No se pudo exportar: {0}', (res && res.error) || 'error'), 'error');
         return;
       }
       const files = [];
@@ -3965,7 +3975,7 @@ body {
         return;
       }
       downloadBlob('tampermonkey-scripts.zip', buildZipBlob(files));
-      toast('ZIP exportado (' + files.length + ' scripts)', 'ok');
+      toast(trFmt('ZIP exportado ({0} scripts)', files.length), 'ok');
     });
   }
 

@@ -583,3 +583,11 @@ Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Cod
 - Pruebas: Blood 66/66; `validate.mjs` 457; nueva UI 2.30 (20); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28 y UI 2.29 en verde.
 
 Pendiente: sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, textos dinámicos con variables, otros controles de Seguridad (archivos locales, pestañas, incógnito, lista negra remota), otros idiomas y port a Firefox.
+
+## Actualización 2.31.0 - i18n de textos dinámicos con variables (Blood 3.6.0)
+
+- **Blood 3.6.0**: 53 cadenas i18n nuevas (370 en total) con plantillas de marcadores `{0}`, `{1}`, `{2}` y formas singulares/plurales.
+- **Gestor/popup**: `trFmt()` y `trFmtDyn()` sustituyen los argumentos en las plantillas traducidas; toasts, mensajes, estados y avisos dinámicos con variables en inglés.
+- Pruebas: Blood 66/66; `validate.mjs` 460; nueva UI 2.31 (11); regresiones 2.2, 2.3, UI 2.5, MCP, WebDAV, 2.7, 2.8, 2.9, UI 2.12, UI 2.13, UI 2.15, UI 2.16, UI 2.19, UI 2.21, UI 2.22, UI 2.23, UI 2.24, UI 2.25, UI 2.26, UI 2.27, UI 2.28, UI 2.29 y UI 2.30 en verde.
+
+Pendiente: lista negra manual de userscripts/@require, sincronización OAuth (Drive/Dropbox/OneDrive), editor externo VS Code, otros controles de Seguridad (archivos locales, pestañas, incógnito, lista negra remota), otros idiomas y port a Firefox.
