@@ -98,6 +98,8 @@ Metodología, todas las cifras, capturas lado a lado y limitaciones: [docs/COMPA
 | [docs/GUIA.md](docs/GUIA.md) | Guía de uso: instalación, Studio, cabeceras, APIs `GM_*`/`GM.*`, lenguajes, arquitectura y desarrollo |
 | [docs/COMPARATIVA.md](docs/COMPARATIVA.md) | Banco de pruebas reproducible, resultados y veredicto frente a Tampermonkey 5.5.1 |
 | [docs/TAMPERMONKEY_PARITY.md](docs/TAMPERMONKEY_PARITY.md) | Matriz de paridad, brechas y lo que no conviene copiar |
+| [docs/TIENDA.md](docs/TIENDA.md) | Kit de publicación en Chrome Web Store y Edge Add-ons: textos, permisos, capturas y checklist |
+| [PRIVACY.md](PRIVACY.md) | Política de privacidad (ES/EN) |
 | [SECURITY.md](SECURITY.md) | Modelo de seguridad, versiones con soporte y cómo reportar vulnerabilidades |
 | [docs/AUDITORIA.md](docs/AUDITORIA.md) | Auditoría de seguridad (2.39.0): hallazgos, correcciones, pruebas y riesgos residuales |
 | [LICENSE](LICENSE) | Licencia MIT del proyecto |
