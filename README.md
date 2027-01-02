@@ -7,18 +7,22 @@
 <h1 align="center">Bloodmonkey</h1>
 
 <p align="center"><strong>Gestor dinámico de userscripts para Brave, Chrome y Edge (Manifest V3).<br>
-Compatible con Tampermonkey 5.5.1 (reimplementación independiente, sin su código ni su marca) y con toda la lógica en Blood compilado a WebAssembly.</strong></p>
+Compatible con Tampermonkey 5.5.1 (reimplementación independiente) con toda la lógica en Blood compilado a WebAssembly.</strong></p>
 
 <p align="center">
-  <a href="manifest.json"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-2.40.0-2f7d32?style=flat-square"></a>
-  <a href="blood/package.blood"><img alt="núcleo Blood" src="https://img.shields.io/badge/n%C3%BAcleo%20Blood-3.12.1-bc4c00?style=flat-square"></a>
-  <a href="https://github.com/anomalyco/blood"><img alt="68 tests Blood" src="https://img.shields.io/badge/tests%20Blood-68%2F68-1f6feb?style=flat-square"></a>
-  <a href="tools/validate.mjs"><img alt="validate" src="https://img.shields.io/badge/validate-508%20comprobaciones-1f6feb?style=flat-square"></a>
-  <a href="docs/GUIA.md"><img alt="idiomas" src="https://img.shields.io/badge/idiomas-ES%20%C2%B7%20EN%20%C2%B7%20PT%20%C2%B7%20FR%20%C2%B7%20DE-8250df?style=flat-square"></a>
+  <a href="manifest.json"><img alt="versión" src="https://img.shields.io/badge/versi%C3%B3n-2.41.0-8c1224?style=flat-square"></a>
+  <a href="blood/package.blood"><img alt="núcleo Blood" src="https://img.shields.io/badge/Blood%20WASM-3.12.1-333333?style=flat-square"></a>
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-333333?style=flat-square">
   <a href="LICENSE"><img alt="licencia MIT" src="https://img.shields.io/badge/licencia-MIT-2f7d32?style=flat-square"></a>
-  <a href="SECURITY.md"><img alt="seguridad" src="https://img.shields.io/badge/seguridad-auditada-2f7d32?style=flat-square"></a>
   <a href="https://github.com/clevervi/Bloodmonkey/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/clevervi/Bloodmonkey/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+</p>
+
+<p align="center">
+  <a href="#instalación-en-brave--chrome--edge">Instalación</a> ·
+  <a href="#por-qué-bloodmonkey">Por qué</a> ·
+  <a href="#resumen-de-la-comparativa-bloodmonkey-2410-vs-tampermonkey-551">Comparativa</a> ·
+  <a href="SECURITY.md">Seguridad</a> ·
+  <a href="#documentación">Documentación</a>
 </p>
 
 **Bloodmonkey** no trae scripts de fábrica: es un gestor completo. Guarda los userscripts en `chrome.storage.local`, los registra en caliente con `chrome.userScripts` y ejecuta cada uno en su mundo (aislado `USER_SCRIPT` o página `MAIN`), con `document-start` real, sin publicar una versión nueva de la extensión por cada script.
@@ -64,9 +68,9 @@ Compatible con Tampermonkey 5.5.1 (reimplementación independiente, sin su códi
 
 > Chromium 138+ exige el interruptor del paso 3 para exponer `chrome.userScripts`. Si falta, el Studio y el popup lo detectan y explican cómo activarlo.
 
-## Resumen de la comparativa (Bloodmonkey 2.40.0 vs Tampermonkey 5.5.1)
+## Resumen de la comparativa (Bloodmonkey 2.41.0 vs Tampermonkey 5.5.1)
 
-| Dato medido (Brave 158, misma máquina, perfiles limpios) | Tampermonkey 5.5.1 | Bloodmonkey 2.40.0 |
+| Dato medido (Brave 158, misma máquina, perfiles limpios) | Tampermonkey 5.5.1 | Bloodmonkey 2.41.0 |
 | :--- | ---: | ---: |
 | Suite de compatibilidad (21 pruebas) | 21/21 | 21/21 |
 | Paquete de la extensión (sin comprimir / gzip) | 5,21 MB / 1,70 MB | **2,11 MB / 0,64 MB** |
@@ -107,7 +111,13 @@ Metodología, todas las cifras, capturas lado a lado y limitaciones: [docs/COMPA
 
 ```powershell
 # Núcleo WASM + comprobaciones del repositorio (no necesita clang)
-node tools\validate.mjs                  # 508 comprobaciones
+node tools\validate.mjs                  # 516 comprobaciones
+
+# Smoke test E2E real sobre Brave/Chromium headless
+node tools\e2e-smoke.mjs
+
+# Generar ZIP limpio de la extensión + SHA256SUMS.txt en dist/
+node tools\package.mjs
 
 # Paquete Blood
 cd blood
@@ -115,7 +125,7 @@ blood check .
 blood test --engine vm                   # 68 tests
 ```
 
-El repositorio incluye integración continua ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `validate.mjs` y `blood check` / `blood test` en cada push.
+El repositorio incluye integración continua ([.github/workflows/ci.yml](.github/workflows/ci.yml): `validate.mjs`, empaquetado ZIP, smoke test E2E en Chromium y `blood check` / `blood test`) y publicación automática de releases al crear un tag `v*` ([.github/workflows/release.yml](.github/workflows/release.yml)).
 
 ## Licencia
 

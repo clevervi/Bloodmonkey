@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Empaquetar y publicar Bloodmonkey
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verificar que el tag coincide con manifest.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          MANIFEST_VER="$(node -p "require('./manifest.json').version")"
+          EXPECTED="v${MANIFEST_VER}"
+          if [ "${GITHUB_REF_NAME}" != "${EXPECTED}" ]; then
+            echo "El tag (${GITHUB_REF_NAME}) no coincide con manifest.json (${EXPECTED})."
+            exit 1
+          fi
+
+      - name: Validar repositorio y núcleo WASM
+        run: |
+          node tools/validate.mjs
+          node tools/sdcli.mjs version
+          node tools/sdcli.mjs languages
+          node tools/sdcli.mjs meta examples/hola.user.ts
+
+      - name: Instalar Blood 0.0.28
+        run: |
+          curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz
+          mkdir -p /tmp/blood
+          tar -xzf /tmp/blood.tar.gz -C /tmp/blood
+          BIN="$(dirname "$(find /tmp/blood -maxdepth 4 -type f -name blood | head -n 1)")"
+          echo "$BIN" >> "$GITHUB_PATH"
+
+      - name: Comprobar y probar el paquete Blood
+        working-directory: blood
+        run: |
+          blood check .
+          blood test --engine vm
+
+      - name: Generar ZIP limpio y SHA-256
+        run: |
+          node tools/package.mjs
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
+      - name: Subir artefacto de compilación
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloodmonkey-extension
+          path: |
+            dist/bloodmonkey-v*.zip
+            dist/SHA256SUMS.txt
+
+      - name: Publicar GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/bloodmonkey-v*.zip dist/SHA256SUMS.txt \
+            --title "Bloodmonkey ${GITHUB_REF_NAME}" \
+            --generate-notes

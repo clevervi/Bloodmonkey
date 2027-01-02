@@ -25,6 +25,40 @@ jobs:
           node tools/sdcli.mjs version
           node tools/sdcli.mjs languages
           node tools/sdcli.mjs meta examples/hola.user.ts
+      - name: Verificar branding SVG y activos vectoriales
+        run: |
+          test -f icons/icon.svg
+          test -f docs/banner.svg
+          ! grep -qi "ScriptDeck" docs/banner.svg
+      - name: Verificar empaquetado ZIP limpio
+        run: |
+          node tools/package.mjs
+          ls -lh dist/bloodmonkey-v*.zip dist/SHA256SUMS.txt
+
+  e2e:
+    name: E2E smoke (Chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Descargar Chrome for Testing
+        run: |
+          URL="$(node -e "
+            fetch('https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json')
+              .then(r => r.json())
+              .then(j => {
+                const d = j.channels.Stable.downloads.chrome.find(x => x.platform === 'linux64');
+                console.log(d.url);
+              });
+          ")"
+          echo "Chrome URL: $URL"
+          curl -fsSL -o /tmp/chrome.zip "$URL"
+          unzip -q /tmp/chrome.zip -d /tmp/cft
+          echo "CHROME_BIN=/tmp/cft/chrome-linux64/chrome" >> "$GITHUB_ENV"
+      - name: Ejecutar smoke test E2E
+        run: node tools/e2e-smoke.mjs
 
   blood:
     name: Blood 0.0.28 (check + tests)

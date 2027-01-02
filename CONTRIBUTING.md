@@ -52,15 +52,18 @@ Para probar la extensión a mano: `brave://extensions` → *Modo de desarrollado
 
 ```powershell
 node tools\validate.mjs           # comprobaciones del repositorio y del WASM
+node tools\e2e-smoke.mjs          # smoke test E2E real sobre Brave/Chromium headless
+node tools\package.mjs            # verifica el empaquetado ZIP limpio en dist/
 cd blood; blood check .; blood test --engine vm; cd ..
 ```
 
 - Si tocas la interfaz o el service worker, prueba a mano el flujo afectado en un perfil limpio (cargar extensión, activar el interruptor de user scripts, instalar un script de `examples/` o desde URL).
-- Las pruebas E2E (CDP sobre Brave headless) se mantienen fuera del repositorio por su tamaño; si añades una función nueva, describe en el PR cómo la has comprobado (comandos, capturas o pasos).
+- Para publicar una versión nueva, sube la versión en `manifest.json`, crea el tag `vX.Y.Z` y empújalo: [`.github/workflows/release.yml`](.github/workflows/release.yml) validará todo y adjuntará el ZIP limpio y `SHA256SUMS.txt` a la Release de GitHub.
 
 ## Commits y pull requests
 
-- Commits en español, con el estilo del historial: `Tampermonkey 2.XX.Y: resumen corto` y viñetas con lo cambiado y lo probado.
+- Trabaja siempre en una rama propia (`feat/tema-corto` o `fix/tema-corto`) creada desde `main`; valida los cambios antes de abrir el pull request o fusionar a `main`.
+- Commits en español, con el estilo del historial actual: `Bloodmonkey 2.XX.Y: resumen corto` y viñetas con lo cambiado y lo probado.
 - Un PR por tema; describe el problema, la solución, cómo lo has probado y si afecta a la paridad con Tampermonkey o a la seguridad.
 - Si el cambio altera la seguridad (mensajes, permisos, CSP, SRI, `@connect`), indícalo en el PR.
 

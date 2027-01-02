@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Bloodmonkey">
+  <defs>
+    <linearGradient id="bm-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a8162b" />
+      <stop offset="100%" stop-color="#5e0916" />
+    </linearGradient>
+    <linearGradient id="bm-drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f2eaea" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bm-bg)" />
+  <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="27.25" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5" />
+  <path d="M64 20 C64 20 31 55 31 78 C31 97 45.8 110 64 110 C82.2 110 97 97 97 78 C97 55 64 20 64 20 Z" fill="url(#bm-drop)" />
+  <g fill="none" stroke="#6d0b1a" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="56,68 45,79 56,90" />
+    <polyline points="72,68 83,79 72,90" />
+  </g>
+</svg>

@@ -58,7 +58,7 @@ for (const rel of [manifest.background.service_worker, manifest.action.default_p
 for (const rel of ['scripts', 'meta', 'main', 'catalog.js', 'tools/build_catalog.py']) {
   check(!fs.existsSync(path.join(ROOT, rel)), 'no viene empaquetado ' + rel);
 }
-const jsFiles = ['background.js', 'bridge.js', 'core.js', 'gm-core.js', 'transport-user.js', 'transport-main.js', 'popup.js', 'manager.js', 'install.js'];
+const jsFiles = ['background.js', 'bridge.js', 'core.js', 'gm-core.js', 'transport-user.js', 'transport-main.js', 'popup.js', 'manager.js', 'install.js', 'tools/package.mjs', 'tools/e2e-smoke.mjs'];
 for (const f of jsFiles) {
   let syntaxOk = true;
   try {
@@ -78,7 +78,7 @@ check(wasmBytes.subarray(0, 4).toString('hex') === '0061736d', 'wasm/core.wasm t
 check(core.load(wasmBytes), 'core.js carga wasm/core.wasm en Node');
 check(core.available(), 'núcleo Blood disponible');
 check(core.version() === '3.12.1', 'versión del núcleo = 3.12.1 (' + core.version() + ')');
-check(manifest.version === '2.40.0', 'versión del manifest = 2.40.0');
+check(manifest.version === '2.41.0', 'versión del manifest = 2.41.0');
 const langs = core.languages();
 const langIds = langs.map((l) => l.id);
 for (const id of ['javascript', 'typescript', 'css', 'scss', 'html', 'json', 'userscript']) {
@@ -89,7 +89,7 @@ check(langs.filter((l) => l.transpile).map((l) => l.id).sort().join(',') === 'sc
 // ---------------------------------------------------------------------------
 // Patrones @match (validación para la API de Chrome)
 // ---------------------------------------------------------------------------
-const goodPatterns = ['<all_urls>', 'https://www.twitch.tv/*', 'https://twitch.tv/*', 'https://m.twitch.tv/*', '*://*.fapello.com/*', '*://*.streamerviewerbot.com/free-*', 'https://tioeroge.com/*', 'https://www.tioeroge.com/*', '*://kireicosplay.com/*', '*://*.kireicosplay.com/*', 'http://localhost/*', 'file:///*', 'ftp://files.example.com/pub/*', '*://*/*'];
+const goodPatterns = ['<all_urls>', 'https://www.twitch.tv/*', 'https://twitch.tv/*', 'https://m.twitch.tv/*', '*://*.gallery.example.com/*', '*://*.stream-tools.example.com/free-*', 'https://blog.example.org/*', 'https://www.blog.example.org/*', '*://cosplay-art.example.net/*', '*://*.cosplay-art.example.net/*', 'http://localhost/*', 'file:///*', 'ftp://files.example.com/pub/*', '*://*/*'];
 const badPatterns = ['', 'no es un patron', 'https://ejemplo.com', 'https://*.ejemplo.com:8443/*', 'https://ejemplo.com/* con espacio', 'mailto://ejemplo.com/*', 'https://*foo.com/*', 'https:///*', 'http://localhost:3000/*'];
 for (const p of goodPatterns) check(core.validPattern(p) === true, 'patrón válido: ' + p);
 for (const p of badPatterns) check(core.validPattern(p) === false, 'patrón rechazado: ' + JSON.stringify(p));
@@ -140,33 +140,33 @@ for (const p of badPatterns) check(core.validPattern(p) === false, 'patrón rech
 // Matching de URLs (Blood)
 // ---------------------------------------------------------------------------
 const matchCases = {
-  kirei: {
-    yes: ['https://kireicosplay.com/', 'https://www.kireicosplay.com/photoset/x', 'https://terabox.com/s/abc', 'https://www.1024terabox.com/s/x', 'http://nephobox.com/x'],
-    no: ['https://notkireicosplay.com/', 'https://kireicosplay.com.evil.com/', 'https://example.com/', 'ftp://kireicosplay.com/x']
+  cosplay: {
+    yes: ['https://cosplay-art.example.net/', 'https://www.cosplay-art.example.net/photoset/x', 'https://cloud-box.example.com/s/abc', 'https://www.cloud-box-alt.example.com/s/x', 'http://drive-box.example.net/x'],
+    no: ['https://notcosplay-art.example.net/', 'https://cosplay-art.example.net.evil.com/', 'https://example.com/', 'ftp://cosplay-art.example.net/x']
   },
   streamline: {
     yes: ['https://www.twitch.tv/directory', 'https://twitch.tv/foo', 'https://m.twitch.tv/bar'],
     no: ['http://www.twitch.tv/', 'https://www.twitch.tv.evil.com/', 'https://example.com/']
   },
-  fapello: {
-    yes: ['https://fapello.com/x', 'https://www.fapello.com/model/1', 'http://cdn.fapello.com/a.jpg'],
-    no: ['https://fapello.com.evil.com/', 'https://example.com/', 'http://notfapello.com/x']
+  gallery: {
+    yes: ['https://gallery.example.com/x', 'https://www.gallery.example.com/album/1', 'http://cdn.gallery.example.com/a.jpg'],
+    no: ['https://gallery.example.com.evil.com/', 'https://example.com/', 'http://notgallery.example.com/x']
   },
-  tioeroge: {
-    yes: ['https://tioeroge.com/', 'https://www.tioeroge.com/x'],
-    no: ['http://tioeroge.com/', 'https://example.com/', 'https://tioeroge.com.evil.com/']
+  blog: {
+    yes: ['https://blog.example.org/', 'https://www.blog.example.org/x'],
+    no: ['http://blog.example.org/', 'https://example.com/', 'https://blog.example.org.evil.com/']
   },
-  streamerviewerbot: {
-    yes: ['https://streamerviewerbot.com/free-test', 'http://www.streamerviewerbot.com/free-trial'],
-    no: ['https://streamerviewerbot.com/pricing', 'https://example.com/free-x']
+  streamtools: {
+    yes: ['https://stream-tools.example.com/free-test', 'http://www.stream-tools.example.com/free-trial'],
+    no: ['https://stream-tools.example.com/pricing', 'https://example.com/free-x']
   }
 };
 const scriptMatches = {
-  kirei: ['*://kireicosplay.com/*', '*://*.kireicosplay.com/*', '*://terabox.app/*', '*://*.terabox.app/*', '*://terabox.com/*', '*://*.terabox.com/*', '*://1024terabox.com/*', '*://*.1024terabox.com/*', '*://4funbox.com/*', '*://*.4funbox.com/*', '*://mirrobox.com/*', '*://*.mirrobox.com/*', '*://nephobox.com/*', '*://*.nephobox.com/*'],
+  cosplay: ['*://cosplay-art.example.net/*', '*://*.cosplay-art.example.net/*', '*://cloud-box.example.com/*', '*://*.cloud-box.example.com/*', '*://cloud-box-alt.example.com/*', '*://*.cloud-box-alt.example.com/*', '*://drive-box.example.net/*', '*://*.drive-box.example.net/*', '*://sync-box.example.org/*', '*://*.sync-box.example.org/*', '*://file-box.example.com/*', '*://*.file-box.example.com/*', '*://media-box.example.net/*', '*://*.media-box.example.net/*'],
   streamline: ['https://www.twitch.tv/*', 'https://twitch.tv/*', 'https://m.twitch.tv/*'],
-  fapello: ['*://*.fapello.com/*'],
-  tioeroge: ['https://tioeroge.com/*', 'https://www.tioeroge.com/*'],
-  streamerviewerbot: ['*://*.streamerviewerbot.com/free-*']
+  gallery: ['*://*.gallery.example.com/*'],
+  blog: ['https://blog.example.org/*', 'https://www.blog.example.org/*'],
+  streamtools: ['*://*.stream-tools.example.com/free-*']
 };
 for (const [id, t] of Object.entries(matchCases)) {
   for (const url of t.yes) check(scriptMatches[id].some((p) => core.match(p, url)), `match ${id} acepta ${url}`);
@@ -222,13 +222,13 @@ for (const [id, t] of Object.entries(matchCases)) {
 }
 
 for (const id of Object.keys(scriptMatches)) {
-  // cabeceras reales de los 5 scripts del usuario (solo como texto de prueba, no se empaquetan)
+  // cabeceras de prueba con dominios neutros RFC 2606 (no se empaqueta ningún script)
   const headers = {
-    kirei: scriptMatches.kirei.map((p) => '// @match        ' + p).join('\n'),
+    cosplay: scriptMatches.cosplay.map((p) => '// @match        ' + p).join('\n'),
     streamline: scriptMatches.streamline.map((p) => '// @match        ' + p).join('\n'),
-    fapello: scriptMatches.fapello.map((p) => '// @match        ' + p).join('\n'),
-    tioeroge: scriptMatches.tioeroge.map((p) => '// @match        ' + p).join('\n'),
-    streamerviewerbot: scriptMatches.streamerviewerbot.map((p) => '// @match        ' + p).join('\n')
+    gallery: scriptMatches.gallery.map((p) => '// @match        ' + p).join('\n'),
+    blog: scriptMatches.blog.map((p) => '// @match        ' + p).join('\n'),
+    streamtools: scriptMatches.streamtools.map((p) => '// @match        ' + p).join('\n')
   };
   const src = '// ==UserScript==\n// @name ' + id + '\n// @version 1.0\n' + headers[id] + '\n// @grant none\n// ==/UserScript==\n';
   const m = core.parseMeta(src);
@@ -238,15 +238,15 @@ for (const id of Object.keys(scriptMatches)) {
 // ---------------------------------------------------------------------------
 // Planificador (Blood) → chrome.userScripts.register
 // ---------------------------------------------------------------------------
-const mainScript = { id: 'fapello', world: 'MAIN', runAt: 'document_start', matches: ['*://*.fapello.com/*'], excludeMatches: [], noframes: false, allFrames: false, enabled: true };
+const mainScript = { id: 'gallery', world: 'MAIN', runAt: 'document_start', matches: ['*://*.gallery.example.com/*'], excludeMatches: [], noframes: false, allFrames: false, enabled: true };
 const isoScript = { id: 'streamline', world: 'USER_SCRIPT', runAt: 'document-idle', matches: ['https://www.twitch.tv/*', 'https://twitch.tv/*'], excludeMatches: ['https://www.twitch.tv/privado/*'], noframes: true, allFrames: true, enabled: true };
 const styleScript = { id: 'tema', world: 'USER_SCRIPT', runAt: 'document_start', matches: ['https://example.com/*'], excludeMatches: [], noframes: false, allFrames: false, enabled: true };
 {
   const plan = core.plan([mainScript, isoScript, styleScript], null);
   check(Array.isArray(plan) && plan.length === 3, 'plan: 3 scripts habilitados → 3 registros');
   const byId = Object.fromEntries((plan || []).map((r) => [r.id, r]));
-  check(byId['sd-fapello'] && byId['sd-fapello'].world === 'MAIN' && byId['sd-fapello'].worldId === undefined, 'plan MAIN: world MAIN sin worldId');
-  check(byId['sd-fapello'] && byId['sd-fapello'].runAt === 'document_start' && byId['sd-fapello'].allFrames === false, 'plan MAIN: runAt y allFrames');
+  check(byId['sd-gallery'] && byId['sd-gallery'].world === 'MAIN' && byId['sd-gallery'].worldId === undefined, 'plan MAIN: world MAIN sin worldId');
+  check(byId['sd-gallery'] && byId['sd-gallery'].runAt === 'document_start' && byId['sd-gallery'].allFrames === false, 'plan MAIN: runAt y allFrames');
   check(byId['sd-streamline'] && byId['sd-streamline'].world === 'USER_SCRIPT' && byId['sd-streamline'].worldId === 'scriptdeck', 'plan USER_SCRIPT: worldId scriptdeck');
   check(byId['sd-streamline'] && byId['sd-streamline'].runAt === 'document_idle' && byId['sd-streamline'].allFrames === false, 'plan: runAt normalizado y noframes → allFrames false');
   check(byId['sd-streamline'] && JSON.stringify(byId['sd-streamline'].excludeMatches) === JSON.stringify(['https://www.twitch.tv/privado/*']), 'plan: excludeMatches válidos');
@@ -260,9 +260,9 @@ const styleScript = { id: 'tema', world: 'USER_SCRIPT', runAt: 'document_start',
   const out = core.plan([badMix], null);
   check(out.length === 1 && JSON.stringify(out[0].matches) === JSON.stringify(['https://ok.example/*']) && JSON.stringify(out[0].excludeMatches) === JSON.stringify(['https://ok.example/privado/*']), 'plan: filtra patrones inválidos');
   check(JSON.stringify(core.plan([Object.assign({}, isoScript, { id: 'sin', matches: ['tampoco'] })], null)) === '[]', 'plan: sin patrones válidos no se registra');
-  var pruned = core.plan([mainScript], { fapello: false });
+  var pruned = core.plan([mainScript], { gallery: false });
   check(JSON.stringify(pruned) === '[]', 'plan: enabledMap false excluye el script');
-  check(JSON.stringify(core.plan([mainScript], { fapello: true }).map((r) => r.id)) === JSON.stringify(['sd-fapello']), 'plan: enabledMap true incluye el script');
+  check(JSON.stringify(core.plan([mainScript], { gallery: true }).map((r) => r.id)) === JSON.stringify(['sd-gallery']), 'plan: enabledMap true incluye el script');
   check(core.plan('no es una lista') === null, 'plan tolera entradas inválidas sin romper');
 }
 
@@ -437,7 +437,7 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   check(contains(read('popup.css'), 'overflow-x: hidden') && contains(read('manager.html'), 'favicon') && /Pendiente del roadmap: editor externo VS Code/.test(read('manager.html')), 'interfaces: popup sin scroll horizontal y vista Acerca de actualizada (permisos y roadmap)');
   const mgrCss = read('manager.css');
   const popCss = read('popup.css');
-  check(contains(mgrCss, 'interfaz inspirada en la clásica de Tampermonkey 5') && contains(mgrCss, '--header: #8c1224') && contains(mgrCss, '--header: #5e0b18') && contains(mgrCss, '--accent: #a3122a') && contains(mgrCss, '--row-selected: rgba(255, 238, 139, 0.6)') && contains(mgrCss, '.tm-tab-plus') && contains(mgrCss, 'html[data-theme=\'dark\']') && contains(mgrCss, '[hidden] {'), 'Studio: hoja de estilos propia (cabecera carmesí claro/oscuro, pestañas negras, tabla, claro + oscuro)');
+  check(contains(mgrCss, 'Bloodmonkey') && contains(mgrCss, '--header: #8c1224') && contains(mgrCss, '--header: #5e0b18') && contains(mgrCss, '--accent: #a3122a') && contains(mgrCss, '--row-selected: rgba(255, 238, 139, 0.6)') && contains(mgrCss, '.tm-tab-plus') && contains(mgrCss, 'html[data-theme=\'dark\']') && contains(mgrCss, '[hidden] {'), 'Studio: hoja de estilos propia (cabecera carmesí claro/oscuro, pestañas oscuras, tabla, claro + oscuro)');
   check(contains(manager, "theme: 'light'") && contains(manager, "const storedTheme = localStorage.getItem('sd-theme')") && contains(read('manager.html'), 'id="listHead"') && contains(read('manager.html'), 'tm-tab-plus') && contains(manager, 'listHeadEl') && contains(manager, 'script-item-updated') && contains(manager, 'sitesCell'), 'Studio: tema claro clásico por defecto, botón + en las pestañas y tabla con columnas Sitios/Última actualización');
   check(contains(manager, 'applyBulkAction') && contains(read('manager.html'), 'id="bulkBar"') && contains(read('manager.html'), 'id="selectAll"') && contains(read('manager.html'), 'class="row-select"') === false && contains(manager, 'row-select') && contains(read('manager.css'), '.bulk-bar'), 'UX estilo Tampermonkey: selección por fila, seleccionar todo y barra «Aplicar esto a todos los scripts seleccionados»');
   check(contains(manager, 'sortByHeader') && contains(read('manager.html'), 'data-sort="name"') && contains(read('manager.html'), 'data-sort="sites"') && contains(read('manager.html'), 'data-sort="updated"') && contains(manager, 'sort-arrow') && contains(manager, "siteCount"), 'UX estilo Tampermonkey: ordenación por cabecera (Nombre/Sitios/Última actualización) con flechas ▴▾ y número de fila');
@@ -466,7 +466,7 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
   check(contains(read('blood/core.blood'), 'OP_PARSE_HOSTS: u32 = 9') && contains(read('blood/core.blood'), 'OP_MERGE_TAGS: u32 = 14') && contains(read('blood/core.blood'), 'CORE_VERSION: str = "3.12.1"') && contains(read('blood/core.blood'), 'OP_REL_TIME: u32 = 15') && contains(read('blood/core.blood'), 'OP_FUNC_BADGES: u32 = 16') && contains(read('blood/core.blood'), 'OP_SITE_KIND: u32 = 17') && contains(read('core.js'), 'parseHostList: parseHostList') && contains(read('core.js'), 'mergeTags: mergeTags') && contains(read('core.js'), 'normalizeTags: normalizeTags') && contains(read('core.js'), 'relTime: relTime') && contains(read('core.js'), 'funcBadges: funcBadges') && contains(read('core.js'), 'siteKind: siteKind') && contains(read('blood/core.blood'), 'OP_FILTER_SORT: u32 = 18') && contains(read('blood/core.blood'), 'OP_ROW_INFO: u32 = 19') && contains(read('core.js'), 'filterSort: filterSort') && contains(read('core.js'), 'rowInfo: rowInfo') && contains(read('blood/core.blood'), 'OP_SITES: u32 = 23') && contains(read('core.js'), 'parseSites: parseSites') && contains(read('blood/core.blood'), 'OP_I18N: u32 = 24') && contains(read('core.js'), 'translate: translate') && contains(read('blood/core.blood'), 'OP_HELP: u32 = 25') && contains(read('blood/core.blood'), 'OP_SEARCH_URL: u32 = 26') && contains(read('core.js'), 'keymap: keymap') && contains(read('core.js'), 'searchUrl: searchUrl') && contains(read('manager.js'), 'Core.keymap(') && contains(read('popup.js'), 'Core.searchUrl(') && contains(read('manager.html'), 'id="sfUserSearch"') && contains(read('manager.js'), 'Core.translate(') && contains(read('manager.js'), "$('prefLang')") && contains(read('manager.html'), 'id="prefLang"') && contains(read('popup.js'), 'applyPopupI18n') && contains(read('manager.js'), 'Core.filterSort(') && contains(read('manager.js'), 'Core.rowInfo(') && contains(read('manager.js'), 'Core.parseSites('), 'core.js expone las operaciones Blood 2.3–2.8 (hosts, etiquetas, presentación, filtro/orden, sitios, i18n, ayuda y búsqueda en WASM)');
   check(contains(bg, 'ScriptDeckCore.parseHostList') && contains(bg, 'ScriptDeckCore.hostBlocked') && contains(bg, 'ScriptDeckCore.filterMatches') && contains(bg, 'ScriptDeckCore.mergeTags') && contains(bg, 'ScriptDeckCore.normalizeTags') && contains(manager, 'Core.normalizeTags'), 'el glue JS delega lista negra, filtrado de patrones y etiquetas en el núcleo Blood (con respaldo JS)');
   check(contains(read('blood/meta.blood'), 'return "context-menu".clone()') && contains(read('blood/meta.blood'), 'return "document_body".clone()') && contains(read('blood/plan.blood'), 'run_at_norm == "context-menu"') && contains(read('blood/plan.blood'), '"document_body" { "document_start" }'), 'Blood 2.3: @run-at context-menu/document-body validados y planificados en el núcleo (context-menu no se auto-registra; document-body → document_start)');
-  check(contains(popCss, 'estética del popup clásico de Tampermonkey 5') && contains(popCss, 'prefers-color-scheme: dark') && contains(read('install.css'), 'Tampermonkey 5.5.1') && contains(read('install.html'), 'Bloodmonkey') && contains(read('install.css'), '#7a0f1e'), 'popup y página de instalación con estética propia (inspirada en la de Tampermonkey 5)');
+  check(contains(popCss, 'Bloodmonkey') && contains(popCss, 'prefers-color-scheme: dark') && contains(read('install.css'), 'Bloodmonkey') && contains(read('install.html'), 'Bloodmonkey') && contains(read('install.css'), '#7a0f1e'), 'popup y página de instalación con estética propia Bloodmonkey');
   check(contains(manager, 'checkSyntax') && contains(manager, 'acorn') && contains(manager, 'Error de sintaxis JavaScript'), 'manager.js: chequeo de sintaxis JS con Acorn antes de guardar');
   check(contains(manager, 'applyTheme') && contains(manager, 'sd-theme') && contains(read('manager.css'), "html[data-theme='dark']"), 'manager.js/css: tema claro/oscuro conmutables');
   check(contains(read('vendor/acorn.js'), 'acorn') && fs.statSync(path.join(ROOT, 'vendor/acorn.js')).size > 50000, 'vendor/acorn.js presente (parser JS, MIT)');
@@ -783,6 +783,22 @@ check(contains(manager, 'renderTrash') && contains(manager, 'renderSettingsView'
     check(contains(mcss, '--header: #8c1224') && contains(mcss, '--header: #5e0b18') && contains(mcss, '--accent: #a3122a') && contains(read('install.css'), 'background-color: #7a0f1e') && (mcss.match(/--header-pattern: url\("data:image\/svg\+xml,/g) || []).length === 2 && !contains(mcss, 'L43 76'), '2.40: identidad visual propia (cabecera carmesí, patrón de gotas y acentos) en gestor e instalación');
     check(contains(read('core.js'), "root: 'Bloodmonkey'") && contains(read('background.js'), "root: 'Bloodmonkey'") && contains(read('background.js'), "title: 'Bloodmonkey'") && contains(read('background.js'), "Instalar userscript con Bloodmonkey") && contains(read('manager.js'), 'bloodmonkey-scripts.zip') && contains(read('background.js'), "no es un respaldo de Bloodmonkey"), '2.40: menú contextual, notificaciones, respaldos y exportación con el nombre Bloodmonkey');
     check(readme.includes('LICENSE') && readme.includes('THIRD-PARTY-NOTICES.md') && readme.includes('clevervi/Bloodmonkey') && readmeEn.includes('LICENSE') && readmeEn.includes('clevervi/Bloodmonkey') && /sin afiliaci/i.test(readme) && /not affiliated/i.test(readmeEn), '2.40: README (ES/EN) con licencia MIT, avisos de terceros, URL clevervi/Bloodmonkey y descargo de afiliación');
+  }
+
+  {
+    const iconSvg = read('icons/icon.svg');
+    const bannerSvg = read('docs/banner.svg');
+    const mcss = read('manager.css');
+    const icss = read('install.css');
+    const bloodFiles = fs.readdirSync(path.join(ROOT, 'blood')).filter((f) => f.endsWith('.blood')).map((f) => read('blood/' + f)).join('\n');
+    const valSrc = read('tools/validate.mjs');
+    const forbidden = ['fap' + 'ello', 'tio' + 'eroge', 'stream' + 'erviewerbot', 'kirei' + 'cosplay'];
+    check(fs.existsSync(path.join(ROOT, 'icons/icon.svg')) && iconSvg.includes('viewBox="0 0 128 128"') && iconSvg.includes('Bloodmonkey'), '2.41: icono vectorial propio en icons/icon.svg');
+    check(fs.existsSync(path.join(ROOT, 'docs/banner.svg')) && bannerSvg.includes('Bloodmonkey') && !/ScriptDeck/i.test(bannerSvg), '2.41: docs/banner.svg actualizado a Bloodmonkey (sin restos de ScriptDeck)');
+    check(fs.existsSync(path.join(ROOT, '.editorconfig')) && fs.existsSync(path.join(ROOT, '.gitattributes')), '2.41: higiene del repositorio (.editorconfig y .gitattributes)');
+    check(forbidden.every((w) => !bloodFiles.toLowerCase().includes(w) && !valSrc.toLowerCase().includes(w)), '2.41: fixtures de prueba saneados con dominios RFC 2606');
+    check(contains(mcss, '--ctrl-bg: #24242b') && contains(mcss, 'background: var(--ctrl-bg);') && contains(icss, 'background: var(--primary);') && contains(read('popup.css'), 'border-radius: 999px;'), '2.41: UI moderna coherente en claro y oscuro (controles dark-aware, interruptores píldora y botones primarios)');
+    check(fs.existsSync(path.join(ROOT, 'tools/package.mjs')) && fs.existsSync(path.join(ROOT, 'tools/e2e-smoke.mjs')) && fs.existsSync(path.join(ROOT, '.github/workflows/release.yml')) && contains(read('.gitignore'), 'dist/'), '2.41: empaquetador ZIP, smoke test E2E, workflow de release y dist/ en .gitignore');
   }
 
 console.log(fail ? `\n${fail} FALLOS de ${total}` : `\nTODO OK (${total} comprobaciones)`);
