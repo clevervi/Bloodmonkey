@@ -98,6 +98,8 @@ Method, every number, side-by-side screenshots and limitations: [docs/COMPARATIV
 | [docs/GUIA.md](docs/GUIA.md) | User guide: install, Studio, headers, `GM_*`/`GM.*` APIs, languages, architecture and development (Spanish) |
 | [docs/COMPARATIVA.md](docs/COMPARATIVA.md) | Reproducible benchmark, results and verdict vs Tampermonkey 5.5.1 (Spanish) |
 | [docs/TAMPERMONKEY_PARITY.md](docs/TAMPERMONKEY_PARITY.md) | Parity matrix, gaps and what not to copy (Spanish) |
+| [docs/TIENDA.md](docs/TIENDA.md) | Chrome Web Store / Edge Add-ons publishing kit: listing texts, permissions, screenshots and checklist (Spanish) |
+| [PRIVACY.md](PRIVACY.md) | Privacy policy (Spanish / English) |
 | [SECURITY.md](SECURITY.md) | Security model, supported versions and how to report vulnerabilities (Spanish) |
 | [docs/AUDITORIA.md](docs/AUDITORIA.md) | Security audit (2.39.0): findings, fixes, tests and residual risks (Spanish) |
 | [LICENSE](LICENSE) | MIT license of the project |
